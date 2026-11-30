@@ -1,6 +1,8 @@
 // Campaign (`utm_*`) and partner-referral (`fpr`) attribution and the GA client ID for sign-up links and
 // contact forms, each used only with its cookie-consent category.
 
+import { formClickSource } from '@util/click-source';
+import { hasMarketingConsent } from '@util/consent';
 import { TRACKING_FIELDS, UTM_KEYS } from '@util/tracking-fields';
 
 interface Attribution {
@@ -36,7 +38,6 @@ function readUrl(): Attribution {
 }
 
 const EMPTY: Attribution = { utm: {}, fpr: null };
-const hasMarketingConsent = () => window.tbConsent?.marketing === true;
 
 function readStored(): Attribution {
 	try {
@@ -99,6 +100,7 @@ export function fillTrackingFields(form: HTMLFormElement): Record<string, string
 	const clientId = getGaClientId();
 	if (clientId) data.client_id = clientId;
 	if (fpr) data.fpr = fpr;
+	Object.assign(data, formClickSource(form));
 
 	TRACKING_FIELDS.forEach((name) => {
 		const el = form.querySelector<HTMLInputElement>(`input[name="${name}"]`);
