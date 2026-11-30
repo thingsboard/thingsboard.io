@@ -33,12 +33,12 @@ export const mobileApp20Faq: FaqCategory[] = [
 			{
 				id: 'why-one-app',
 				question: 'Why is there one app instead of separate CE and PE apps?',
-				answer: `<p>ThingsBoard Community Edition and Professional Edition are now <a href="/blog/one-thingsboard-source-available/">one ThingsBoard platform</a>, so the mobile app followed. Version 2.0 continues the former Professional Edition app with all of its history, and the code of the separate editions is removed.</p>`,
+				answer: `<p>ThingsBoard Community Edition and Professional Edition are now <a href="/blog/one-thingsboard-source-available/">one ThingsBoard platform</a>, so the mobile app followed. Version 2.0 continues the former Professional Edition app, its repository keeps the commit history, and the code of the separate editions is removed.</p>`,
 			},
 			{
 				id: 'which-server-versions',
 				question: 'Which ThingsBoard versions does App 2.0 support?',
-				answer: `<p>ThingsBoard 4.4.0 or later, and ThingsBoard Cloud. The app checks the server version at start-up and on every sign-in. On an older server it shows a <strong>Server update required</strong> page with the server version and does not keep the user signed in. For older servers, build the 1.x version listed in the <a href="${DOCS}/compatibility/">compatibility matrix</a>.</p>`,
+				answer: `<p>ThingsBoard 4.4 or later, and ThingsBoard Cloud. The app checks the server version at start-up and on every sign-in. On an older server it shows a <strong>Server update required</strong> page with the server version and does not keep the user signed in. For older servers, build the 1.x version listed in the <a href="${DOCS}/compatibility/">compatibility matrix</a>.</p>`,
 			},
 			{
 				id: 'is-it-more-secure',
