@@ -22,7 +22,7 @@ The platform sends a command to a device — turn a relay on, change a setpoint,
 
 ### Lightweight vs. Persistent
 
-**Lightweight RPC** is short-lived and memory-resident. If the device is offline when the command is sent, the command is lost. Good for real-time control of always-connected devices.
+**Lightweight RPC** is short-lived and memory-resident. If the device is offline when the command is sent, the command is lost unless the device connects before the timeout. Good for real-time control of always-connected devices.
 
 <Aside type="note">
   A lightweight RPC that fails returns HTTP `504` both when the command could not be sent to the device (usually because it is offline) and when it was sent but no reply arrived in time. To tell the two apart, see <DocLink product={props.product} path='reference/rest-api#rpc-response-codes'>RPC response codes</DocLink>.
@@ -56,7 +56,7 @@ Persistent commands move through a state machine. Each transition fires a Rule E
 | `SENT` | Platform sent to device |
 | `DELIVERED` | Device acknowledged (terminal for one-way) |
 | `SUCCESSFUL` | Device replied (terminal for two-way) |
-| `TIMEOUT` | Delivery wasn't acknowledged in time; resent later if retries remain |
+| `TIMEOUT` | Delivery wasn't acknowledged in time; resent if retries remain (see [Delivery Retries](#delivery-retries)) |
 | `EXPIRED` | TTL elapsed before delivery, or before the reply for a two-way RPC |
 | `FAILED` | Delivery retries ran out, or the device or transport returned an error |
 
@@ -66,10 +66,14 @@ Persistent commands move through a state machine. Each transition fires a Rule E
 
 ### Delivery Retries
 
-A command is resent only when its delivery isn't acknowledged, which ThingsBoard can detect over MQTT with QoS 1, CoAP confirmable messages, and LwM2M. A CoAP device must acknowledge the command within its PSM Activity Timer (PSM mode) or Paging Transmission Window (other modes), set on the device or its device profile.
+ThingsBoard resends a command only when the device doesn't acknowledge its delivery in time. It can detect this over MQTT with QoS 1, CoAP confirmable messages, and LwM2M. Over HTTP, SNMP, MQTT with QoS 0, and CoAP non-confirmable messages, a command counts as delivered once it's sent.
+
+A CoAP device must acknowledge a command within its PSM Activity Timer (PSM mode) or Paging Transmission Window (other modes), set on the device or its device profile.
+
+Resends happen only before the command expires, so set `timeout` or `expirationTime` well beyond the device's acknowledgment wait.
 
 <ShowFor product={props.product} show={[Products.PE]}>
-With the default `BURST` strategy, a timed-out command is resent when the device reconnects or resubscribes to RPC, or when a CoAP or LwM2M device wakes up. With a sequential strategy, it's resent immediately. See [Configuration Reference](#configuration-reference).
+By default, the acknowledgment wait is 10 s for MQTT and CoAP, and 2 min for LwM2M. With the default `BURST` strategy, a command in the `TIMEOUT` state is resent when the device reconnects or subscribes to RPC again, or when a CoAP or LwM2M device wakes up. With a sequential strategy, it's resent right away, or when a sleeping CoAP or LwM2M device wakes up. To choose a strategy, see [Configuration Reference](#configuration-reference).
 </ShowFor>
 
 ## Client-Side RPC
@@ -114,7 +118,7 @@ Widgets that change a device state through RPC, like the Command Button, Toggle 
 | `SQL_RPC_TTL_CHECKING_INTERVAL` | `7200000` | How often expired RPCs are cleaned up, in ms |
 
 <Aside type="caution">
-  With `ACTORS_RPC_SUBMIT_STRATEGY_TYPE` set to `SEQUENTIAL_ON_ACK_FROM_DEVICE` or `SEQUENTIAL_ON_RESPONSE_FROM_DEVICE`, ThingsBoard sends commands to a device one at a time. A command the device doesn't acknowledge holds the queue until its delivery retries run out or it expires. With `SEQUENTIAL_ON_RESPONSE_FROM_DEVICE`, a delivered two-way command also holds the queue until the device replies or `ACTORS_RPC_RESPONSE_TIMEOUT_MS` elapses, whichever comes first. Commands waiting behind it can expire before they are sent.
+  With `ACTORS_RPC_SUBMIT_STRATEGY_TYPE` set to `SEQUENTIAL_ON_ACK_FROM_DEVICE` or `SEQUENTIAL_ON_RESPONSE_FROM_DEVICE`, ThingsBoard sends commands to a device one at a time. A command the device doesn't acknowledge holds the queue until its delivery retries run out or it expires. With `SEQUENTIAL_ON_RESPONSE_FROM_DEVICE`, a delivered two-way command also holds the queue until the device replies, `ACTORS_RPC_RESPONSE_TIMEOUT_MS` elapses, or the command expires. Commands waiting behind it can expire before they are sent.
 </Aside>
 </ShowFor>
 
