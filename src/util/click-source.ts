@@ -1,19 +1,26 @@
+import {
+	BLOCK_ID_ATTR,
+	BUTTON_ID_ATTR,
+	BUTTON_ID_PATTERN,
+	MAX_BUTTON_ID,
+	buttonId,
+	formId,
+	type SourceKind,
+} from '@util/button-id';
 import { hasMarketingConsent } from '@util/consent';
 import { isSignUpLink } from '@util/sign-up-links';
 import { SOURCE_KEYS } from '@util/tracking-fields';
 
 export type ClickSource = Record<(typeof SOURCE_KEYS)[number], string>;
 
-type SourceKind = 'cloud_signup_open' | 'cloud_signin_open' | 'cloud_signup' | 'cloud_signin' | 'license' | 'contact';
-
 const CARRIES_SOURCE: SourceKind[] = ['cloud_signup', 'cloud_signin', 'license', 'contact'];
 
-const CANDIDATES = 'a[href], area[href], [data-cloud-auth], [data-contact-modal-open], .plan-card-cta[data-plan-id]';
+const CANDIDATES =
+	'a[href], area[href], [data-cloud-auth], [data-contact-modal-open], [data-tb-contact], .plan-card-cta[data-plan-id]';
 const REGION_DIALOG = 'dialog[data-cloud-dialog]';
 const HIDDEN_TEXT = '.ui-sr, .sr-only, .visually-hidden, [aria-hidden="true"]';
 const CONTACT_PATH = /^\/contact-us\/?$/;
 const MAX_PAGE = 200;
-const MAX_BUTTON = 80;
 
 let lastClicked: ClickSource | null = null;
 let lastContact: ClickSource | null = null;
@@ -23,7 +30,7 @@ const arrivedWith = readArrival();
 function checked(page: unknown, button: unknown): ClickSource | null {
 	if (typeof page !== 'string' || typeof button !== 'string') return null;
 	if (!/^\/[\w\-./%]*$/.test(page) || page.length > MAX_PAGE) return null;
-	if (!/^[\w\-.]+$/.test(button) || button.length > MAX_BUTTON) return null;
+	if (!BUTTON_ID_PATTERN.test(button) || button.length > MAX_BUTTON_ID) return null;
 	return { tb_page: page, tb_button: button };
 }
 
@@ -40,16 +47,10 @@ function readArrival(): ClickSource | null {
 	return source;
 }
 
-const slug = (text: string) =>
-	text
-		.toLowerCase()
-		.replace(/[^a-z0-9]+/g, '-')
-		.replace(/^-|-$/g, '');
-
 function kindOf(el: HTMLElement): SourceKind | null {
 	if (el.matches('[data-cloud-auth]'))
 		return el.dataset.cloudAuth === 'signin' ? 'cloud_signin_open' : 'cloud_signup_open';
-	if (el.matches('[data-contact-modal-open]')) return 'contact';
+	if (el.matches('[data-contact-modal-open], [data-tb-contact]')) return 'contact';
 	if (el.matches('.plan-card-cta[data-plan-id]')) return 'license';
 	if (!(el instanceof HTMLAnchorElement || el instanceof HTMLAreaElement)) return null;
 	if (isSignUpLink(el)) {
@@ -60,31 +61,23 @@ function kindOf(el: HTMLElement): SourceKind | null {
 	return el.origin === window.location.origin && CONTACT_PATH.test(el.pathname) ? 'contact' : null;
 }
 
-function blockOf(el: Element): string {
-	const named = el.closest<HTMLElement>('[data-tb-block]');
-	if (named?.dataset.tbBlock) return named.dataset.tbBlock;
-	if (el.closest('[data-sm-sheet], .sm__panel')) return 'menu';
-	if (el.closest('header')) return 'header';
-	if (el.closest('footer')) return 'footer';
-	const section = el.closest('section, aside, dialog');
-	const name = section && (section.id || section.classList[0]);
-	return name ? slug(name) : 'content';
-}
+const blockOf = (el: Element) => el.closest(`[${BLOCK_ID_ATTR}]`)?.getAttribute(BLOCK_ID_ATTR) || undefined;
 
-function labelOf(el: HTMLElement): string {
-	if (el.dataset.tbButton) return el.dataset.tbButton;
-	if (el.id && el.classList.contains('gtm_button')) return el.id;
-	if (el instanceof HTMLInputElement) return slug(el.value) || 'link';
+function textOf(el: HTMLElement): string {
+	if (el instanceof HTMLInputElement) return el.value;
 	const copy = el.cloneNode(true) as HTMLElement;
 	copy.querySelectorAll(HIDDEN_TEXT).forEach((node) => node.remove());
-	return slug(copy.textContent ?? '') || slug(el.getAttribute('aria-label') ?? '') || 'link';
+	return copy.textContent?.trim() || el.getAttribute('aria-label') || '';
 }
 
-const buttonName = (block: string, label: string) =>
-	`${block}.${label}`.replace(/[^\w\-.]+/g, '-').slice(0, MAX_BUTTON);
-
-function sourceOf(el: HTMLElement): ClickSource {
-	return { tb_page: window.location.pathname.slice(0, MAX_PAGE), tb_button: buttonName(blockOf(el), labelOf(el)) };
+function sourceOf(el: HTMLElement, kind: SourceKind): ClickSource {
+	const { id } = buttonId(kind, {
+		buttonId: el.getAttribute(BUTTON_ID_ATTR) || undefined,
+		gtmId: el.id && el.classList.contains('gtm_button') ? el.id : undefined,
+		blockId: blockOf(el),
+		text: textOf(el),
+	});
+	return { tb_page: window.location.pathname.slice(0, MAX_PAGE), tb_button: id };
 }
 
 const toQuery = (source: ClickSource) => new URLSearchParams(source).toString();
@@ -109,7 +102,7 @@ function onClick(event: Event) {
 	if (!el || !kind) return;
 
 	const inDialog = kind.startsWith('cloud_') && el.closest(REGION_DIALOG) !== null;
-	const source = inDialog && lastClicked ? lastClicked : sourceOf(el);
+	const source = inDialog && lastClicked ? lastClicked : sourceOf(el, kind);
 	lastClicked = source;
 	if (kind === 'contact') lastContact = source;
 
@@ -141,7 +134,5 @@ export function clickSourceQuery(): string {
 export function formClickSource(form: HTMLFormElement): ClickSource | null {
 	if (!hasMarketingConsent()) return null;
 	const source = form.closest('dialog') ? lastContact : arrivedWith;
-	return (
-		source ?? { tb_page: window.location.pathname.slice(0, MAX_PAGE), tb_button: buttonName(blockOf(form), 'form') }
-	);
+	return source ?? { tb_page: window.location.pathname.slice(0, MAX_PAGE), tb_button: formId(blockOf(form), form.id) };
 }

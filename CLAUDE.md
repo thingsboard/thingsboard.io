@@ -35,6 +35,7 @@ pnpm lint:steps       # Catch <Steps> lists inside JSX {…} blocks (Markdown no
 pnpm lint:redirects   # Detect redirect chains in the redirect data
 pnpm lint:dualrender  # Validate IoT Hub server/client card render parity (needs a build)
 pnpm lint:landmarks   # One <main> per page, marketing table integrity, UTM script on pages with sign-up links (needs a build)
+pnpm lint:buttons     # Every tracked sign-up and contact button has a fixed ID (needs a build)
 pnpm format           # Format with Prettier
 
 # Generators
@@ -293,6 +294,8 @@ GitHub Actions runs: `astro check`, `eslint`, `slugcheck`.
 `lint:dualrender` also needs a build and is **not wired into any pipeline yet** — run `pnpm lint:dualrender` by hand after a build when touching IoT Hub listing cards, their clone templates, or `iot-hub-listing-card-bind.ts`. It checks that the server render and the client-cloned render of a card still agree; breaking that is silent, since the page builds, typechecks and lints clean and only renders wrong once results come back from the API.
 
 `lint:landmarks` also needs a build and is not wired into a pipeline yet — run `pnpm lint:landmarks` by hand after a build when adding pages or layouts, touching the marketing comparison tables, or moving the site-wide tags in `starlight/SkipLink.astro`. It asserts exactly one `<main>` per built page (Starlight emits one; a page-level `<main>` is always a nested duplicate), that the marketing tables keep captions and carry every value as text, and that every page linking to a Cloud or License Portal sign-up entry loads the `UtmTracker.astro` script. All three defects are silent: the page builds, typechecks and lints clean.
+
+`lint:buttons` also needs a build and is not wired into a pipeline yet — run `pnpm lint:buttons` by hand after a build when adding or moving a button that leads to Cloud sign-up or sign-in, the License Portal, or Contact us (a link or a popup opener). The site reports the page and the button behind each sign-up and contact request (`src/util/click-source.ts`), and the button's name must not depend on its text. A button gets its ID, in this order, from `data-tb-button` on itself, from its `id` when it has the class `gtm_button`, or from `data-tb-block` on the block around it plus what the button does (`hero-signup`, `hero-contact`). Name a new block with `data-tb-block`; when one block has two buttons that do the same thing, give each a `data-tb-button`. Links inside a sentence, and links in docs pages and blog posts, keep an automatic `text.…` name. The check only sees buttons in the built HTML: when a script writes a button into the page later (the pricing calculators), put `data-tb-block` on the element it is written into. A button that opens Contact us from a script instead of a link takes `data-tb-contact` and a `data-tb-button`. A contact form with the tracking fields needs an `id` or a named block, different for each form on a page. `pnpm lint:buttons --list` prints every page's buttons as CSV.
 
 **PR base branch and labels:** pick them by the table in [Which branch and label](CONTRIBUTING.md#which-branch-and-label).
 
