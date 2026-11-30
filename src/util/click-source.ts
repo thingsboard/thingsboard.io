@@ -74,9 +74,10 @@ function blockOf(el: Element): string {
 function labelOf(el: HTMLElement): string {
 	if (el.dataset.tbButton) return el.dataset.tbButton;
 	if (el.id && el.classList.contains('gtm_button')) return el.id;
+	if (el instanceof HTMLInputElement) return slug(el.value) || 'link';
 	const copy = el.cloneNode(true) as HTMLElement;
 	copy.querySelectorAll(HIDDEN_TEXT).forEach((node) => node.remove());
-	return slug(copy.textContent || el.getAttribute('aria-label') || '') || 'link';
+	return slug(copy.textContent ?? '') || slug(el.getAttribute('aria-label') ?? '') || 'link';
 }
 
 const buttonName = (block: string, label: string) =>
@@ -123,7 +124,10 @@ function onClick(event: Event) {
 		window.dataLayer.push({ event: 'tb_cta_click', tb_kind: kind, ...source });
 	}
 
-	if (href !== null && CARRIES_SOURCE.includes(kind)) el.setAttribute('href', withSource(href, source));
+	const ownSignUpLink = el instanceof HTMLAnchorElement && isSignUpLink(el);
+	if (href !== null && (CARRIES_SOURCE.includes(kind) || ownSignUpLink)) {
+		el.setAttribute('href', withSource(href, source));
+	}
 }
 
 export function trackClickSources(): void {
@@ -137,5 +141,7 @@ export function clickSourceQuery(): string {
 export function formClickSource(form: HTMLFormElement): ClickSource | null {
 	if (!hasMarketingConsent()) return null;
 	const source = form.closest('dialog') ? lastContact : arrivedWith;
-	return source ?? { tb_page: window.location.pathname.slice(0, MAX_PAGE), tb_button: `${blockOf(form)}.form` };
+	return (
+		source ?? { tb_page: window.location.pathname.slice(0, MAX_PAGE), tb_button: buttonName(blockOf(form), 'form') }
+	);
 }
