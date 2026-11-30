@@ -45,7 +45,7 @@ Configure the OCI CLI with an API signing key for your user. The command creates
 oci setup config
 ```
 
-Alternatively, sign in through the browser with a session token. Then set `auth = "SecurityToken"` and `config_file_profile` in Step 2, and export the profile so that the OCI CLI and kubectl use it:
+Alternatively, sign in through the browser with a session token. Then set `auth = "SecurityToken"` and `config_file_profile = "thingsboard"` in [Step 2](#step-2-provision-the-infrastructure-with-terraform), and export the profile so that the OCI CLI and kubectl use it:
 
 ```bash
 oci session authenticate --region YOUR_OCI_REGION --profile-name thingsboard
@@ -53,14 +53,20 @@ export OCI_CLI_PROFILE=thingsboard
 export OCI_CLI_AUTH=security_token
 ```
 
-Verify the access:
+Repeat both `export` commands in every new terminal. A session token expires after one hour, and this guide takes longer. Renew the token before it expires, for example right before `terraform apply`:
+
+```bash
+oci session refresh --profile thingsboard
+```
+
+Verify access:
 
 ```bash
 oci iam region list --output table
 ```
 
 <Aside type="note">
-Terraform creates IAM policies, and with Cassandra backups also a user and a group, so your user needs permission to manage IAM, networking, OKE, Vault, OCI Database with PostgreSQL, and Object Storage in the tenancy, for example as a member of the **Administrators** group.
+Your user needs permission to manage IAM, networking, OKE, Vault, OCI Database with PostgreSQL, and Object Storage in the tenancy, for example as a member of the **Administrators** group. Terraform creates IAM policies and, with Cassandra backups, also a user and a group.
 </Aside>
 
 ### Pull ThingsBoard Images
@@ -89,7 +95,7 @@ The `infrastructure` folder contains the Terraform configuration. Edit `infrastr
 | `kubernetes_version` | — | Exact OKE version, for example `v1.36.4` |
 | `api_allowed_cidrs` | `["0.0.0.0/0"]` | Addresses allowed to reach the Kubernetes API |
 | `tb_node_pool` | 3 × `VM.Standard.E5.Flex`, 2 OCPUs, 16 GB | Nodes for ThingsBoard, Kafka, ZooKeeper, and Valkey |
-| `cassandra_enabled` | `false` | Adds three Cassandra nodes, see [Step 7](#step-7-cassandra-optional) |
+| `cassandra_enabled` | `false` | Adds three Cassandra nodes; see [Step 7](#step-7-cassandra-optional) |
 | `cassandra_backups_enabled` | `true` | Adds an Object Storage bucket for Cassandra backups |
 | `service_user_email_domain` | — | Required for Cassandra backups: the email domain of the service user that writes them |
 | `trendz_enabled` | `false` | Adds a node for [Trendz Analytics](#optional-configure-trendz-analytics) |
@@ -206,7 +212,7 @@ Deploy a three-node Cassandra datacenter, one node per Cassandra node pool, with
 kubectl apply -f external-secrets/cassandra-backups.yml
 sed -e "s|YOUR_BACKUP_BUCKET|$(terraform -chdir=infrastructure output -raw cassandra_backup_bucket)|" \
     -e "s|YOUR_MEDUSA_HOST|$(terraform -chdir=infrastructure output -raw medusa_host)|" \
-    -e "s|YOUR_OCI_REGION|${OCI_REGION}|" \
+    -e "s|YOUR_OCI_REGION|$(terraform -chdir=infrastructure output -raw region)|" \
   cassandra/k8ssandra-cluster.yml | kubectl apply -f -
 kubectl apply -f cassandra/medusa-backup-schedule.yml
 ```
@@ -240,20 +246,23 @@ The scripts have preconfigured values of resources for each service. You can cha
 If you want to allocate more resources, increase `size`, `ocpus`, or `memory_gb` of `tb_node_pool` in `infrastructure/terraform.tfvars` and run `terraform apply` again.
 </Aside>
 
-Recommended CPU/memory resources allocation:
+Preconfigured resources per pod:
 
-| Service | CPU | Memory |
-|---|---|---|
-| TB Node | 1.5 | 6Gi |
-| TB HTTP Transport | 0.5 | 2Gi |
-| TB MQTT Transport | 0.5 | 2Gi |
-| TB CoAP Transport | 0.5 | 2Gi |
-| TB Web UI | 0.3 | 0.5Gi |
-| JS Executor | 0.1 | 0.3Gi |
-| Kafka (per broker) | 0.5 | 1.5Gi |
-| Zookeeper | 0.3 | 1Gi |
-| Trendz (optional) | 2 | 4Gi |
-| Trendz Python Executor (optional) | 1 | 4Gi |
+| Service | Pods | CPU request / limit | Memory request / limit |
+|---|---|---|---|
+| TB Node | 1 | 1000m / 1000m | 1000Mi / 3000Mi |
+| TB Integration Executor | 1 | 1000m / 1000m | 1000Mi / 2000Mi |
+| TB Web UI | 2 | 100m / 100m | 100Mi / 100Mi |
+| TB Web Report | 1 | 100m / 100m | 500Mi / 500Mi |
+| JS Executor | 5 | 100m / 100m | 100Mi / 400Mi |
+| Each transport (HTTP, MQTT, CoAP, LwM2M, SNMP) | 2 | 500m / 1000m | 500Mi / 2000Mi |
+| Valkey | 1 | 100m / 500m | 400Mi / 400Mi |
+| Kafka | 3 | 200m / 2000m | 1500Mi / 1500Mi |
+| ZooKeeper | 3 | 100m / 300m | 500Mi / 1000Mi |
+| NGINX Gateway | 2 | 50m / 1000m | 200Mi / 1000Mi |
+| Cassandra (optional) | 3 | 500m / 2000m | 6Gi / 6Gi |
+| Trendz (optional) | 1 | 2000m / 2000m | 4000Mi / 4000Mi |
+| Trendz Python Executor (optional) | 1 | 1000m / 1000m | 4000Mi / 4000Mi |
 
 ## Step 9. Installation
 
@@ -285,11 +294,14 @@ After a few minutes, call `kubectl get pods`. If everything went fine, you shoul
 
 - 5x `tb-js-executor`
 - 1x `tb-node` (scale to more nodes if you have additional license instances)
+- 1x `tb-integration-executor`
 - 2x `tb-web-ui`
+- 1x `tb-web-report`
+- 1x `tb-valkey`
 - 3x `tb-kafka`
 - 3x `zookeeper`
 
-Every pod should be in the `READY` state.
+Every pod should be in the `READY` state. The namespace also runs the Strimzi operator and, with Cassandra, the K8ssandra operators and the Cassandra pods.
 
 ### Deploy Transport Microservices
 
@@ -374,7 +386,7 @@ To enable MQTT over TLS on port 8883, complete the HTTPS option of [Step 11.1](#
 kubectl apply -f transports/tb-mqtt-transport.yml
 ```
 
-The MQTT transport then uses the certificate issued for your domain. See <DocLink product={Products.PE} path="reference/mqtt-api/getting-connected#mqtt-over-tls">MQTT over SSL</DocLink> for the client configuration.
+The MQTT transport then uses the certificate issued for your domain. See <DocLink product={Products.PE} path="reference/mqtt-api/getting-connected#mqtt-over-tls">MQTT over TLS</DocLink> for the client configuration.
 
 ### 11.3 Configure CoAP and LwM2M Access (Optional)
 
@@ -505,6 +517,12 @@ Delete all ThingsBoard resources, including the data volumes and the load balanc
 
 ```bash
 ./k8s-delete-all.sh
+```
+
+If you enabled Cassandra backups, empty the backup bucket. OCI doesn't delete a bucket that still holds objects:
+
+```bash
+oci os object bulk-delete --bucket-name $(terraform -chdir=infrastructure output -raw cassandra_backup_bucket) --force
 ```
 
 Delete the infrastructure:
