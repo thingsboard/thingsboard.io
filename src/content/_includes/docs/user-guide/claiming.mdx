@@ -1,10 +1,13 @@
 import DocLink from '@components/DocLink.astro';
-import { Steps, Aside } from '@astrojs/starlight/components';
+import ShowFor from '@components/ShowFor.astro';
+import ConditionalHeading from '@components/ConditionalHeading.astro';
+import { Aside } from '@astrojs/starlight/components';
 import ImageGallery from '~/components/ImageGallery.astro';
+import { Products } from '@models/site.models';
 
-**Device claiming** transfers a device from the tenant's account to a specific customer. A manufacturer ships thousands of devices pre-provisioned under the tenant — then each end customer claims their own unit using a secret key. Once claimed, only that customer's users can see the device and its data.
+**Device claiming** transfers a device from the tenant's account to a specific customer. A manufacturer ships thousands of devices pre-provisioned under the tenant — then each end customer claims their own unit using a secret key. Once claimed, the customer becomes the device's owner: the device leaves all of the tenant's device groups and is added to the customer's **All** group.
 
-There are two scenarios depending on what the device can do. Both end the same way: the customer opens the **Claim Device** widget, enters the device name and secret key, and ownership transfers.
+There are two scenarios depending on what the device can do. Both end the same way: a customer user enters the device name and secret key in the **Device claiming widget** or calls the REST API, and ownership transfers.
 
 ## Device-Side Claiming
 
@@ -14,10 +17,15 @@ Use this when the device has a display, button, or indicator and can show the cu
 
 #### 1. Enable Claiming
 
-Claiming must be enabled before a device can publish claiming data. Choose one:
+<ShowFor product={props.product} show={[Products.PE]}>
+By default (`SECURITY_CLAIM_ALLOW_CLAIMING_BY_DEFAULT=true`), any device that doesn't belong to a customer can publish claiming data. If you set it to `false`, allow each device individually by adding a boolean server-side attribute `claimingAllowed = true`. ThingsBoard deletes this attribute once the device is claimed.
 
-- **Globally** — set `SECURITY_CLAIM_ALLOW_CLAIMING_BY_DEFAULT=true`
-- **Per device** — add a server-side attribute `claimingAllowed = true` on the device
+Claiming data from a device that isn't allowed is ignored. The device still gets a normal acknowledgment, so the failure shows only in the server log.
+</ShowFor>
+
+<ShowFor product={props.product} show={[Products.PAAS, Products.PAAS_EU]}>
+On ThingsBoard Cloud, claiming is enabled for all devices: any device that doesn't belong to a customer can publish claiming data. No setup is needed.
+</ShowFor>
 
 #### 2. Device Publishes the Claiming Key
 
@@ -30,10 +38,18 @@ The device sends the following payload over any supported transport (MQTT, HTTP,
 }
 ```
 
-- `secretKey` — the secret customers must provide. Omit to use an empty string.
-- `durationMs` — how long the key is valid (milliseconds). Omit to use the system default (`SECURITY_CLAIM_DURATION`). Maximum is 24 hours.
+- `secretKey` — the secret customers must provide. Optional; if omitted, the key is an empty string.
+- `durationMs` — how long the key is valid, in milliseconds. Optional; if omitted, the system default applies<ShowFor product={props.product} show={[Products.PE]}> (`SECURITY_CLAIM_DURATION`, 24 hours by default)</ShowFor>.
 
-ThingsBoard stores the key and records its expiry in the device's `expirationTime` server attribute.
+ThingsBoard holds one key per device in its claim cache, not in a device attribute:
+
+- If the device already belongs to a customer, the key is ignored. The device still gets a normal acknowledgment (MQTT PUBACK, HTTP `200`, CoAP `2.01`), so it can't tell that the key was ignored.
+- The key stays in the cache after `durationMs` passes. Until it's removed, any new key the device publishes is ignored, so keep showing the first key instead of generating a new one.
+- The key is removed by a successful claim, by any failed claim attempt (a wrong key, or the right key after it expired), and by reclaiming the device. After a failed attempt, the device must publish a key again.
+
+<ShowFor product={props.product} show={[Products.PE]}>
+With the default Caffeine cache, a pending key is also removed after `CACHE_SPECS_CLAIM_DEVICES_TTL`, and the cache holds up to `CACHE_SPECS_CLAIM_DEVICES_MAX_SIZE` keys and evicts some of them when it's full. A Redis cache keeps pending keys until one of the events above. In a cluster, use a Redis cache (`CACHE_TYPE=redis`) so that every node sees the same pending keys. See [Configuration Reference](#configuration-reference).
+</ShowFor>
 
 <Aside type="tip">
   See the transport-specific API reference for the exact topic/path to publish to: <DocLink product={props.product} path='reference/mqtt-api/claiming'>MQTT</DocLink>, <DocLink product={props.product} path='reference/http-api/claiming'>HTTP</DocLink>, <DocLink product={props.product} path='reference/coap-api/claiming'>CoAP</DocLink>. The <DocLink product={props.product} path='reference/gateway-api/claiming'>IoT Gateway MQTT API</DocLink> also supports batch claiming for multiple devices.
@@ -41,7 +57,9 @@ ThingsBoard stores the key and records its expiry in the device's `expirationTim
 
 #### 3. Customer Claims the Device
 
-The customer uses the **Claim Device** widget (or the REST API below), entering the device name and the secret key shown on the device.
+A customer user opens a dashboard with the **Device claiming widget** (from the **Input widgets** bundle), enters the device name and the secret key shown on the device, and clicks **Claim device**. The user can also call the [REST API](#claiming-via-rest-api).
+
+If the device publishes no `secretKey`, turn off **Show 'Secret key' input field** in the widget settings; otherwise, the widget requires a key.
 
 ## Server-Side Claiming
 
@@ -51,7 +69,7 @@ Use this when the device has no UI at all — NB-IoT sensors, LoRaWAN trackers, 
 
 #### 1. Upload the Claiming Data
 
-For each device, set a server-side attribute named `claimingData`:
+For each device, set a server-side attribute named `claimingData` with a JSON value:
 
 ```json
 {
@@ -60,10 +78,20 @@ For each device, set a server-side attribute named `claimingData`:
 }
 ```
 
-- `secretKey` — the secret to distribute to the customer.
-- `expirationTime` — Unix timestamp in milliseconds after which claiming is no longer allowed.
+- `secretKey` — the secret to distribute to the customer. Optional; if omitted, the customer claims the device with an empty key.
+- `expirationTime` — Unix timestamp in milliseconds after which claiming is no longer allowed. Required: without it, every claim attempt fails.
 
-This can be done via the UI (**Device &#8702; Attributes &#8702; Add**) or in bulk via the <DocLink product={props.product} path='reference/rest-api' target="_blank">REST API</DocLink>.
+Use only these two fields: any other field makes the claim request fail.
+
+Add the attribute in the UI (open the device ⇢ **Attributes** ⇢ **Server attributes** ⇢ **+**, value type **JSON**) or in bulk via the <DocLink product={props.product} path='reference/rest-api' target="_blank">REST API</DocLink>.
+
+<ShowFor product={props.product} show={[Products.PE]}>
+Server-side claiming doesn't need the `claimingAllowed` attribute, whatever the value of `SECURITY_CLAIM_ALLOW_CLAIMING_BY_DEFAULT`.
+</ShowFor>
+
+A wrong key leaves `claimingData` in place, so the customer can try again. Once `expirationTime` passes, upload new `claimingData`. After a successful claim, ThingsBoard deletes it.
+
+If the device has also published a key that is still pending (see [Device-Side Claiming](#device-side-claiming)), that key takes priority, and `claimingData` is ignored.
 
 #### 2. Distribute the Key
 
@@ -71,11 +99,17 @@ Send the device name and secret key to the customer through any external channel
 
 #### 3. Customer Claims the Device
 
-Same as device-side: the customer uses the **Claim Device** widget or calls the REST API.
+Same as device-side: a customer user enters the device name and secret key in the **Device claiming widget** or calls the REST API. If `claimingData` has no `secretKey`, turn off **Show 'Secret key' input field** in the widget settings.
+
+## Who Can Claim Devices
+
+Only customer users can claim devices. The user needs a generic role that grants **Claim devices** (or **All**) on devices. By default, the customer's **Customer Administrators** group has it, and **Customer Users** doesn't.
+
+Tenant users can't claim devices, but they can reclaim them if their role grants **Claim devices**, as the default **Tenant Administrators** group does.
 
 ## Claiming via REST API
 
-Customers can claim a device programmatically:
+A customer user can claim a device programmatically:
 
 ```http
 POST /api/customer/device/{deviceName}/claim
@@ -84,7 +118,17 @@ Content-Type: application/json
 {"secretKey": "your-secret"}
 ```
 
-On success the device is assigned to the requesting customer's account.
+Always send a JSON body; use `{}` if the device has no secret key.
+
+| Status | Body | Meaning |
+|--------|------|---------|
+| `200` | `{"device": {...}, "response": "SUCCESS"}` | The device is claimed and now belongs to the user's customer |
+| `400` | `"FAILURE"` | The key is wrong or expired, or the device has no claiming data |
+| `400` | `"CLAIMED"` | The device already belongs to the user's customer or one of its sub-customers |
+| `403` | Error message | The user's role doesn't grant **Claim devices**, or the device belongs to another customer |
+| `404` | Error message | No device with this name, or `subCustomerId` isn't a sub-customer of the user's customer |
+
+To claim the device for a sub-customer of the user's customer, add `?subCustomerId={customerId}`. The device then joins that sub-customer's **All** group. The Device claiming widget doesn't support this.
 
 ## Reclaiming a Device
 
@@ -94,12 +138,19 @@ To return a device to the tenant (remove customer ownership):
 DELETE /api/customer/device/{deviceName}/claim
 ```
 
-After reclaiming, the `claimingAllowed` attribute is removed (when `SECURITY_CLAIM_ALLOW_CLAIMING_BY_DEFAULT` is `false`), so the device cannot be claimed again until it is re-enabled.
+Tenant users and customer users allowed to claim devices can reclaim them; a customer user can reclaim any device owned by their customer or its sub-customers. The device leaves the customer's groups and is added to the tenant's **All** group; the groups it belonged to before claiming aren't restored. A pending device-side key is discarded.
 
-## Configuration Reference
+For server-side claiming, upload new `claimingData` before the device can be claimed again: reclaiming doesn't restore it.
+
+<ShowFor product={props.product} show={[Products.PE]}>
+If `SECURITY_CLAIM_ALLOW_CLAIMING_BY_DEFAULT` is `false`, reclaiming sets `claimingAllowed = true`, so the device can be claimed again right away. If you take the device back another way, for example with **Change owner**, set `claimingAllowed` again yourself.
+
+<ConditionalHeading level={2} id="configuration-reference" showFor="pe">Configuration Reference</ConditionalHeading>
 
 | Environment Variable | Default | Description |
 |----------------------|---------|-------------|
-| `SECURITY_CLAIM_ALLOW_CLAIMING_BY_DEFAULT` | `true` | Allow all devices to be claimed without a per-device `claimingAllowed` attribute |
-| `SECURITY_CLAIM_DURATION` | `86400000` | Default claiming key validity in milliseconds (24 hours) |
-| `CACHE_SPECS_CLAIM_DEVICES_TTL` | `1440` | Maximum time-to-live for the in-memory claim cache (minutes) |
+| `SECURITY_CLAIM_ALLOW_CLAIMING_BY_DEFAULT` | `true` | Allow any device that doesn't belong to a customer to publish claiming data. If `false`, the device needs the boolean server-side attribute `claimingAllowed = true` |
+| `SECURITY_CLAIM_DURATION` | `86400000` | Default key validity, in ms (24 hours), used when the device omits `durationMs`. With the Caffeine cache, keep it no longer than `CACHE_SPECS_CLAIM_DEVICES_TTL` |
+| `CACHE_SPECS_CLAIM_DEVICES_TTL` | `1440` | Caffeine cache only: how long a pending key is kept, in minutes |
+| `CACHE_SPECS_CLAIM_DEVICES_MAX_SIZE` | `1000` | Caffeine cache only: maximum number of pending keys. `0` disables the cache, which breaks device-side claiming |
+</ShowFor>
