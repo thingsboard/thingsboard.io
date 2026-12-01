@@ -13,15 +13,21 @@ The rules below apply to payloads sent over the <DocLink product={props.product}
 | What the payload carries | Stored as | Example |
 |---|---|---|
 | `true` or `false` | Boolean | `{"valve": true}` stays `true` |
-| A number with no fractional part, written without a decimal point, that fits a signed 64-bit integer | Long | `{"count": 11}` stays `11`; `{"count": 1E+1}` becomes `10` |
+| A number with no fractional part, written without a decimal point or with an exponent, that fits a signed 64-bit integer | Long | `{"count": 11}` stays `11`; `{"count": 1E+1}` becomes `10` |
 | Any other number with at most 16 decimal places | Double | `{"temperature": 1.1}` stays `1.1`; `{"temperature": 42.0}` stays `42.0`; `{"temperature": 101E-1}` becomes `10.1` |
 | A number that fits neither — a whole number outside the signed 64-bit range, or more than 16 decimal places | String | `{"reading": 9.9701010061400066E19}` becomes `"99701010061400066000"` |
 | An object or an array | JSON | `{"position": {"x": 1, "y": 2}}` is stored as written |
 | A string that parses as a plain decimal number | Long or Double — see below | `{"serialNumber": "07432124"}` becomes `7432124` |
 | Any other string | String | `{"devEui": "70B3D57ED0012345"}` stays unchanged |
-| `null` | Nothing over the device transports; an error on every other route — see below | `{"temperature": null}` stores no value over MQTT |
+| `null` | Skipped over the device transports; an error on the REST API, the web UI, the rule nodes, calculated fields and CSV/XLS import — see below | `{"temperature": null}` stores no value over MQTT |
 
 A `null` value is skipped only on the MQTT, HTTP, CoAP, LwM2M and Gateway transports. Sent through the REST API, the web UI, the save time series or save attributes rule nodes, a calculated field or CSV/XLS import, the same payload is rejected instead, and nothing in that request is saved. The time series REST call answers `400` with `Unable to parse time series payload. Invalid JSON body: Can't parse value:` followed by the offending value or by the whole object.
+
+<ShowFor product={props.product} show={[Products.PE, Products.PAAS, Products.PAAS_EU]}>
+
+Integration uplinks skip `null` values the same way: an uplink converter's output goes through the same parser as a transport payload.
+
+</ShowFor>
 
 ## Numeric strings become numbers
 
@@ -38,7 +44,7 @@ The rule reads the text, not the number it denotes — `1E+1` sent as a number b
 
 <ShowFor product={props.product} show={[Products.PE, Products.PAAS, Products.PAAS_EU]}>
 
-Integration uplinks are the exception. An integration built for ChirpStack, The Things Stack, ThingPark, or Loriot unwraps the network server's envelope itself, and the keys it takes from there — `devAddr` and `joinEui` among them — keep their exact text even while the cast is on, so `"joinEui": "0000000000000000"` is stored as sent. Keys the uplink converter's own decoder produces are cast as usual.
+Integration uplinks are the exception. An integration built for ChirpStack, The Things Stack, ThingPark, or LORIOT unwraps the network server's envelope itself, and the keys it takes from there — `devAddr` and `joinEui` among them — keep their exact text even while the cast is on, so `"joinEui": "0000000000000000"` is stored as sent. Keys the uplink converter's own decoder produces are cast as usual.
 
 </ShowFor>
 
@@ -59,9 +65,9 @@ On ThingsBoard Cloud the cast is always enabled and cannot be turned off. A valu
 The cast is controlled by `transport.json.type_cast_enabled`, set by the `JSON_TYPE_CAST_ENABLED` environment variable. It is `true` in every service except the standalone LwM2M transport service, which ships with `false`.
 
 <Aside type="caution" title="Check what your devices send before you disable it">
-The setting does more than keep strings as strings. While it is on, a JSON **number** that fits neither a Long nor a Double — a whole number outside the signed 64-bit range, or more than 16 decimal places — is stored as a string. Turn the setting off and the same value is rejected instead, failing the whole message. A payload carrying `{"temperatureReturn": 0.19999998807907104}` is answered with either `Big integer values are not supported!` — the wrong word for a decimal — or `Can't parse value:` followed by the whole object, depending on the route it took.
+The setting does more than keep strings as strings. While it is on, a JSON **number** that fits neither a Long nor a Double — a whole number outside the signed 64-bit range, or more than 16 decimal places — is stored as a string. Turn the setting off and the same value is rejected instead, failing the whole message. A payload carrying `{"temperatureReturn": 0.19999998807907104}` is rejected with an error such as `Big integer values are not supported!` — the wrong word for a decimal — and the exact message depends on the route it took.
 
-`0.19999998807907104` has 17 decimal places: it is a 32-bit float written out at full double precision, which is what gateways and uplink converters emit routinely. Readings below 1 are where this bites: `0.2` held as a 32-bit float prints as `0.20000000298023224`, while `23.4` prints as `23.399999618530273` — 15 places — and is stored as a Double. The smaller the reading, the likelier it is; below `0.01` almost every float crosses the limit. Neither message says which key failed or why, so a payload that worked yesterday can start failing the moment one device reports a value at full precision.
+`0.19999998807907104` has 17 decimal places: it is a 32-bit float written out at full double precision, which is what gateways and uplink converters emit routinely. Readings between -1 and 1 are where this bites: `0.2` held as a 32-bit float prints as `0.20000000298023224`, while `23.4` prints as `23.399999618530273` — 15 places — and is stored as a Double. The closer the reading is to zero, the likelier it is; between -0.01 and 0.01 almost every float crosses the limit. The message does not say which key failed or why, so a payload that worked yesterday can start failing the moment one device reports a value at full precision.
 </Aside>
 
 Every service that parses device JSON reads its own copy of the setting:
