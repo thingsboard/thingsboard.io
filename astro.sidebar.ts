@@ -208,7 +208,7 @@ const guideItems = (prefix: string, { isPE = false } = {}) => {
 		],
 	},
 	{
-		label: 'White-labeling',
+		label: isPE ? 'White labeling' : 'White-labeling',
 		collapsed: true,
 		items: [
 			{ label: 'General', slug: `${prefix}/white-labeling` },
@@ -434,6 +434,15 @@ const installationItems = (prefix: string) => {
 						`${prefix}/installation/azure-microservices`,
 					],
 				},
+				...(isPE
+					? [
+							{
+								label: 'Oracle Cloud',
+								collapsed: true,
+								items: [`${prefix}/installation/oci-microservices`],
+							},
+						]
+					: []),
 				`${prefix}/installation/digital-ocean`,
 			],
 		},
@@ -501,6 +510,7 @@ const apisAndSdksItems = (prefix: string) => [
 		label: 'Device APIs',
 		collapsed: true,
 		items: [
+			`${prefix}/reference/payload-data-types`,
 			{
 				label: 'MQTT API',
 				collapsed: true,
@@ -2096,7 +2106,7 @@ export const paasSidebar: SidebarConfig = [
 				],
 			},
 			{
-				label: 'White-labeling',
+				label: 'White labeling',
 				collapsed: true,
 				items: [
 					{ label: 'General', slug: 'docs/paas/user-guide/white-labeling' },
@@ -2505,7 +2515,7 @@ export const paasEuSidebar: SidebarConfig = [
 				],
 			},
 			{
-				label: 'White-labeling',
+				label: 'White labeling',
 				collapsed: true,
 				items: [
 					{ label: 'General', slug: 'docs/paas/eu/user-guide/white-labeling' },
@@ -3192,7 +3202,7 @@ export const edgePeSidebar: SidebarConfig = [
 				],
 			},
 			{
-				label: 'White-labeling',
+				label: 'White labeling',
 				collapsed: true,
 				items: [{ label: 'Overview', slug: 'docs/edge/pe/user-guide/white-labeling' }],
 			},
@@ -3992,6 +4002,7 @@ export const licenseSidebar: SidebarConfig = [
 		items: [
 			'docs/license-server/subscription',
 			'docs/license-server/perpetual',
+			'docs/license-server/legacy-licenses',
 			'docs/license-server/instance',
 		],
 	},
