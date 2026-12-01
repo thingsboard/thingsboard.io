@@ -3992,6 +3992,7 @@ export const licenseSidebar: SidebarConfig = [
 		items: [
 			'docs/license-server/subscription',
 			'docs/license-server/perpetual',
+			'docs/license-server/legacy-licenses',
 			'docs/license-server/instance',
 		],
 	},
