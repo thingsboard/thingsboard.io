@@ -4,7 +4,7 @@ import { CLOSING, DPA_HREF, PRIVACY_POLICY_HREF, tc } from '@data/trust-center/n
 
 /**
  * Every Trust Center page in one place: its title, crumb, card line and icon, read by the layout
- * (h1, breadcrumb), the hub's tiles and deployment cards, and "Read next".
+ * (h1, breadcrumb), the hub's tiles, and "Read next".
  */
 
 /** The Trust Center's last update, shown on the hub. */
