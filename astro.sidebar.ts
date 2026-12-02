@@ -298,9 +298,6 @@ const guideItems = (prefix: string, { isPE = false } = {}) => {
 					{ label: 'Security Settings', slug: `${prefix}/security` },
 					`${prefix}/security/audit-log`,
 					`${prefix}/security/secrets-storage`,
-					// SBOMs are published from 4.4.1. The docs under pe/ describe 4.4, the unified product;
-					// the docs outside pe/ describe 4.3, which has no SBOMs.
-					...(isPE ? [`${prefix}/security/sbom`] : []),
 				],
 			},
 			...(isPE ? [{
@@ -356,6 +353,9 @@ const guideItems = (prefix: string, { isPE = false } = {}) => {
 				label: 'Release Table',
 				slug: `${prefix.replace('/user-guide', '/releases')}/releases-table`,
 			},
+			// SBOMs are published from 4.4.1. The docs under pe/ describe 4.4, the unified product;
+			// the docs outside pe/ describe 4.3, which has no SBOMs.
+			...(isPE ? [`${prefix.replace('/user-guide', '/releases')}/sbom`] : []),
 			`${prefix.replace('/user-guide', '/releases')}/roadmap`,
 		],
 	},

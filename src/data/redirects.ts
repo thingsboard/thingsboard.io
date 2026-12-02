@@ -1431,6 +1431,8 @@ export const SINGLE_REDIRECTS: SingleRedirect[] = [
 	{ oldPath: 'user-guide/rule-engine-2-0/pe/analytics-nodes', target: '/docs/pe/reference/rule-engine/nodes/analytics/' },
 	// IoT Hub docs landing removed.
 	{ oldPath: 'iot-hub', target: '/docs/iot-hub/user-guides/' },
+	// The SBOM page moved from Security to Releases.
+	{ oldPath: 'pe/user-guide/security/sbom', target: '/docs/pe/releases/sbom/' },
 	// Misspelled paths cited by external sites.
 	{ oldPath: 'getting-startedguides/helloworld', target: '/docs/pe/getting-started/' },
 	{ oldPath: 'gettingstarted-guides/what-is-thingsboard', target: '/docs/pe/why-thingsboard/' },
