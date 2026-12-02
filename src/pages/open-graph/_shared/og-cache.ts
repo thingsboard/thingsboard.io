@@ -28,7 +28,11 @@ export function prepareOgCache(): Promise<void> {
 		await rm(CACHE_DIR, { recursive: true, force: true });
 		await mkdir(CACHE_DIR, { recursive: true });
 		await writeFile(SENTINEL, String(TEMPLATE_VERSION));
-	})();
+	})().catch((e) => {
+		// Let the next call try again.
+		cacheReady = null;
+		throw e;
+	});
 	return cacheReady;
 }
 
@@ -51,6 +55,8 @@ export async function writeCache(key: string, buf: Buffer): Promise<void> {
 		await rename(tmp, file);
 	} catch (e) {
 		await rm(tmp, { force: true });
+		// The folder was removed under a running dev server: prepare it again for the next card.
+		if ((e as NodeJS.ErrnoException).code === 'ENOENT') cacheReady = null;
 		throw e;
 	}
 }
