@@ -4,6 +4,9 @@ import { imageMetadata } from 'astro/assets/utils';
 // Asset lookups for the image components, keyed by project-relative path (`/src/assets/...`). Kept in a module
 // because Astro re-runs component frontmatter on every render, and these globs have ~7,000 keys.
 
+/** `SmartImage`'s default quality. A preload of one of its images must use the same value to name the same file. */
+export const SMART_IMAGE_QUALITY = 85;
+
 /** Raster images as loaders of their `ImageMetadata`. Lazy, so a render loads only the images its page uses. */
 export const rasterLoaders = import.meta.glob<ImageMetadata>('/src/assets/**/*.{png,jpg,jpeg,webp,gif}', {
 	import: 'default',
