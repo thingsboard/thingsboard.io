@@ -1,4 +1,4 @@
-import { CERT_ISSUE, ISO_27001, ISO_9001 } from '@data/trust-center/compliance';
+import { ISO_27001, ISO_9001 } from '@data/trust-center/compliance';
 import {
 	DPA_HREF,
 	NDA_TURNAROUND,
@@ -19,21 +19,34 @@ export type Access = 'public' | 'nda' | 'pending';
 type DocCategory =
 	'Governance' | 'Compliance' | 'Security' | 'Legal' | 'Reports' | 'Resilience' | 'Questionnaires' | 'Operations';
 
-export interface TcDoc {
+interface DocBase {
 	slug: string;
 	name: string;
 	category: DocCategory;
 	access: Access;
+	/** Listed on the hub, in its category's group. */
+	hub?: true;
+	file?: string;
+}
+
+/** A document with a detail page, which shows the fields below. */
+export interface PageDoc extends DocBase {
+	url?: undefined;
 	/** Unset until the document's owner gives one; the page shows a dash. */
 	version?: string;
 	owner?: string;
-	/** Listed on the hub, in its category's group. */
-	hub?: true;
 	description: string;
-	file?: string;
-	/** A page the document is: opened directly, no detail page. */
-	url?: string;
 }
+
+/** A page the document is: opened directly, so it has no detail page and none of its fields. */
+interface LinkDoc extends DocBase {
+	url: string;
+	version?: never;
+	owner?: never;
+	description?: never;
+}
+
+export type TcDoc = PageDoc | LinkDoc;
 
 const linkMissing = (d: TcDoc): boolean => d.access === 'public' && !d.file && !d.url;
 
@@ -112,10 +125,7 @@ export const DOCS: TcDoc[] = [
 		name: 'ISO/IEC 27001:2022 certificate',
 		category: 'Compliance',
 		access: 'public',
-		version: '09.09.2026',
-		owner: CERT_ISSUE.body,
 		hub: true,
-		description: `Registration No ${ISO_27001.registration}, issued ${CERT_ISSUE.issued}, valid to ${CERT_ISSUE.expires}. Verify at ${CERT_ISSUE.validator}.`,
 	},
 	{
 		slug: 'iso-9001-certificate',
@@ -124,10 +134,7 @@ export const DOCS: TcDoc[] = [
 		name: 'ISO 9001:2015 certificate',
 		category: 'Compliance',
 		access: 'public',
-		version: '09.09.2026',
-		owner: CERT_ISSUE.body,
 		hub: true,
-		description: `Registration No ${ISO_9001.registration} (IAF Code 33), issued ${CERT_ISSUE.issued}, valid to ${CERT_ISSUE.expires}. Verify at ${CERT_ISSUE.validator}.`,
 	},
 	{
 		slug: 'statement-of-applicability',
@@ -163,13 +170,20 @@ export const DOCS: TcDoc[] = [
 			'Security across the engineering lifecycle: mandatory review, separate environments, weekly code and dependency scanning, and change control.',
 	},
 	{
+		slug: 'sbom',
+		url: '/docs/pe/user-guide/security/sbom/',
+		name: 'Software bill of materials (SBOM)',
+		category: 'Security',
+		access: 'public',
+		hub: true,
+	},
+	{
 		slug: 'change-management-procedure',
 		name: 'Change Management Procedure',
 		category: 'Security',
 		access: 'nda',
 		version: 'v1.0',
 		owner: 'IMS Manager',
-		hub: true,
 		description:
 			'How changes to our systems and processes are requested, assessed, approved, implemented and reviewed, tracked in Jira.',
 	},
@@ -220,9 +234,6 @@ export const DOCS: TcDoc[] = [
 		name: 'Terms of Use (ThingsBoard Cloud)',
 		category: 'Legal',
 		access: 'public',
-		version: 'current',
-		owner: 'Legal Counsel',
-		description: 'The terms under which you use ThingsBoard Cloud in North America and the EU.',
 	},
 	{
 		slug: 'privacy-policy',
@@ -230,11 +241,7 @@ export const DOCS: TcDoc[] = [
 		name: 'Privacy Policy (ThingsBoard Cloud)',
 		category: 'Legal',
 		access: 'public',
-		version: 'current',
-		owner: 'Legal Counsel',
 		hub: true,
-		description:
-			'What personal data ThingsBoard Cloud processes in North America and the EU, on what basis, for how long, and how you exercise your rights.',
 	},
 	{
 		slug: 'data-processing-addendum',
@@ -242,11 +249,7 @@ export const DOCS: TcDoc[] = [
 		name: 'Data Processing Agreement (DPA)',
 		category: 'Legal',
 		access: 'public',
-		version: 'current',
-		owner: 'Legal Counsel',
 		hub: true,
-		description:
-			'Contractual data protection terms: processor obligations, sub-processor rules, transfer mechanisms and breach notification.',
 	},
 	{
 		slug: 'sub-processor-list',
@@ -254,11 +257,7 @@ export const DOCS: TcDoc[] = [
 		name: 'Sub-processor list',
 		category: 'Legal',
 		access: 'public',
-		version: 'living',
-		owner: 'IMS Manager',
 		hub: true,
-		description:
-			'Every vendor that may access customer or personal data, with its purpose, location and assessment status.',
 	},
 	{
 		slug: 'data-protection-policy',
@@ -337,7 +336,6 @@ export const DOCS: TcDoc[] = [
 		name: 'Private Cloud SLA and service description',
 		category: 'Legal',
 		access: 'public',
-		description: 'The uptime formula and exclusions for Private Cloud, in the Private Cloud pricing FAQ.',
 	},
 	{
 		slug: 'license-server',
@@ -345,8 +343,6 @@ export const DOCS: TcDoc[] = [
 		name: 'License server and client information',
 		category: 'Operations',
 		access: 'public',
-		description:
-			'How the license server and its client work: subscriptions, perpetual licenses, activation and the connection to license.thingsboard.io.',
 	},
 	{
 		slug: 'license-agreement',
@@ -354,7 +350,6 @@ export const DOCS: TcDoc[] = [
 		name: 'ThingsBoard License Agreement (for on-premises deployed software)',
 		category: 'Legal',
 		access: 'public',
-		description: 'The agreement governing paid commercial licenses to the ThingsBoard Software.',
 	},
 	{
 		slug: 'support-services',
@@ -362,7 +357,6 @@ export const DOCS: TcDoc[] = [
 		name: 'Support services information',
 		category: 'Operations',
 		access: 'public',
-		description: 'Our support plans and response targets, managed platform operations and on-demand experts.',
 	},
 ];
 
@@ -372,7 +366,7 @@ export const LIBRARY_DOCS = DOCS.filter((d) => !linkMissing(d));
 export const docHref = (d: TcDoc): string => d.url ?? tc(`documents/${d.slug}`);
 
 /** The documents with a detail page. */
-export const DOCS_WITH_PAGE = LIBRARY_DOCS.filter((d) => !d.url);
+export const DOCS_WITH_PAGE = LIBRARY_DOCS.filter((d): d is PageDoc => !d.url);
 
 const publicFirst = (docs: TcDoc[]) => [
 	...docs.filter((d) => d.access === 'public'),
