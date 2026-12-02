@@ -59,6 +59,17 @@ interface Renderers {
 
 let renderers: Promise<Renderers> | null = null;
 
+let warnedCacheWrite = false;
+
+/** A cache that cannot be written is reported once, not once per card. */
+function warnCacheWrite(e: unknown): void {
+	if (warnedCacheWrite) return;
+	warnedCacheWrite = true;
+	console.warn(
+		`[og] Could not save a rendered card to the cache; cards are redrawn until this is fixed: ${e instanceof Error ? e.message : e}`
+	);
+}
+
 /**
  * Imported on the first cache miss: loading resvg's native binding costs ~2 s per thread,
  * and a warm cache or `SKIP_OG` never renders a card.
@@ -98,6 +109,7 @@ export async function renderCard(props: CardProps): Promise<Buffer> {
 	// `build.concurrency` actually overlap renders: measured 158 → 36 ms per card,
 	// dropping the 3314-card OG phase from 8m13s to ~2m.
 	const buf = Buffer.from((await renderAsync(svg)).asPng());
-	await writeCache(key, buf);
+	// The cache is best effort: a card that is already drawn is served even if it cannot be saved.
+	await writeCache(key, buf).catch(warnCacheWrite);
 	return buf;
 }

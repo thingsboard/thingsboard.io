@@ -18,7 +18,8 @@ let cacheReady: Promise<void> | null = null;
  * calling it again find the version in place and never empty a folder another worker is writing to.
  */
 export function prepareOgCache(): Promise<void> {
-	cacheReady ??= (async () => {
+	if (cacheReady) return cacheReady;
+	const ready: Promise<void> = (async () => {
 		try {
 			const version = (await readFile(SENTINEL, 'utf8')).trim();
 			if (version === String(TEMPLATE_VERSION)) return;
@@ -29,11 +30,12 @@ export function prepareOgCache(): Promise<void> {
 		await mkdir(CACHE_DIR, { recursive: true });
 		await writeFile(SENTINEL, String(TEMPLATE_VERSION));
 	})().catch((e) => {
-		// Let the next call try again.
-		cacheReady = null;
+		// Let the next call try again, unless a newer prepare has already taken this one's place.
+		if (cacheReady === ready) cacheReady = null;
 		throw e;
 	});
-	return cacheReady;
+	cacheReady = ready;
+	return ready;
 }
 
 export async function readCache(key: string): Promise<Buffer | null> {
@@ -47,7 +49,8 @@ export async function readCache(key: string): Promise<Buffer | null> {
 
 /** Temp file + rename, so a reader on another thread gets the whole card or none. */
 export async function writeCache(key: string, buf: Buffer): Promise<void> {
-	await prepareOgCache();
+	const ready = prepareOgCache();
+	await ready;
 	const file = path.join(CACHE_DIR, `${key}.png`);
 	const tmp = path.join(CACHE_DIR, `${key}.${randomUUID()}.tmp`);
 	try {
@@ -55,8 +58,9 @@ export async function writeCache(key: string, buf: Buffer): Promise<void> {
 		await rename(tmp, file);
 	} catch (e) {
 		await rm(tmp, { force: true });
-		// The folder was removed under a running dev server: prepare it again for the next card.
-		if ((e as NodeJS.ErrnoException).code === 'ENOENT') cacheReady = null;
+		// The folder was removed under a running dev server: prepare it again for the next card,
+		// unless a newer prepare has already started.
+		if ((e as NodeJS.ErrnoException).code === 'ENOENT' && cacheReady === ready) cacheReady = null;
 		throw e;
 	}
 }
