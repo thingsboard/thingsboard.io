@@ -171,7 +171,7 @@ export const DOCS: TcDoc[] = [
 	},
 	{
 		slug: 'sbom',
-		url: '/docs/pe/user-guide/security/sbom/',
+		url: '/docs/pe/releases/sbom/',
 		name: 'Software bill of materials (SBOM)',
 		category: 'Security',
 		access: 'public',
