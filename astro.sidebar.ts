@@ -68,8 +68,8 @@ const guideItems = (prefix: string, { isPE = false } = {}) => {
 			`${prefix}/multi-tenancy`,
 			`${prefix}/customers`,
 			`${prefix}/users`,
-			`${prefix}/roles`,
 			...(isPE ? [`${prefix}/groups`] : []),
+			`${prefix}/roles`,
 			`${prefix}/tenant-profiles`,
 		],
 	},
@@ -298,9 +298,6 @@ const guideItems = (prefix: string, { isPE = false } = {}) => {
 					{ label: 'Security Settings', slug: `${prefix}/security` },
 					`${prefix}/security/audit-log`,
 					`${prefix}/security/secrets-storage`,
-					// SBOMs are published from 4.4.1. The docs under pe/ describe 4.4, the unified product;
-					// the docs outside pe/ describe 4.3, which has no SBOMs.
-					...(isPE ? [`${prefix}/security/sbom`] : []),
 				],
 			},
 			...(isPE ? [{
@@ -356,6 +353,9 @@ const guideItems = (prefix: string, { isPE = false } = {}) => {
 				label: 'Release Table',
 				slug: `${prefix.replace('/user-guide', '/releases')}/releases-table`,
 			},
+			// SBOMs are published from 4.4.1. The docs under pe/ describe 4.4, the unified product;
+			// the docs outside pe/ describe 4.3, which has no SBOMs.
+			...(isPE ? [`${prefix.replace('/user-guide', '/releases')}/sbom`] : []),
 			`${prefix.replace('/user-guide', '/releases')}/roadmap`,
 		],
 	},
@@ -1971,8 +1971,8 @@ export const paasSidebar: SidebarConfig = [
 					'docs/paas/user-guide/multi-tenancy',
 					'docs/paas/user-guide/customers',
 					'docs/paas/user-guide/users',
-					'docs/paas/user-guide/roles',
 					'docs/paas/user-guide/groups',
+					'docs/paas/user-guide/roles',
 				],
 			},
 			{
@@ -2374,8 +2374,8 @@ export const paasEuSidebar: SidebarConfig = [
 					'docs/paas/eu/user-guide/multi-tenancy',
 					'docs/paas/eu/user-guide/customers',
 					'docs/paas/eu/user-guide/users',
-					'docs/paas/eu/user-guide/roles',
 					'docs/paas/eu/user-guide/groups',
+					'docs/paas/eu/user-guide/roles',
 				],
 			},
 			{
