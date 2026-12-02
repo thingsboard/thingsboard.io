@@ -1,9 +1,6 @@
 import type { FaqCategory } from '@data/pricing/types';
 
-// FAQ for the ThingsBoard App 2.0 release post. Rendered inline in
-// `src/content/blog/thingsboard-mobile-app-2-0.mdx` by the shared `FaqSection`,
-// which also emits the page's FAQPage structured data.
-// Questions are phrased the way people search for the problem.
+// FAQ for the ThingsBoard App 2.0 post, rendered by `FaqSection`, which also emits the FAQPage data.
 // Item ids are public anchors; do not renumber.
 
 const DOCS = '/docs/mobile/pe';
