@@ -1,4 +1,4 @@
-import { rasterLoaders, srcsetFor } from '@util/asset-modules';
+import { rasterLoaders, SMART_IMAGE_LOCAL_PREFIX, srcsetFor } from '@util/asset-modules';
 
 /** The widths and `sizes` of the hero poster (`Hero.astro`), shared with the page that preloads it. */
 export const HERO_POSTER_WIDTHS = [480, 768, 960, 1280, 1600, 1920];
@@ -10,7 +10,8 @@ export const HERO_POSTER_SIZES = '(min-width: 1024px) 80vw, (min-width: 750px) 5
  * different files.
  */
 export async function heroPosterSrcset(poster: string): Promise<string> {
-	const load = rasterLoaders[poster];
-	if (!load) throw new Error(`heroPosterSrcset: no image at ${poster}`);
+	// `SmartImage` loads any other path from the image CDN, with no srcset to match.
+	const load = poster.startsWith(SMART_IMAGE_LOCAL_PREFIX) ? rasterLoaders[poster] : undefined;
+	if (!load) throw new Error(`heroPosterSrcset: no local image at ${poster}`);
 	return srcsetFor(await load(), HERO_POSTER_WIDTHS);
 }
