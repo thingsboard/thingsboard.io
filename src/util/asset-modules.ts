@@ -1,6 +1,5 @@
 import type { ImageMetadata } from 'astro';
 import { imageMetadata } from 'astro/assets/utils';
-import { getImage } from 'astro:assets';
 
 // Asset lookups for the image components, keyed by project-relative path (`/src/assets/...`). Kept in a module
 // because Astro re-runs component frontmatter on every render, and these globs have ~7,000 keys.
@@ -9,22 +8,6 @@ import { getImage } from 'astro:assets';
 export const rasterLoaders = import.meta.glob<ImageMetadata>('/src/assets/**/*.{png,jpg,jpeg,webp,gif}', {
 	import: 'default',
 });
-
-/** Where `SmartImage` looks for local images. Any other path it loads from the image CDN. */
-export const SMART_IMAGE_LOCAL_PREFIX = '/src/assets/images/';
-
-/** `SmartImage`'s default quality. A preload of one of its images needs the same value to name the same file. */
-export const SMART_IMAGE_QUALITY = 85;
-
-/** A `srcset` of one image at the given widths, for `SmartImage` and for a preload of the same image. */
-export async function srcsetFor(
-	image: ImageMetadata,
-	widths: number[],
-	quality: Parameters<typeof getImage>[0]['quality'] = SMART_IMAGE_QUALITY
-): Promise<string> {
-	const images = await Promise.all(widths.map((width) => getImage({ src: image, width, quality })));
-	return images.map((img, i) => `${img.src} ${widths[i]}w`).join(', ');
-}
 
 /** SVGs as built URLs. Imported as `ImageMetadata`, Astro would compile each one into a component. */
 export const svgUrls = import.meta.glob<string>('/src/assets/**/*.svg', {
