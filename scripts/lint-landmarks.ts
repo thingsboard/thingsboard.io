@@ -131,7 +131,8 @@ for (const page of pages) {
 	const target = html.match(EXPECT_TARGET)?.[1];
 	if (target) {
 		expectPages += 1;
-		if (!new RegExp(`\\sid="${target}"`).test(html)) noExpectTarget.push(`${relative(ROOT, page)} (#${target})`);
+		if (!new RegExp(`\\sid="${target.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}"`).test(html))
+			noExpectTarget.push(`${relative(ROOT, page)} (#${target})`);
 	}
 }
 
