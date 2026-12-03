@@ -1,5 +1,5 @@
 /**
- * Checks three invariants that are invisible when broken — the page builds,
+ * Checks four invariants that are invisible when broken — the page builds,
  * typechecks, lints and visually renders fine — in the built output.
  *
  * One <main> per page: BaseLayout renders through <StarlightPage>, which emits
@@ -17,6 +17,10 @@
  * a Cloud or License Portal sign-up entry loads the script of UtmTracker.astro,
  * which adds the visitor's campaign to those links. The tag sits in a slot shared by all
  * pages (starlight/SkipLink.astro).
+ *
+ * First-frame target: a page whose head has <link rel="expect" href="#id">
+ * (BaseLayout's `firstFrameAfter`) contains an element with that id. Without
+ * it the browser paints nothing until it has read the whole page.
  *
  * Usage:
  *   pnpm lint:landmarks          (after a build)
@@ -58,6 +62,9 @@ function hasSignUpLink(html: string): boolean {
 
 /** How Astro names the bundled script of UtmTracker.astro in a built page. */
 const UTM_SCRIPT = 'UtmTracker.astro_astro_type_script';
+
+/** The id a page's first frame waits for (BaseLayout's `firstFrameAfter`). */
+const EXPECT_TARGET = /<link\b[^>]*\brel="expect"[^>]*\bhref="#([^"]+)"/;
 
 /** Starlight puts data-theme on <html>. Legal pages (LegalLayout) render without the
  *  site chrome, cookie notice and tags on purpose, so their links are left alone. */
@@ -101,7 +108,9 @@ const pages = walkHtml(ROOT);
 let mainOk = 0;
 let stubs = 0;
 let signUpPages = 0;
+let expectPages = 0;
 const noAttribution: string[] = [];
+const noExpectTarget: string[] = [];
 for (const page of pages) {
 	const html = stripComments(readFileSync(page, 'utf-8'));
 	// Astro emits redirect entries as bare meta-refresh stubs with no layout —
@@ -118,6 +127,20 @@ for (const page of pages) {
 		signUpPages += 1;
 		if (!html.includes(UTM_SCRIPT)) noAttribution.push(relative(ROOT, page));
 	}
+
+	const target = html.match(EXPECT_TARGET)?.[1];
+	if (target) {
+		expectPages += 1;
+		if (!html.includes(`id="${target}"`)) noExpectTarget.push(`${relative(ROOT, page)} (#${target})`);
+	}
+}
+
+// ── first-frame target ──────────────────────────────────────────────────────
+if (noExpectTarget.length > 0) {
+	fail(
+		`${noExpectTarget.length} of ${expectPages} page(s) hold their first frame for an element that is not ` +
+			`on the page, e.g. ${noExpectTarget.slice(0, 5).join(', ')}`
+	);
 }
 
 // ── attribution on sign-up links ────────────────────────────────────────────
@@ -176,12 +199,15 @@ one, so the page element should be a <div>. An empty cell usually means an
 icon lost its visually hidden text — render values through DataTableValue, or
 add a <span class="visually-hidden"> beside the icon. A sign-up link without
 the UTM script usually means <UtmTracker /> left starlight/SkipLink.astro, or
-the page uses a layout that does not render Starlight's chrome.`);
+the page uses a layout that does not render Starlight's chrome. A missing
+first-frame target usually means the id passed as \`firstFrameAfter\` was renamed
+or its marker is rendered only on some pages.`);
 	process.exit(1);
 }
 
 console.log(
 	`✓ one <main> on ${mainOk}/${pages.length - stubs} pages (${stubs} redirect stubs exempt); ` +
 		`table contract holds on ${TABLE_PAGES.length} marketing pages; ` +
-		`the UTM script is on all ${signUpPages} pages with a sign-up link.`
+		`the UTM script is on all ${signUpPages} pages with a sign-up link; ` +
+		`the first-frame target is on all ${expectPages} pages that wait for one.`
 );
