@@ -18,9 +18,9 @@
  * which adds the visitor's campaign to those links. The tag sits in a slot shared by all
  * pages (starlight/SkipLink.astro).
  *
- * First-frame target: a page whose head has <link rel="expect" href="#id">
- * (BaseLayout's `firstFrameAfter`) contains an element with that id. Without
- * it the browser paints nothing until it has read the whole page.
+ * First-frame target: a page with <link rel="expect" href="#id"> (BaseLayout's
+ * `firstFrameAfter`) has an element with that id. Without it the browser
+ * paints nothing until it has read the whole page.
  *
  * Usage:
  *   pnpm lint:landmarks          (after a build)

@@ -13,13 +13,10 @@ export const rasterLoaders = import.meta.glob<ImageMetadata>('/src/assets/**/*.{
 /** Where `SmartImage` looks for local images. Any other path it loads from the image CDN. */
 export const SMART_IMAGE_LOCAL_PREFIX = '/src/assets/images/';
 
-/** `SmartImage`'s default quality. A preload of one of its images must use the same value to name the same file. */
+/** `SmartImage`'s default quality. A preload of one of its images needs the same value to name the same file. */
 export const SMART_IMAGE_QUALITY = 85;
 
-/**
- * A `srcset` of one image at the given widths. `SmartImage` writes its <img> with it, and a page that
- * preloads that image builds its `imagesrcset` with it, so the two always name the same files.
- */
+/** A `srcset` of one image at the given widths, for `SmartImage` and for a preload of the same image. */
 export async function srcsetFor(
 	image: ImageMetadata,
 	widths: number[],
