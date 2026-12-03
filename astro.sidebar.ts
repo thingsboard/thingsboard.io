@@ -48,7 +48,8 @@ const guideItems = (prefix: string, { isPE = false } = {}) => {
 			`${prefix}/time-window`,
 			`${prefix}/aliases`,
 			`${prefix}/filters`,
-			`${prefix}/widget-variables`,
+			// Widget variables ship in 4.4; the docs outside pe/ describe 4.3, which has no variables.
+			...(isPE ? [`${prefix}/widget-variables`] : []),
 			`${prefix}/layouts`,
 			`${prefix}/actions`,
 			`${prefix}/scada`,
