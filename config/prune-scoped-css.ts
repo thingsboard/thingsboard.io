@@ -7,7 +7,7 @@
  * in the page, the rule cannot match and is safe to remove.
  *
  * A rule is kept when its class is in the page's markup (templates and inline scripts included) or in
- * any script bundle, which covers elements a script creates. Unscoped rules are never touched.
+ * any script or data file of the build, which covers markup added at runtime. Unscoped rules are never touched.
  */
 
 /** A component's scope class. `astro-tutorial` and other longer names do not match. */
@@ -35,7 +35,7 @@ interface SeenBlock {
  * Returns the function that prunes one page. Pages share a handful of style blocks, and a block's result
  * depends only on which of its own scope classes the page has, so each such result is worked out once.
  *
- * `scriptClasses`: scope classes named in the site's script bundles; their rules stay on every page.
+ * `scriptClasses`: scope classes named in the site's script and data files; their rules stay on every page.
  */
 export function createCssPruner(scriptClasses: ReadonlySet<string>): (html: string) => PruneResult {
 	const seen = new Map<string, SeenBlock>();
