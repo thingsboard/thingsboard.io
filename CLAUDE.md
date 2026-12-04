@@ -25,6 +25,8 @@ pnpm preview          # Preview production build
 # lint:linkcheck parses pages on worker threads too (config/worker-count.ts); LINKCHECK_WORKERS sets its count.
 PRERENDER_WORKERS=0 pnpm build
 
+# PRUNE_CSS=0 skips the last build step, which removes unused component CSS from each page.
+
 # Quality checks
 pnpm check            # TypeScript/Astro type checking
 pnpm lint:eslint      # ESLint
@@ -298,6 +300,8 @@ GitHub Actions runs: `astro check`, `eslint`, `slugcheck`.
 `lint:css` also needs a build and is not wired into a pipeline yet — run `pnpm lint:css` by hand after a build when adding a component with a large `<style>`, importing a component from a barrel (`@astrojs/starlight/components`), or touching `starlight/Head.astro`. Astro inlines a component's CSS on every page whose import graph reaches it, rendered or not, so one import can add its styles to thousands of pages. The script fails when a page type goes over its inline-CSS budget (`BUDGETS` in `scripts/lint-css-weight.ts`) or when a section's styles show up on pages outside it (`LEAKS`).
 
 **Styles of docs-only components:** the Starlight overrides are shared by docs and `BaseLayout` pages, so a `<style>` in a component that only docs pages render (version switcher, feedback form, docs banner, docs footer) would still ship on every marketing page. Those components keep their styles in a sibling `.scss`, listed in `src/components/starlight/docs-only.scss`, which `starlight/Head.astro` inlines on non-`BaseLayout` pages only. Such a file is not scoped: start every selector with the component's own class. Print rules live in `src/styles/_print.scss`, which `Head.astro` links with `media="print"` so it does not hold up the first paint.
+
+**Unused component CSS is removed after the build:** `config/integrations/prune-scoped-css.ts` drops, from each built page, the scoped rules of components that page does not render (a rule goes when its `astro-…` scope class is nowhere in the page's markup or in any script bundle). So a page in `dist/` carries less CSS than the same page in `pnpm dev`. The step only reads scoped rules: `is:global` and `:global()` styles stay on every page that imports them, which is one more reason to keep styles scoped. An element a script builds gets no scope class, so style it with `:global()` under a scoped parent, as before. `PRUNE_CSS=0 pnpm build` turns the step off, to tell whether a styling bug comes from it.
 
 **PR base branch and labels:** pick them by the table in [Which branch and label](CONTRIBUTING.md#which-branch-and-label).
 

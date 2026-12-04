@@ -26,13 +26,13 @@ const KB = 1024;
 
 /** First match wins. `test` gets the page's path without `index.html`, e.g. `docs/pe/` or `` for home. */
 const BUDGETS: { kind: string; test: (path: string) => boolean; maxKb: number }[] = [
-	{ kind: 'home', test: (p) => p === '', maxKb: 320 },
-	{ kind: 'docs', test: (p) => p.startsWith('docs/'), maxKb: 155 },
-	{ kind: 'IoT Hub', test: (p) => p.startsWith('iot-hub/'), maxKb: 200 },
-	{ kind: 'blog', test: (p) => p.startsWith('blog/'), maxKb: 172 },
-	{ kind: 'case studies', test: (p) => p.startsWith('case-studies/'), maxKb: 160 },
-	{ kind: 'use cases', test: (p) => p.startsWith('use-cases/'), maxKb: 192 },
-	{ kind: 'other', test: () => true, maxKb: 280 },
+	{ kind: 'home', test: (p) => p === '', maxKb: 280 },
+	{ kind: 'docs', test: (p) => p.startsWith('docs/'), maxKb: 145 },
+	{ kind: 'IoT Hub', test: (p) => p.startsWith('iot-hub/'), maxKb: 158 },
+	{ kind: 'blog', test: (p) => p.startsWith('blog/'), maxKb: 130 },
+	{ kind: 'case studies', test: (p) => p.startsWith('case-studies/'), maxKb: 118 },
+	{ kind: 'use cases', test: (p) => p.startsWith('use-cases/'), maxKb: 152 },
+	{ kind: 'other', test: () => true, maxKb: 240 },
 ];
 
 /** Docs pages, and the few other pages on the docs shell, render the docs footer; `BaseLayout` pages never do. */
