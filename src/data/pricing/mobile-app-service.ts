@@ -18,7 +18,8 @@ export const MOBILE_APP_SERVICE = {
 
 const s = MOBILE_APP_SERVICE;
 
-const usd = (amount: number) => `$${amount.toLocaleString('en-US')}`;
+/** "$1 000": a no-break space between thousands, like the plan cards and calculators. */
+export const usd = (amount: number) => `$${amount.toLocaleString('en-US').replace(/,/g, '\u00A0')}`;
 
 export const MOBILE_APP_SERVICE_PRICE = `${usd(s.monthlyUsd)} per month plus a one-time ${usd(s.setupFeeUsd)} setup fee`;
 

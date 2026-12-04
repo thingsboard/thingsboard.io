@@ -201,7 +201,7 @@ export const tbPrivateCloudFaq: FaqCategory[] = [
                                 <li>Optional add-ons:
                                     <ul>
                                         <li>Dev/Test environment - $299/month</li>
-                                        <li>White-labeled Mobile App - $99/month + one-time $1,000 setup fee</li>
+                                        <li>White-labeled Mobile App - $99/month + one-time $1&nbsp;000 setup fee</li>
                                     </ul>
                                 </li>
                             </ul>
