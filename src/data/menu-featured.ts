@@ -21,10 +21,18 @@ export const MENU_SECTION_PROMOS: Record<string, MenuPromo[]> = {
 			href: CLOUD_SIGNUP.href,
 			// A getter, so each render gets a fresh object (see `CLOUD_SIGNUP`).
 			get attrs() {
-				return CLOUD_SIGNUP.attrs;
+				return { ...CLOUD_SIGNUP.attrs, 'data-tb-button': 'menu-cloud-signup' };
 			},
 			featured: true,
 		},
 	],
-	'nav-services': [{ icon: 'tabler:headset', title: 'Talk to an expert', href: '/contact-us/', featured: true }],
+	'nav-services': [
+		{
+			icon: 'tabler:headset',
+			title: 'Talk to an expert',
+			href: '/contact-us/',
+			attrs: { 'data-tb-button': 'menu-expert' },
+			featured: true,
+		},
+	],
 };
