@@ -1,23 +1,93 @@
 /**
  * Drops, from one built page, the scoped CSS of components that are not on that page.
  *
- * Astro inlines a component's styles on every page whose import graph reaches the component, rendered
- * there or not. Every element a component renders carries the component's own class (`astro-` plus 8
- * characters), and every scoped selector requires it (`:where(.astro-…)`). So when that class is nowhere
- * in the page, the rule cannot match and is safe to remove.
+ * Astro inlines a component's styles on every page that imports it, rendered there or not. Every scoped
+ * selector requires the component's own class (`:where(.astro-…)`), which every element the component
+ * renders carries. When that class is nowhere in the page, the rule cannot match.
  *
- * A rule is kept when its class is in the page's markup (templates and inline scripts included) or in
- * any script or data file of the build, which covers markup added at runtime. Unscoped rules are never touched.
+ * A rule stays when its class is in the page's markup or in a script or data file of the build, which
+ * covers markup added at runtime. Unscoped rules are never touched.
  */
 
-/** A component's scope class. `astro-tutorial` and other longer names do not match. */
+/** `astro-` plus 8 characters. Longer names such as `astro-tutorial` do not match. */
 const SCOPE_CLASS = /astro-[a-z0-9]{8}(?![\w-])/g;
-const STYLE_BLOCK = /(<style\b[^>]*>)([\s\S]*?)(<\/style>)/g;
-/** At-rules that hold a list of rules. Other at-rules (`@keyframes`, `@font-face`, …) are copied as they are. */
+const SCOPED = ':where(.astro-';
+/** At-rules that hold a list of rules. Others (`@keyframes`, `@font-face`, …) are copied as they are. */
 const GROUPING_AT_RULE = /^@(media|supports|container|layer|scope|starting-style)\b/;
 
 export function scopeClassesIn(text: string): Set<string> {
 	return new Set(text.match(SCOPE_CLASS) ?? []);
+}
+
+/** Elements whose content is text, not markup. */
+const RAW_TEXT_TAG = /^<(style|script|textarea)(?=[\s/>])/i;
+const CLOSING_TAG: Record<string, RegExp> = {
+	style: /<\/style/gi,
+	script: /<\/script/gi,
+	textarea: /<\/textarea/gi,
+};
+
+export interface StyleBlock {
+	/** Where the CSS text starts and ends in the page. */
+	start: number;
+	end: number;
+	/** Where the whole element, tags included, starts and ends. */
+	tagStart: number;
+	tagEnd: number;
+}
+
+/** Index just past the `>` that ends the tag starting at `from`. A `>` inside a quoted attribute does not count. */
+function tagEnd(html: string, from: number): number {
+	for (let i = from; i < html.length; i++) {
+		const ch = html[i];
+		if (ch === '>') return i + 1;
+		if (ch === '"' || ch === "'") {
+			const close = html.indexOf(ch, i + 1);
+			if (close < 0) return html.length;
+			i = close;
+		}
+	}
+	return html.length;
+}
+
+/**
+ * The page's real `<style>` elements. The text `<style>` inside an attribute, a comment, a script or a
+ * textarea is not one.
+ */
+export function styleBlocks(html: string): StyleBlock[] {
+	const blocks: StyleBlock[] = [];
+	let i = html.indexOf('<');
+	while (i >= 0) {
+		if (html.startsWith('<!--', i)) {
+			const close = html.indexOf('-->', i + 4);
+			if (close < 0) break;
+			i = html.indexOf('<', close + 3);
+			continue;
+		}
+		// A `<` that starts no tag, as in `a < b`.
+		if (!/[a-zA-Z/]/.test(html[i + 1] ?? '')) {
+			i = html.indexOf('<', i + 1);
+			continue;
+		}
+		const openEnd = tagEnd(html, i + 1);
+		const first = html[i + 1];
+		const name =
+			first === 's' || first === 't' || first === 'S' || first === 'T'
+				? RAW_TEXT_TAG.exec(html.slice(i, i + 10))?.[1].toLowerCase()
+				: undefined;
+		if (!name) {
+			i = html.indexOf('<', openEnd);
+			continue;
+		}
+		const closing = CLOSING_TAG[name];
+		closing.lastIndex = openEnd;
+		const close = closing.exec(html)?.index ?? -1;
+		if (close < 0) break;
+		const closeEnd = tagEnd(html, close);
+		if (name === 'style') blocks.push({ start: openEnd, end: close, tagStart: i, tagEnd: closeEnd });
+		i = html.indexOf('<', closeEnd);
+	}
+	return blocks;
 }
 
 export interface PruneResult {
@@ -25,49 +95,65 @@ export interface PruneResult {
 	removedBytes: number;
 }
 
-/** A style block seen before: the scope classes it names, and its pruned text for each set of them on a page. */
 interface SeenBlock {
+	/** The scope classes the block names. */
 	classes: string[];
+	/** The pruned text, by which of those classes the page has. `null`: the block did not parse. */
 	pruned: Map<string, string | null>;
 }
 
 /**
  * Returns the function that prunes one page. Pages share a handful of style blocks, and a block's result
- * depends only on which of its own scope classes the page has, so each such result is worked out once.
+ * depends only on which of its scope classes the page has, so each result is worked out once.
  *
- * `scriptClasses`: scope classes named in the site's script and data files; their rules stay on every page.
+ * `keptClasses`: scope classes whose rules stay on every page.
  */
-export function createCssPruner(scriptClasses: ReadonlySet<string>): (html: string) => PruneResult {
+export function createCssPruner(keptClasses: ReadonlySet<string>): (html: string) => PruneResult {
 	const seen = new Map<string, SeenBlock>();
 
 	return (html) => {
-		if (!html.includes(':where(.astro-')) return { html, removedBytes: 0 };
+		if (!html.includes(SCOPED)) return { html, removedBytes: 0 };
+		const blocks = styleBlocks(html);
 
-		const present = scopeClassesIn(html.replace(STYLE_BLOCK, ''));
-		for (const name of scriptClasses) present.add(name);
+		let markup = '';
+		let from = 0;
+		for (const block of blocks) {
+			markup += html.slice(from, block.start);
+			from = block.end;
+		}
+		const present = scopeClassesIn(markup + html.slice(from));
+		for (const name of keptClasses) present.add(name);
 
+		let out = '';
 		let removedBytes = 0;
-		const out = html.replace(STYLE_BLOCK, (whole, open: string, css: string, close: string) => {
-			if (!css.includes(':where(.astro-')) return whole;
+		from = 0;
+		for (const block of blocks) {
+			const css = html.slice(block.start, block.end);
+			if (!css.includes(SCOPED)) continue;
 
-			let block = seen.get(css);
-			if (!block) {
-				block = { classes: [...scopeClassesIn(css)].sort(), pruned: new Map() };
-				seen.set(css, block);
+			let known = seen.get(css);
+			if (!known) {
+				known = { classes: [...scopeClassesIn(css)].sort(), pruned: new Map() };
+				seen.set(css, known);
 			}
-			const key = block.classes.filter((name) => present.has(name)).join(' ');
-			let pruned = block.pruned.get(key);
+			const key = known.classes.filter((name) => present.has(name)).join(' ');
+			let pruned = known.pruned.get(key);
 			if (pruned === undefined) {
 				pruned = pruneRules(css, present);
-				block.pruned.set(key, pruned);
+				known.pruned.set(key, pruned);
 			}
+			if (pruned === null || pruned.length === css.length) continue;
 
-			// `null`: the sheet did not parse the way this file expects, so leave it alone.
-			if (pruned === null || pruned.length === css.length) return whole;
 			removedBytes += css.length - pruned.length;
-			return pruned.trim() === '' ? '' : open + pruned + close;
-		});
-		return { html: out, removedBytes };
+			if (pruned.trim() === '') {
+				out += html.slice(from, block.tagStart);
+				from = block.tagEnd;
+			} else {
+				out += html.slice(from, block.start) + pruned;
+				from = block.end;
+			}
+		}
+		return removedBytes === 0 ? { html, removedBytes } : { html: out + html.slice(from), removedBytes };
 	};
 }
 
@@ -119,7 +205,7 @@ function pruneRules(css: string, present: ReadonlySet<string>): string | null {
 		const ch = css[i];
 		if (ch === '}') return null;
 		if (ch === ';') {
-			// A statement with no block, such as `@layer a, b;`.
+			// A statement with no block: `@layer a, b;`
 			out += css.slice(start, i + 1);
 			start = i + 1;
 			continue;
@@ -145,10 +231,10 @@ function pruneRules(css: string, present: ReadonlySet<string>): string | null {
 	return out + css.slice(start);
 }
 
-/** True when every selector in the list requires a scope class the page does not have. */
+/** Every selector in the list requires a scope class the page does not have. */
 function isAbsent(selectorList: string, present: ReadonlySet<string>): boolean {
 	return splitSelectors(selectorList).every((selector) => {
-		// A class inside `:not(…)` is not required, so it must not count.
+		// A class inside `:not(…)` is not required.
 		const required = stripNot(selector).match(SCOPE_CLASS);
 		return required !== null && required.some((name) => !present.has(name));
 	});

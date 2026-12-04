@@ -221,7 +221,7 @@ export default defineConfig({
 		}),
 		sitemap(),
 		llmsTxt(),
-		// Last: it rewrites the built pages, after everything else has read them.
+		// Keep last: it rewrites the built pages.
 		pruneScopedCssIntegration(),
 	],
 	trailingSlash: 'always',

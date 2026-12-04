@@ -5,12 +5,8 @@ import { fileURLToPath } from 'node:url';
 import { createCssPruner, scopeClassesIn } from '../prune-scoped-css';
 
 /**
- * After the build, removes from every page the scoped CSS of components that page does not render
- * (see `config/prune-scoped-css.ts` for the rule and why it is safe). `PRUNE_CSS=0` (or `false`, `off`)
- * turns it off, to tell whether a styling bug comes from this step.
- *
- * Markup a page gets at runtime may come from a script or from a data file it fetches, so the scope
- * classes named in every `.js` and `.json` file of the build are kept on every page.
+ * Last build step: removes from every page the scoped CSS of components the page does not render
+ * (`config/prune-scoped-css.ts`). `PRUNE_CSS=0` (or `false`, `off`) turns it off.
  */
 export function pruneScopedCssIntegration(): AstroIntegration {
 	return {
@@ -23,6 +19,7 @@ export function pruneScopedCssIntegration(): AstroIntegration {
 					return;
 				}
 				const outDir = fileURLToPath(dir);
+				// A page may get markup at runtime from a script or a data file, so classes named there stay everywhere.
 				const scriptClasses = new Set<string>();
 				for (const file of walk(outDir, /\.(m?js|json)$/)) {
 					for (const name of scopeClassesIn(readFileSync(file, 'utf8'))) scriptClasses.add(name);

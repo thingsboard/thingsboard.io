@@ -1,29 +1,16 @@
 /**
- * Checks how much CSS each built page carries inline, and that page-specific
- * styles stay on their own pages.
+ * Checks the CSS each built page carries inline. Run after a build: `pnpm lint:css`.
  *
- * Astro ships a component's styles to every page whose code imports it, rendered
- * or not, and the bundler can put one page's styles in a chunk that every page
- * loads. Both are invisible: the page builds, typechecks, lints and looks the
- * same, it just carries tens of KB more CSS before its content.
+ * Budgets: the most inline CSS a page of each kind may carry, about 12% above the size when it was set.
+ * Raise one on purpose, in the change that needs it. A `PRUNE_CSS=0` build does not fit them.
  *
- * Budgets: the inline CSS of a page, by kind of page. Each is about 12% above
- * what the pages carried when it was set, so ordinary growth passes and a leak
- * does not. Raise one on purpose, in the same change that needs it. They are set
- * for a normal build; a `PRUNE_CSS=0` build carries more and will not fit.
- *
- * Docs-only styles: the components in `starlight/docs-only.scss` get their styles
- * from `Head.astro`, on docs-shell pages only. Those styles must not be on other
- * pages, and a page that renders one of the components must have them. Scoped
- * styles need no such check: the build removes them from pages that do not render
- * their component (`config/prune-scoped-css.ts`).
- *
- * Usage:
- *   pnpm lint:css          (after a build)
+ * Docs-only styles (`starlight/docs-only.scss`): must be on every page that renders one of their
+ * components, and on no page off the docs shell.
  */
 
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { join, relative, sep } from 'node:path';
+import { styleBlocks } from '../config/prune-scoped-css.ts';
 
 const ROOT = 'dist';
 const KB = 1024;
@@ -42,10 +29,7 @@ const BUDGETS: { kind: string; test: (path: string) => boolean; maxKb: number }[
 /** Docs pages, and the few other pages on the docs shell, render the docs footer; `BaseLayout` pages never do. */
 const hasDocsShell = (html: string): boolean => /class="fd[ "]/.test(html);
 
-/**
- * Components styled by `starlight/docs-only.scss`: a selector from their styles, and how to tell that a
- * page renders the component.
- */
+/** Per component styled by `starlight/docs-only.scss`: a selector of its styles, and its markup on a page. */
 const DOCS_ONLY: { selector: string; rendered: RegExp }[] = [
 	{ selector: '.ps-card', rendered: /\sclass="[^"]*\bps-card\b/ },
 	{ selector: '.feedback-prompt', rendered: /\sclass="[^"]*\bfeedback-prompt\b/ },
@@ -70,8 +54,6 @@ try {
 	process.exit(1);
 }
 
-const STYLE = /<style[^>]*>([\s\S]*?)<\/style>/g;
-
 const stats = new Map<string, { pages: number; maxKb: number; maxPage: string }>();
 const overBudget: string[] = [];
 const leaks = new Map<string, string[]>();
@@ -80,7 +62,14 @@ const unstyled = new Map<string, string[]>();
 for (const file of walkHtml(ROOT)) {
 	const html = readFileSync(file, 'utf-8');
 	let css = '';
-	for (const [, block] of html.matchAll(STYLE)) css += block;
+	let markup = '';
+	let from = 0;
+	for (const block of styleBlocks(html)) {
+		css += html.slice(block.start, block.end);
+		markup += html.slice(from, block.start);
+		from = block.end;
+	}
+	markup += html.slice(from);
 	if (css.length === 0) continue; // redirect stubs
 
 	const path = relative(ROOT, file).split(sep).slice(0, -1).join('/');
@@ -95,7 +84,6 @@ for (const file of walkHtml(ROOT)) {
 	if (kb > budget.maxKb) overBudget.push(`/${page} (${Math.round(kb)} KB, ${budget.kind} budget ${budget.maxKb} KB)`);
 
 	const docsShell = hasDocsShell(html);
-	const markup = html.replace(STYLE, '');
 	for (const { selector, rendered } of DOCS_ONLY) {
 		const styled = css.includes(selector);
 		if (styled && !docsShell) leaks.set(selector, [...(leaks.get(selector) ?? []), `/${page}`]);
@@ -130,13 +118,8 @@ for (const { selector } of DOCS_ONLY) {
 
 if (hasErrors) {
 	console.error(`
-A page over its budget, or carrying another section's styles, usually means a
-component imported somewhere shared: Astro ships styles by import, not by what
-renders. Check what the change imports in layouts and src/components/starlight/,
-and whether it is now the only user of a component from a shared barrel such as
-'@astrojs/starlight/components' (the bundler then moves that component's styles
-into the page's own chunk, and every page importing the barrel receives the chunk).
-The budgets are set for a normal build: one made with PRUNE_CSS=0 will not fit them.`);
+Astro ships a component's styles to every page that imports it, rendered there or not. Check what the
+change imports in layouts and src/components/starlight/. A build made with PRUNE_CSS=0 does not fit the budgets.`);
 	process.exit(1);
 }
 
