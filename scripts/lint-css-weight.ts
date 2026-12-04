@@ -35,9 +35,18 @@ const BUDGETS: { kind: string; test: (path: string) => boolean; maxKb: number }[
 	{ kind: 'other', test: () => true, maxKb: 280 },
 ];
 
-/** A selector and the only paths whose pages may carry it. */
-const LEAKS: { selector: string; owner: string; allowed: (path: string) => boolean }[] = [
+/** Docs pages, and the few other pages on the docs shell, render the docs footer; `BaseLayout` pages never do. */
+const hasDocsShell = (html: string): boolean => /class="fd[ "]/.test(html);
+
+/** A selector and the only pages that may carry it. `allowed` gets the page's path and its HTML. */
+const LEAKS: { selector: string; owner: string; allowed: (path: string, html: string) => boolean }[] = [
 	{ selector: '.iot-hub-detail-hero', owner: 'IoT Hub item pages', allowed: (p) => p.startsWith('iot-hub/') },
+	// Components only docs pages render. Their styles live in `starlight/docs-only.scss`.
+	...['.ps-card', '.feedback-prompt', '.tb-docs-banner', '.fd__top'].map((selector) => ({
+		selector,
+		owner: 'pages on the docs shell',
+		allowed: (_path: string, html: string) => hasDocsShell(html),
+	})),
 ];
 
 function walkHtml(dir: string): string[] {
@@ -81,7 +90,7 @@ for (const file of walkHtml(ROOT)) {
 	if (kb > budget.maxKb) overBudget.push(`/${page} (${Math.round(kb)} KB, ${budget.kind} budget ${budget.maxKb} KB)`);
 
 	for (const leak of LEAKS) {
-		if (!leak.allowed(page) && css.includes(leak.selector)) {
+		if (css.includes(leak.selector) && !leak.allowed(page, html)) {
 			leaks.set(leak.selector, [...(leaks.get(leak.selector) ?? []), `/${page}`]);
 		}
 	}
