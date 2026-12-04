@@ -2,7 +2,7 @@ import type { AstroIntegration } from 'astro';
 import { readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { pruneScopedCss, scopeClassesIn } from '../prune-scoped-css';
+import { createCssPruner, scopeClassesIn } from '../prune-scoped-css';
 
 /**
  * After the build, removes from every page the scoped CSS of components that page does not render
@@ -24,10 +24,11 @@ export function pruneScopedCssIntegration(): AstroIntegration {
 					for (const name of scopeClassesIn(readFileSync(file, 'utf8'))) scriptClasses.add(name);
 				}
 
+				const prune = createCssPruner(scriptClasses);
 				let pages = 0;
 				let removed = 0;
 				for (const file of walk(outDir, /\.html$/)) {
-					const result = pruneScopedCss(readFileSync(file, 'utf8'), scriptClasses);
+					const result = prune(readFileSync(file, 'utf8'));
 					if (result.removedBytes === 0) continue;
 					writeFileSync(file, result.html);
 					pages++;

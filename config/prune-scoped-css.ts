@@ -25,23 +25,50 @@ export interface PruneResult {
 	removedBytes: number;
 }
 
-/** `scriptClasses`: scope classes named in the site's script bundles; their rules stay on every page. */
-export function pruneScopedCss(html: string, scriptClasses: ReadonlySet<string>): PruneResult {
-	if (!html.includes(':where(.astro-')) return { html, removedBytes: 0 };
+/** A style block seen before: the scope classes it names, and its pruned text for each set of them on a page. */
+interface SeenBlock {
+	classes: string[];
+	pruned: Map<string, string | null>;
+}
 
-	const present = scopeClassesIn(html.replace(STYLE_BLOCK, ''));
-	for (const name of scriptClasses) present.add(name);
+/**
+ * Returns the function that prunes one page. Pages share a handful of style blocks, and a block's result
+ * depends only on which of its own scope classes the page has, so each such result is worked out once.
+ *
+ * `scriptClasses`: scope classes named in the site's script bundles; their rules stay on every page.
+ */
+export function createCssPruner(scriptClasses: ReadonlySet<string>): (html: string) => PruneResult {
+	const seen = new Map<string, SeenBlock>();
 
-	let removedBytes = 0;
-	const out = html.replace(STYLE_BLOCK, (whole, open: string, css: string, close: string) => {
-		if (!css.includes(':where(.astro-')) return whole;
-		const pruned = pruneRules(css, present);
-		// `null`: the sheet did not parse the way this file expects, so leave it alone.
-		if (pruned === null || pruned.length === css.length) return whole;
-		removedBytes += css.length - pruned.length;
-		return pruned.trim() === '' ? '' : open + pruned + close;
-	});
-	return { html: out, removedBytes };
+	return (html) => {
+		if (!html.includes(':where(.astro-')) return { html, removedBytes: 0 };
+
+		const present = scopeClassesIn(html.replace(STYLE_BLOCK, ''));
+		for (const name of scriptClasses) present.add(name);
+
+		let removedBytes = 0;
+		const out = html.replace(STYLE_BLOCK, (whole, open: string, css: string, close: string) => {
+			if (!css.includes(':where(.astro-')) return whole;
+
+			let block = seen.get(css);
+			if (!block) {
+				block = { classes: [...scopeClassesIn(css)].sort(), pruned: new Map() };
+				seen.set(css, block);
+			}
+			const key = block.classes.filter((name) => present.has(name)).join(' ');
+			let pruned = block.pruned.get(key);
+			if (pruned === undefined) {
+				pruned = pruneRules(css, present);
+				block.pruned.set(key, pruned);
+			}
+
+			// `null`: the sheet did not parse the way this file expects, so leave it alone.
+			if (pruned === null || pruned.length === css.length) return whole;
+			removedBytes += css.length - pruned.length;
+			return pruned.trim() === '' ? '' : open + pruned + close;
+		});
+		return { html: out, removedBytes };
+	};
 }
 
 /** Index just past the string, comment or `url(…)` that starts at `i`, or `i` when none starts there. */
