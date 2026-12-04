@@ -7,6 +7,7 @@ import { sidebar } from './astro.sidebar';
 import { devServerFileWatcher } from './config/integrations/dev-server-file-watcher';
 import { imageGalleryLightbox } from './config/integrations/image-gallery-lightbox';
 import { llmsTxt } from './config/integrations/llms-txt';
+import { pruneScopedCssIntegration } from './config/integrations/prune-scoped-css';
 import { sitemap } from './config/integrations/sitemap';
 import { youtubePosters } from './config/integrations/youtube-posters';
 import { satteriBlogImages } from './config/plugins/satteri-blog-images';
@@ -196,7 +197,7 @@ export default defineConfig({
 				// uk: { label: 'Українська', lang: 'uk' }, // temporarily disabled — no translations yet
 			},
 			sidebar,
-			customCss: ['./src/styles/_starlight-overrides.scss', './src/styles/_print.scss'],
+			customCss: ['./src/styles/_starlight-overrides.scss'],
 			pagefind: false,
 			head: [
 				{
@@ -220,6 +221,8 @@ export default defineConfig({
 		}),
 		sitemap(),
 		llmsTxt(),
+		// Keep last: it rewrites the built pages.
+		pruneScopedCssIntegration(),
 	],
 	trailingSlash: 'always',
 	// Our CSS counts on scoped selectors adding no specificity (`:where(.astro-…)`), so keep it set.
