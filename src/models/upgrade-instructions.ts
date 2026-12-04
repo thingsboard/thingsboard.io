@@ -82,7 +82,25 @@ export function getUpgradeStepVersions(product: Products, family?: string): Upgr
  */
 export const UPGRADE_VERSIONS: UpgradeVersion[] = [
 	{
+		version: '4.4.2',
+		displayVersion: '4.4.2',
+		family: '4.4',
+		baseVersion: '4.4.0',
+		releaseDate: 'Dec 7 2026',
+		upgradableFrom: '4.3.1.x',
+		patchableFrom: '4.4.x',
+		prevVersionAnchor: 'v4-3-1-9',
+		lts: true,
+		patch: true,
+		x: true,
+		upgrade: true,
+		manualVersionUpgrade: false,
+		windowsZip: true,
+		anchor: 'v4-4-2',
+	},
+	{
 		version: '4.4.1',
+		vulnerable: true,
 		displayVersion: '4.4.1',
 		family: '4.4',
 		baseVersion: '4.4.0',
