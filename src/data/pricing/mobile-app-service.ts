@@ -30,6 +30,11 @@ export const MOBILE_APP_SERVICE_SETUP = [
 	'Publishing to the App Store and Google Play under your own developer accounts',
 ];
 
+/** The setup list in one sentence, for the ⓘ on the calculators' setup line. Keep it in step with the list. */
+export const MOBILE_APP_SERVICE_SETUP_SUMMARY =
+	'Covers branding, the connection to your ThingsBoard instance, sign-in options, push notifications and ' +
+	`publishing to the App Store and Google Play. The first release typically takes ${s.leadTime}.`;
+
 export const MOBILE_APP_SERVICE_SUBSCRIPTION = [
 	'New builds for each ThingsBoard release',
 	'Updates for the yearly App Store and Google Play requirements, such as the target Android API level and the iOS SDK',

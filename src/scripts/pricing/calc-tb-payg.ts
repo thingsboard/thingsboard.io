@@ -7,6 +7,8 @@
 import { makeModalController } from '@root/scripts/pricing/modal-controller';
 import { makeInteractionPusher, pushCalculatorOpen, bindCtaTracking, bindExportButtons, type CalculatorType } from '@root/scripts/pricing/calc-analytics';
 import { createRenderScheduler } from '@root/scripts/pricing/render-scheduler';
+import { oneTimeSetupHtml, oneTimeSetupText, totalLabel } from '@root/scripts/pricing/one-time-fee';
+import { MOBILE_APP_SERVICE_SETUP_SUMMARY } from '@data/pricing/mobile-app-service';
 import { attributionQuery } from '@util/attribution';
 import { onConsentChange } from '@util/consent';
 import { SM_ENTERPRISE, SM_LAST_TICK, SM_MAX, SM_PLANS, SM_RAMP_START, SM_THRESHOLDS } from '@data/pricing/tb-payg-calculator';
@@ -257,7 +259,9 @@ export function initTbPaygCalc() {
 		const attribution = attributionQuery();
 		if (attribution) ctaUrl += '&' + attribution;
 
-		footer.innerHTML = `<div class="calc-total-row"><span class="calc-total-label">Total</span><span class="calc-total-amount">${fmt(total)}/month${tip(totalParts.join(' + '))}</span></div><a class="calc-cta" target="_blank" rel="noopener noreferrer">Get started</a>`;
+		const apps = state.addons.mobile.count;
+		const setup = mobileCost > 0 ? oneTimeSetupHtml(apps, fmt(apps * SM_PLANS.mobileAppSetup), fmt(SM_PLANS.mobileAppSetup), fmtN(apps), tip(MOBILE_APP_SERVICE_SETUP_SUMMARY)) : '';
+		footer.innerHTML = `<div class="calc-total-row"><span class="calc-total-label">${totalLabel(!!setup)}</span><span class="calc-total-amount">${fmt(total)}/month${tip(totalParts.join(' + '))}</span></div>${setup}<a class="calc-cta" target="_blank" rel="noopener noreferrer">Get started</a>`;
 		// Set as an attribute, never parsed as markup: the URL carries campaign tags from the visitor's own link.
 		footer.querySelector('.calc-cta')!.setAttribute('href', ctaUrl);
 
@@ -442,6 +446,10 @@ export function initTbPaygCalc() {
 			if (mobileCost > 0) msg += `- White-labeled Mobile App: ${fmt(mobileCost)} (${fmtN(state.addons.mobile.count)} apps, one-time setup: ${fmt(state.addons.mobile.count * SM_PLANS.mobileAppSetup)})\n`;
 		}
 		msg += `\nTotal Monthly Cost: ${fmt(total)}`;
+		if (mobileCost > 0) {
+			const apps = state.addons.mobile.count;
+			msg += oneTimeSetupText(apps, fmt(apps * SM_PLANS.mobileAppSetup), fmt(SM_PLANS.mobileAppSetup), fmtN(apps));
+		}
 		return msg;
 	}
 

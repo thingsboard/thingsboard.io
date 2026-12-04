@@ -10,6 +10,8 @@ import {
 	type CalculatorType,
 } from '@root/scripts/pricing/calc-analytics';
 import { createRenderScheduler } from '@root/scripts/pricing/render-scheduler';
+import { oneTimeSetupHtml, oneTimeSetupText, totalLabel } from '@root/scripts/pricing/one-time-fee';
+import { MOBILE_APP_SERVICE_SETUP_SUMMARY } from '@data/pricing/mobile-app-service';
 import { bindModalDialog } from '@util/modal-dialog';
 
 declare function sliderProgress(slider: HTMLInputElement): void;
@@ -695,7 +697,10 @@ export function initTbPcCalc() {
 		if (isAnnual) totalTip = `(${totalTip}) − 10% Annual Discount`;
 
 		const totalEl = footer.querySelector('.calc-total-row');
-		if (totalEl) totalEl.innerHTML = `<span class="calc-total-label">Total</span><span class="calc-total-amount">${fmtC(finalTotal)}/month${tip(totalTip)}</span>`;
+		if (totalEl) totalEl.innerHTML = `<span class="calc-total-label">${totalLabel(!!r.ab.mobile)}</span><span class="calc-total-amount">${fmtC(finalTotal)}/month${tip(totalTip)}</span>`;
+		// The footer is rendered once and patched, so the one-time line is replaced, not appended again.
+		footer.querySelector('.calc-onetime')?.remove();
+		if (totalEl && r.ab.mobile) totalEl.insertAdjacentHTML('afterend', oneTimeSetupHtml(r.ab.mobile.apps, fmtC(r.ab.mobile.setup), fmtC(PLANS_DATA.mobileAppSetup), fmtN(r.ab.mobile.apps), tip(MOBILE_APP_SERVICE_SETUP_SUMMARY)));
 
 		buildClipboard(r, inp, finalTotal);
 	}
@@ -798,6 +803,7 @@ export function initTbPcCalc() {
 		}
 
 		msg += `\nTotal Monthly Cost: ${fmtC(finalTotal)}`;
+		if (ab.mobile) msg += oneTimeSetupText(ab.mobile.apps, fmtC(ab.mobile.setup), fmtC(PLANS_DATA.mobileAppSetup), fmtN(ab.mobile.apps));
 
 		msg += `\n\nCalculator Input:`;
 		inp.profiles.forEach((p: any, i: number) => {
