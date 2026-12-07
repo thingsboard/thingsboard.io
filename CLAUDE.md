@@ -38,6 +38,7 @@ pnpm lint:redirects   # Detect redirect chains in the redirect data
 pnpm lint:dualrender  # Validate IoT Hub server/client card render parity (needs a build)
 pnpm lint:landmarks   # One <main> per page, marketing table integrity, UTM script on pages with sign-up links, first-frame target on the page (needs a build)
 pnpm lint:css         # Inline CSS per page within its budget; docs-only styles on docs pages and nowhere else (needs a build)
+pnpm test             # Unit tests of the build step in config/prune-scoped-css.ts (Node's test runner, no build needed)
 pnpm format           # Format with Prettier
 
 # Generators
@@ -289,7 +290,7 @@ Use the `release` skill for the full checklist. Key files:
 
 ## CI Checks
 
-GitHub Actions runs: `astro check`, `eslint`, `slugcheck`.
+GitHub Actions runs: `astro check`, `eslint`, `slugcheck`, and the unit tests (`pnpm test`).
 
 `lint:linkcheck` runs in a separate CI pipeline (not GitHub Actions) because it needs a full build. It must also pass before a PR can merge — so run it locally before requesting review, especially when adding, renaming, or removing pages, changing redirects, or editing internal links. Use `pnpm lint:linkcheck` for a clean check, or `pnpm lint:linkcheck:nobuild` if you already produced a build in this session and just want to re-validate links.
 
@@ -301,7 +302,7 @@ GitHub Actions runs: `astro check`, `eslint`, `slugcheck`.
 
 **Styles of docs-only components:** the Starlight overrides are shared by docs and `BaseLayout` pages, so a `<style>` in a component only docs pages render (version switcher, feedback form, docs banner, docs footer) would ship on every marketing page too. Those components keep their styles in a sibling `.scss`, listed in `src/components/starlight/docs-only.scss`, which `starlight/Head.astro` inlines on non-`BaseLayout` pages. Such a file is not scoped: start every selector with the component's own class, and add the component to `DOCS_ONLY` in `scripts/lint-css-weight.ts`. A component's print rules go in one `@media print` block at the end of its own `.scss`; `src/styles/_print.scss`, which `Head.astro` links with `media="print"`, holds page-level print rules only.
 
-**Unused component CSS is removed after the build:** `config/integrations/prune-scoped-css.ts` drops, from each built page, the scoped rules of components that page does not render (a rule goes when its `astro-…` scope class is nowhere in the page's markup, nor in a script or `.json` file of the build). So a page in `dist/` carries less CSS than the same page in `pnpm dev`. Unscoped styles (`is:global`, `:global()`) are not touched. `PRUNE_CSS=0 pnpm build` turns the step off, to tell whether a styling bug comes from it; `lint:css` budgets do not fit such a build.
+**Unused component CSS is removed after the build:** `config/integrations/prune-scoped-css.ts` drops, from each built page, the scoped rules of components that page does not render (a rule goes when its `astro-…` scope class is nowhere in the page's markup, nor in a script or `.json` file of the build). So a page in `dist/` carries less CSS than the same page in `pnpm dev`. Unscoped styles (`is:global`, `:global()`) are not touched. `PRUNE_CSS=0 pnpm build` turns the step off, to tell whether a styling bug comes from it; `lint:css` budgets do not fit such a build. The step has unit tests next to it (`config/*.test.ts`, run with `pnpm test`): add a case there with any change to it.
 
 **PR base branch and labels:** pick them by the table in [Which branch and label](CONTRIBUTING.md#which-branch-and-label).
 

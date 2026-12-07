@@ -11,7 +11,7 @@
 
 import { styleBlocks } from './style-blocks.ts';
 
-/** `astro-` plus 8 characters. Longer names such as `astro-tutorial` do not match. */
+/** `astro-` plus 8 characters. Another class of that shape only makes a rule stay. */
 const SCOPE_CLASS = /astro-[a-z0-9]{8}(?![\w-])/g;
 const SCOPED = ':where(.astro-';
 /** At-rules that hold a list of rules. Others (`@keyframes`, `@font-face`, …) are copied as they are. */
