@@ -38,7 +38,7 @@ export const cloudAddOns: { na: AddOnItem[]; eu: AddOnItem[] } = {
 		{
 			id: 'cloud-mobile',
 			name: 'White-labeled Mobile App',
-			description: 'Customizable mobile application',
+			description: 'Native app maintained by the ThingsBoard team for you',
 			icon: mobileIcon,
 			priceUsd: 99,
 			period: '/month',
@@ -74,7 +74,7 @@ export const cloudAddOns: { na: AddOnItem[]; eu: AddOnItem[] } = {
 		{
 			id: 'cloud-mobile-eu',
 			name: 'White-labeled Mobile App',
-			description: 'Customizable mobile application',
+			description: 'Native app maintained by the ThingsBoard team for you',
 			icon: mobileIcon,
 			priceUsd: '\u20AC95',
 			period: '/month',

@@ -226,7 +226,7 @@ export const tbSelfManagedAddOns: AddOnItem[] = [
 	{
 		id: 'sm-mobile',
 		name: 'White-labeled Mobile App',
-		description: 'Customizable mobile application',
+		description: 'Native app maintained by the ThingsBoard team for you',
 		icon: mobileIcon,
 		priceUsd: 99,
 		period: '/month',

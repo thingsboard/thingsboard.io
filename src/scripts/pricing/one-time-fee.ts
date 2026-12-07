@@ -1,48 +1,81 @@
-// The one-time setup line under a calculator's monthly Total.
+// The "One-time payments" block under a calculator's monthly total.
 //
-// The White-labeled Mobile App costs a monthly fee plus a one-time setup fee per app. Every total on the
-// pricing page is monthly, and the License Portal and Cloud bill only the monthly part: sales invoice the
-// setup fee separately. Kept out of the Total and shown only in the add-on details, the fee was easy to
-// miss until the invoice came. This line puts it next to the Total, with what it is and how it is billed.
+// Every total on the pricing page is monthly, but some charges are paid once: today the White-labeled Mobile
+// App setup fee, later anything else. They are not part of the monthly total, and the License Portal and Cloud
+// bill only the recurring part: sales invoice one-time charges separately. So they get one block of their own
+// under the total, with a line per charge, instead of a row in an add-on's monthly breakdown.
 
-/**
- * The Total's label. With a setup line under it, a bare "Total" would read as the sum of both, so it
- * says which total it is; without one it stays "Total".
- */
-export function totalLabel(hasSetup: boolean): string {
-	return hasSetup ? 'Monthly total' : 'Total';
+/** One charge in the block. `amount`, `detail` and `tipHtml` (its optional ⓘ) come formatted by the calculator. */
+export interface OneTimePayment {
+	label: string;
+	amount: string;
+	detail: string;
+	tipHtml?: string;
 }
 
-// Tabler's device-mobile, drawn like the calculators' other inline icons.
-const PHONE_ICON =
-	'<svg viewBox="0 0 24 24" width="20" height="20"><path fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 5a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2zm5-1h2m-1 13v.01"/></svg>';
+/**
+ * The total's label. With one-time payments under it, a bare "Total" would read as the sum of both, so it says
+ * which total it is; without them it stays "Total".
+ */
+export function totalLabel(hasOneTimePayments: boolean): string {
+	return hasOneTimePayments ? 'Monthly total' : 'Total';
+}
+
+/** How one-time charges are billed: the ⓘ after the block's title, and a line in the copied summary. */
+export const ONE_TIME_NOTE = 'Not part of the monthly total. Invoiced separately by our sales team.';
 
 /**
- * Markup for the one-time setup banner. `amount` and `unitPrice` come formatted by the calculator, and
- * `tipHtml` is its ⓘ, from the calculator's own `tip()`, saying what the fee covers.
- * A box of its own, so it reads as a separate charge rather than part of the Total; the phone icon and
- * the label tie it to the mobile app, not to a setup of the platform. No "+" before the label: the fee is
- * not added to the Total, and a plus would say it is. "once" after the amount answers the Total's "/month".
+ * The White-labeled Mobile App setup fee as a one-time charge, one per app. Its ⓘ (`tipHtml`) says what the setup
+ * covers; the detail line gives the count and the price per app.
  */
-export function oneTimeSetupHtml(
+export function mobileAppSetupPayment(
 	apps: number,
 	amount: string,
 	unitPrice: string,
 	appsLabel: string,
-	tipHtml: string
-): string {
-	const note = `${appsLabel} app${apps === 1 ? '' : 's'} × ${unitPrice}, invoiced separately`;
+	tipHtml?: string
+): OneTimePayment {
+	return {
+		label: 'Mobile application initial setup',
+		amount,
+		detail: `${appsLabel} app${apps === 1 ? '' : 's'} × ${unitPrice}`,
+		tipHtml,
+	};
+}
+
+/**
+ * The label with its ⓘ. The last word and the ⓘ wrap together, so the ⓘ never sits alone on a line under a label
+ * that just fits, and never ends up apart from the words it explains.
+ */
+function labelWithTip(item: OneTimePayment): string {
+	if (!item.tipHtml) return item.label;
+	return item.label.replace(/(\S+)$/, (word) => `<span class="calc-onetime-keep">${word}${item.tipHtml}</span>`);
+}
+
+/** Markup for the block, or '' when there is nothing to pay once. `titleTipHtml` is the ⓘ after the title. */
+export function oneTimePaymentsHtml(items: OneTimePayment[], titleTipHtml = ''): string {
+	if (!items.length) return '';
+	const rows = items
+		.map(
+			(item) =>
+				`<div class="calc-onetime-item">` +
+				`<span class="calc-onetime-item-label">${labelWithTip(item)}</span>` +
+				`<span class="calc-onetime-item-amount">${item.amount}</span>` +
+				`<span class="calc-onetime-item-detail">${item.detail}</span>` +
+				`</div>`
+		)
+		.join('');
 	return (
 		`<div class="calc-onetime">` +
-		`<span class="calc-onetime-icon" aria-hidden="true">${PHONE_ICON}</span>` +
-		`<span class="calc-onetime-label">Mobile app setup</span>` +
-		`<span class="calc-onetime-amount">${amount} once${tipHtml}</span>` +
-		`<p class="calc-onetime-note">${note}</p>` +
+		`<span class="calc-onetime-title">One-time payments${titleTipHtml}</span>` +
+		rows +
 		`</div>`
 	);
 }
 
-/** The same fee as a line for the copied or downloaded summary, after "Total Monthly Cost". */
-export function oneTimeSetupText(apps: number, amount: string, unitPrice: string, appsLabel: string): string {
-	return `\nOne-time Mobile App Setup Fee: ${amount} (${appsLabel} mobile app${apps === 1 ? '' : 's'} × ${unitPrice}, invoiced separately)`;
+/** The same block for the copied or downloaded summary, after "Total Monthly Cost". */
+export function oneTimePaymentsText(items: OneTimePayment[]): string {
+	if (!items.length) return '';
+	const lines = items.map((item) => `\n- ${item.label}: ${item.amount} (${item.detail})`).join('');
+	return `\n\nOne-time Payments:${lines}\n${ONE_TIME_NOTE}`;
 }
