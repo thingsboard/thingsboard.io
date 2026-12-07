@@ -1,622 +1,533 @@
 import DocLink from '@components/DocLink.astro';
-import ImageGallery from '~/components/ImageGallery.astro';
-import Banner from '~/components/Banner.astro';
+import ImageGallery from '@components/ImageGallery.astro';
 import { Steps, Aside } from '@astrojs/starlight/components';
-import { Products } from '~/models/site.models';
-import ShowFor from '~/components/ShowFor.astro';
+import { Products } from '@models/site.models';
+import ShowFor from '@components/ShowFor.astro';
 
-An **Uplink Data Converter** is a decoding function that transforms raw incoming data from an external system — MQTT broker, LoRaWAN network server, HTTP endpoint, and others — into the format ThingsBoard understands: devices, assets, telemetry, and attributes. Every integration requires at least one uplink converter to translate incoming messages into ThingsBoard entities. The converter runs server-side on every uplink message. It:
+An **uplink data converter** turns a message received by an integration into data ThingsBoard can store. It runs a decoder script (TBEL or JavaScript) on every uplink message and returns:
 
-- **receives** the raw payload and associated metadata (device EUI, timestamps, gateway info, etc.),
-- **parses** the payload into meaningful values (temperature, humidity, GPS coordinates, battery level, etc.),
-- **returns** a structured object that tells ThingsBoard which device to update, what telemetry to save, and which attributes to set.
+- the **device or asset** the data belongs to (looked up by name and created if needed),
+- **telemetry** (time-series values),
+- **attributes**.
+
+Every integration has exactly one uplink converter. A converter is a standalone entity: one converter can be used by several integrations, and a change to it applies to all of them. To reuse a converter, choose **Select existing** in the integration wizard (see [Create a Converter](#create-a-converter)).
+
+## How Uplink Conversion Works
+
+1. The integration receives a message (an MQTT publish, an HTTP request, a LoRaWAN network server event, and so on) and passes its body and metadata to the converter.
+2. The decoder script parses the payload and returns the result object.
+3. ThingsBoard finds the device or asset by name, creating it if the integration has **Allow create devices or assets** enabled. See [Entity Lookup and Creation](#entity-lookup-and-creation).
+4. Telemetry and attributes are sent to the rule engine as `POST_TELEMETRY_REQUEST` and `POST_ATTRIBUTES_REQUEST` messages, where the rule chain saves them.
 
 ## Converter Types
 
-A converter is created and managed in **Integrations &#8702; Data converters**, but it only becomes active when assigned to an integration. You can create a converter in advance and select it during integration setup, or create it inline as part of the <DocLink product={props.product} path="user-guide/integrations/#create-integration" target="_blank">integration wizard</DocLink>.
-
-ThingsBoard offers three approaches for writing the decoding logic. Choose based on your integration type and how standard your device payload is:
-
-| Method | Best for | Scripting required |
+| Type | Use it for | How it works |
 |---|---|---|
-| [Typed](#typed-uplink-converter) | LoRaWAN platforms (ChirpStack, TTN, Loriot, ThingPark) — when the network server sends a structured JSON envelope and you want UI-guided setup | Optional — pre-filled |
-| [Library](#converters-library) | Commercially manufactured LoRaWAN sensors from known vendors (Milesight, Bosch, Elsys, and others) — when your exact device model is in the catalog | No |
-| [Generic](#generic-uplink-converter) | Any integration type (MQTT, HTTP, TCP, AWS IoT, etc.) — when you need full control over a custom binary protocol or non-standard payload structure | Yes |
+| [Generic](#generic-uplink-converter) | Any integration type, any payload format | The script receives the raw message body and must return the entity name and data itself. |
+| [Typed](#typed-uplink-converter) | ChirpStack, Loriot, ThingPark, ThingParkEnterprise, The Things Stack Sandbox, The Things Stack Cloud & Enterprise | ThingsBoard unwraps the network server message first. The script decodes only the device payload; entity name, profile and network fields are set in the UI. |
+| [Library](#converters-library) | Devices with a ready-made decoder in the converters library | Pre-built converter for a vendor and model, loaded from a Git repository. It is saved as a Generic or Typed converter, depending on the library entry. |
 
-## Typed Uplink Converter
+The UI has no Generic or Typed option: the integration type decides it (see [Create a Converter](#create-a-converter)).
 
-<Banner variant="cloud">Available from <strong>ThingsBoard 4.0</strong>.</Banner>
+**Which one to choose:**
 
-The Typed converter is available for six LoRaWAN platforms. ThingsBoard knows the exact JSON envelope each platform sends and pre-fills a decoder script accordingly. For structured JSON payloads, no script changes are needed. For binary payloads, modify the pre-filled decoder to match your device's format.
+- Your device model is in the library → start with **Library**.
+- You use one of the six LoRaWAN network servers → use **Typed**.
+- Any other case (MQTT, HTTP, CoAP, TCP, UDP, Kafka, cloud brokers, custom payloads) → use **Generic**.
 
-<Aside type="note">Converters created before ThingsBoard 4.0 continue to work without changes.</Aside>
+## Create a Converter
 
-**Supported integrations:**
+Most uplink converters are created in the **Uplink data converter** step of the <DocLink product={props.product} path="user-guide/integrations/#create-integration" target="_blank">integration wizard</DocLink>. It offers:
 
-| Integration | Notes |
-|---|---|
-| <DocLink product={props.product} path="user-guide/integrations/chirpstack" target="_blank">ChirpStack</DocLink> | LoRaWAN network configuration server |
-| <DocLink product={props.product} path="user-guide/integrations/loriot/" target="_blank">Loriot</DocLink> | Commercial LoRaWAN network |
-| <DocLink product={props.product} path="user-guide/integrations/ttn/" target="_blank">The Things Stack Community</DocLink> | Open and decentralized LoRaWAN network (TTN) |
-| <DocLink product={props.product} path="user-guide/integrations/tti/" target="_blank">The Things Stack Industries</DocLink> | Private LoRaWAN network deployment |
-| <DocLink product={props.product} path="user-guide/integrations/thingpark/" target="_blank">ThingPark</DocLink> | Actility's enterprise LoRaWAN platform |
-| <DocLink product={props.product} path="user-guide/integrations/thingparkenterprise" target="_blank">ThingPark Enterprise</DocLink> | On-premise Actility deployment |
+- **Create new** — the same fields as below (**Name**, **Main decoding configuration**, **Advanced decoding parameters**); the integration type comes from the integration and the name is pre-filled.
+- **Select existing** — shown when the tenant already has an uplink converter for this integration type or for **All**.
+- **Library** — shown when the library has converters for the type.
 
-<Steps>
-  <ol start="1">
-    <li>Go to <strong>Integrations &#8702; Data converters</strong>.</li>
-    <li>Click <strong>+ Add data converter &#8702; Create new converter</strong>.</li>
-    <li><strong>Converter type</strong> — leave <strong>Uplink</strong> (selected by default).</li>
-    <li><strong>Integration type</strong> — select a supported integration from the list.</li>
-    <li>Enter a converter <strong>name</strong>.</li>
-    <li>
-      <span><DocLink product={props.product} path="user-guide/integrations/uplink-data-converter/#main-decoding-configuration">Main decoding configuration</DocLink>:</span>
-      <ul>
-        <li><strong>Entity type</strong> — choose `Device` (default) or `Asset`.</li>
-        <li><strong>Entity name</strong> — a template string for the device name. The default is `Device $eui`, where `$eui` is substituted at runtime with the actual EUI from the message.</li>
-        <li>Auto-generated <strong>decoder script</strong> that receives the already-parsed JSON from the network server and a metadata object. You can modify it or leave the default. Optionally, use <DocLink product={props.product} path="user-guide/integrations/uplink-data-converter/#testing-the-decoder">Test payload decoder</DocLink> to validate against a sample message.</li>
-      </ul>
-    </li>
-    <li>
-      <span><DocLink product={props.product} path="user-guide/integrations/uplink-data-converter/#advanced-decoding-parameters">Advanced decoding parameters</DocLink></span>
-      <ul>
-        <li>Review and adjust the pre-populated device (asset) profile name, label, customer, group, telemetry keys, attribute keys, and update-only keys list.</li>
-      </ul>
-    </li>
-    <li>Click <strong>Add</strong>.</li>
-  </ol>
-</Steps>
-
-### Main Decoding Configuration
-
-**Entity type**  
-The type of entity the converter creates or updates — **Device** (default) or **Asset**.
-
-**Device/Asset name**  
-Name pattern for the entity. Use any `$key` variable (where `key` is an auto-extracted field name) to substitute values from the incoming message — for example, `Device $eui`. Available fields vary by integration type; common LoRaWAN fields include `$eui`, `$deviceId`, `$applicationId`, `$devAddr`. The full set for each integration is listed in the integration-specific guide and visible in the test decoder's Metadata panel.
-
-**Decoder script**  
-Auto-generated `payloadDecoder(payload, metadata)` function (TBEL or JavaScript) that decodes the raw device payload and returns sensor data as attributes and telemetry. You can modify or fully replace it.
-
-The function receives:
-- `payload` — the raw device payload, already parsed by ThingsBoard from the network server's JSON envelope and passed as a JavaScript object. Unlike the Generic converter where `payload` is a byte array, here you access fields directly on the object. The exact structure depends on the integration type — refer to the integration-specific guide for the field layout.
-- `metadata` — auto-extracted network fields, including `ts` (message timestamp in ms) and integration-specific keys such as `eui`, `devAddr`, `fPort`, `rssi`, `snr`, and others. The full set of available fields is visible in the test decoder's **Metadata** panel and listed in **Advanced decoding parameters**.
-
-The function must return:
-
-```js
-return {
-    attributes: { key: 'value' },
-    telemetry: { ts: metadata.ts, values: { temperature: 23.5 } }
-};
-```
-
-Do not return `deviceName` or `deviceType` — ThingsBoard resolves those from the entity type and name pattern above. To override entity properties from the script (for example, when the device name is encoded in the payload), declare a `result` object, set the fields you want to override, and return it:
-
-```js
-var result = {};
-result.attributes = {};
-result.telemetry  = {};
-
-// Uncomment and set any of the following to override the UI configuration:
-// result.name     = 'MySensor';         // overrides the Device name pattern
-// result.type     = 'ASSET';            // overrides Entity type
-// result.profile  = 'SensorProfile';   // overrides Device profile name
-// result.customer = 'Acme Corp';        // assigns device to a customer
-// result.group    = 'SensorsGroup';     // adds device to an entity group
-
-return result;
-```
-
-## Converters Library
-
-ThingsBoard maintains a catalog of ready-made decoders for 100+ devices from vendors including AgroSense, Bosch, Decentlab, Elsys, Lansitec, Milesight, and others. Selecting a model auto-populates the name and the full decoding function — you can use it as-is or edit it.
-
-Supported integrations: <DocLink product={props.product} path="user-guide/integrations/http" target="_blank">HTTP</DocLink>, <DocLink product={props.product} path="user-guide/integrations/chirpstack" target="_blank">ChirpStack</DocLink>, <DocLink product={props.product} path="user-guide/integrations/loriot/" target="_blank">Loriot</DocLink>, <DocLink product={props.product} path="user-guide/integrations/ttn/" target="_blank">The Things Stack Community</DocLink>, <DocLink product={props.product} path="user-guide/integrations/tti/" target="_blank">The Things Stack Industries</DocLink>, <DocLink product={props.product} path="user-guide/integrations/thingpark/" target="_blank">ThingPark</DocLink>, and <DocLink product={props.product} path="user-guide/integrations/thingparkenterprise" target="_blank">ThingPark Enterprise</DocLink>.
-
-**Setup steps:**
+To create a converter on its own:
 
 <Steps>
-  <ol start="1">
-    <li>Go to <strong>Integrations &#8702; Data converters</strong>.</li>
-    <li>Click <strong>+ Add data converter &#8702; Create new converter</strong>.</li>
-    <li><strong>Converter type</strong> — leave <strong>Uplink</strong> (selected by default).</li>
-    <li><strong>Integration type</strong> — select supported platform (e.g., ChirpStack).</li>
-    <li>In the <strong>Uplink data converter</strong> section, toggle to <strong>Library</strong> (instead of "Create new").</li>
-    <li>In the **Vendor** dropdown, select your device manufacturer (e.g., `Milesight`).</li>
-    <li>In the **Model** dropdown, select your specific device model (e.g., `AM102L: 2-in-1 Environment Sensor`). A description of each model is shown to help you identify the right one.</li>
-    <li>The converter name is auto-filled (e.g., `ChirpStack Uplink Converter for Milesight AM102L`) and the decoding function is auto-populated.</li>
-    <li>Optionally review and modify the generated code.</li>
-    <li>Review the pre-filled **Advanced decoding parameters** (the library pre-configures the correct Update only keys list).</li>
-    <li>Click <strong>Add</strong>.</li>
-  </ol>
+
+1. Go to **Integrations &#8702; Data converters** and click **+ Add data converter** &#8702; **Create new converter**.
+2. Leave **Converter type** set to **Uplink**.
+3. Select the **Integration type**. It decides whether the converter is Generic or Typed and can't be changed later:
+   - For a [Generic](#generic-uplink-converter) converter, leave it empty (**All**) or select any other integration type. Some types, such as MQTT or AWS IoT, provide their own sample decoder.
+   - For a [Typed](#typed-uplink-converter) converter, select one of the six LoRaWAN network servers.
+4. Optionally, use the [library](#converters-library): if the integration type has library converters, a **Create new** / **Library** toggle appears. Select **Library**, then the **Vendor** and the **Model**. The name, decoder and decoding parameters are filled in from the library, and the TBEL/JS switch is locked. Review or edit them in the next steps.
+5. Enter a **Name**. The debug button next to it sets what the converter records; see [Debug Events](#debug-events).
+6. In **Main decoding configuration**, select **TBEL** or **JS** and adapt the sample decoder. Typed: also set the **Entity type** and the **Device name** / **Asset name** pattern. See [Main Decoding Configuration](#main-decoding-configuration).
+7. In **Advanced decoding parameters**, review the [Update only keys list](#update-only-keys-list). For a Generic converter it is usually pre-filled with `manufacturer`; for a Typed converter, with network fields such as `eui`, `devAddr` and `fPort`. Typed: also review the profile, label, customer, group and metadata keys. See [Advanced Decoding Parameters](#advanced-decoding-parameters).
+8. Optionally, click **Test decoder function** (Generic) or **Test payload decoder** (Typed) to [run the script against a sample message](#testing-the-decoder).
+9. Click **Add**.
+
 </Steps>
-
-<Aside type="note">
-  Even if your exact model is not listed, find the closest one and use it as a starting point. The code is fully editable after selection.
-</Aside>
-
-The library is open-source and maintained on <a href="https://github.com/thingsboard/data-converters" target="_blank"><strong>GitHub</strong></a>.
-
-<ShowFor product={props.product} show={[Products.PE]}>
-<Aside type="tip" title="Custom converters repository">
-  If the built-in catalog does not include your device, you can point ThingsBoard to your own Git repository with custom decoders. See <DocLink product={props.product} path="reference/configuration/how-to-change-config/" target="_blank">How to change configuration</DocLink> for instructions.
-  <ul>
-    <li><code>TB_INTEGRATIONS_CONVERTERS_LIBRARY_REPO_URL</code> — Git repository URL</li>
-    <li><code>TB_INTEGRATIONS_CONVERTERS_LIBRARY_REPO_BRANCH</code> — branch name</li>
-  </ul>
-  <ImageGallery images={[
-    { src: '/src/assets/images/user-guide/integrations/overview/terminal-custom-repo-converters-library.png', alt: 'thingsboard.yml — converters library repo URL and branch configuration', caption: '<code>thingsboard.yml</code>: set the custom converters repo URL and branch under <code>converters.library</code>' },
-  ]} />
-</Aside>
-</ShowFor>
 
 ## Generic Uplink Converter
 
-The Generic converter works with any integration type and gives you full control over the decoding logic — custom binary protocols, non-standard JSON structures, multi-sensor payloads.
-
-ThingsBoard supports two scripting languages for the decoder:
-
-| Language | When to use |
-|----------|-------------|
-| <DocLink product={props.product} path="user-guide/tbel" target="_blank">TBEL</DocLink> (default, recommended) | All new converters. TBEL runs as a compiled expression inside ThingsBoard — significantly faster than JS and the safer choice for production. Includes all the same built-in helpers. |
-| **JavaScript** | When migrating an existing converter written in JS, or when you need a JavaScript-only feature not available in TBEL. |
-
-**Setup steps:**
-
-<Steps>
-  <ol start="1">
-    <li>Go to <strong>Integrations &#8702; Data converters</strong>.</li>
-    <li>Click <strong>+ Add data converter &#8702; Create new converter</strong>.</li>
-    <li><strong>Converter type</strong> — leave <strong>Uplink</strong> (selected by default).</li>
-    <li><strong>Integration type</strong> — leave as `All` (or select a specific type — the Generic approach works regardless).</li>
-    <li>Enter a converter <strong>name</strong>.</li>
-    <li>
-      <span><strong>Main decoding configuration</strong>:</span>
-      <ul>
-        <li>Select the scripting language: <strong>TBEL</strong> (default, recommended) or <strong>JS</strong>.</li>
-        <li>Write your decoding logic. Use <DocLink product={props.product} path="user-guide/integrations/uplink-data-converter/#testing-the-decoder">Test payload decoder</DocLink> to validate against a sample message.</li>
-      </ul>
-    </li>
-    <li>Optionally add keys to the <strong>Update only keys list</strong> in <strong>Advanced decoding parameters</strong>.</li>
-    <li>Click <strong>Add</strong>.</li>
-  </ol>
-</Steps>
+A Generic converter gives the script full control. It receives the message body as bytes and returns the complete result: the entity name and type, plus telemetry and attributes. It works with every integration type. Create it as described in [Create a Converter](#create-a-converter); this section covers the decoder script.
 
 ### Decoder Function
 
-The decoder function receives two parameters:
+The decoder function is the script that does the work of a Generic converter. ThingsBoard calls it for every message the integration receives. The function reads the message, decides which device or asset the data belongs to, and returns the data to store.
 
-| Parameter | Description |
-|-----------|-------------|
-| `payload` | Raw message payload. Its type depends on the **Payload content type** configured in the converter: `JSON` → already-parsed JS object; `Text` → UTF-8 string; `Binary (Base64)` → byte array (integers 0–255). |
-| `metadata` | Key-value map with integration-level fields. `integrationName` is always present. Additional keys can be defined in the integration's metadata settings. |
+**Signature**
 
-The `payload` type in more detail:
-
-| Payload content type | What `payload` is in the script |
-|---|---|
-| **JSON** | A parsed JavaScript object — access fields directly: `payload.temperature` |
-| **Text** | A UTF-8 string — split, parse, or use regex as needed |
-| **Binary (Base64)** | A byte array (integer values 0–255) — use `decodeToString`, `decodeToJson`, `parseBytesToInt`, or similar helpers |
-
-<Aside type="note">
-  For **Binary (Base64)**, the Base64 decoding happens automatically — `payload` arrives in your script already as a byte array.
-</Aside>
-
-**Function signature:**
-
-```javascript
+```js
 function decoder(payload, metadata) {
-  // payload  — type depends on Payload content type: JSON object, string, or byte array
-  // metadata — key/value object with integration-level metadata
-
-  // Your logic here
-
-  return result; // see Decoder Output Structure
+    // your code
+    return result;
 }
 ```
 
-**Useful built-in helper functions:**
+- `payload` and `metadata` describe the incoming message. See [Decoder Input](#decoder-input).
+- `result` tells ThingsBoard what to save. See [Decoder Output](#decoder-output).
 
-| Function | Description |
+The editor shows the first and the last line of the function. You write only the body.
+
+**Adapt the decoder to your device**
+
+A new converter comes with a sample decoder for JSON payloads; some integration types, such as MQTT, provide their own. The sample already returns a valid result, so you usually change only a few parts of it:
+
+| To change | Edit in the sample decoder |
 |---|---|
-| `decodeToString(payload)` | Converts the byte array to a UTF-8 string |
-| `decodeToJson(payload)` | Parses the byte array as a UTF-8 JSON string and returns a JS object |
-| `base64ToBytes(str)` | Decodes a base64 string to a byte array |
-| `bytesToBase64(bytes)` | Encodes a byte array to base64 |
-| `bytesToHex(bytes)` | Converts bytes to hex string |
-| `hexToBytes(str)` | Converts hex string to byte array |
-| `parseBytesToInt(bytes, offset, length, bigEndian)` | Reads an integer from a byte slice |
-| `toFixed(value, precision)` | Rounds a float to given decimal places |
+| Device name and profile | The `deviceName` and `deviceType` variables. By default, they are read from the payload fields with the same names. |
+| Nested objects | The sample flattens them into dotted keys with `toFlatMap`, so `{"sensor": {"t": 1}}` is saved as `sensor.t`. |
+| Create assets instead of devices | Uncomment `assetName` and `assetType`, and return them instead of `deviceName` and `deviceType`. |
+| Assign a customer or an entity group | Uncomment `customerName` and `groupName`. |
+| Which values are attributes | `attributeKeyList`. Every other payload field is saved as telemetry. |
+| Timestamp | By default, the `ts` or `timestamp` payload field, otherwise the current time. |
+| Payload format | Replace `decodeToJson(payload)` with your own parsing for text or binary payloads. See [Common Scripting Patterns](#common-scripting-patterns). |
 
-The function must return an object — see [Decoder Output Structure](#decoder-output-structure) for the full field reference.
-
-Example decoder:
+You can also replace the sample with your own code. The function only has to return a result in the [Decoder Output](#decoder-output) format. A minimal decoder for a JSON payload (in JavaScript, keep the helper functions at the end of the sample):
 
 ```js
 var data = decodeToJson(payload);
 return {
-    deviceName: data.deviceId,
-    deviceType: 'thermometer',
-    attributes: { serialNumber: data.sn },
+    deviceName: data.deviceName,
+    telemetry: { temperature: data.temperature }
+};
+```
+
+To check your changes, click **Test decoder function**, paste a real message, and compare the result with the [Decoder Output](#decoder-output) format: the test shows what the script returns but doesn't check it against that format. See [Testing the Decoder](#testing-the-decoder).
+
+### Decoder Input
+
+The function receives two arguments:
+
+- **`payload`** — the message body as an **array of bytes**, whatever the content type. Convert it before reading values:
+  - JSON: `var data = decodeToJson(payload);`, then `data.temperature`
+  - Text: `var text = decodeToString(payload);`
+  - Binary: read the bytes directly, for example `parseBytesToInt(payload, 0, 2)`
+
+  In TBEL, `payload` holds the raw bytes, and bytes from `0x80` up read as negative numbers (for example, `0xC2` is `-62`). In JavaScript, a body that is valid UTF-8 arrives as character codes, one per character: the bytes `C2 B0` arrive as one value, `176` (`°`). Other bodies arrive as bytes.
+- **`metadata`** — information about the message as key-value pairs. It always contains `integrationName` and the keys set in the integration's **Metadata** settings. Some integrations add their own keys, for example HTTP request headers (`Header:content-type`) or the MQTT `topic`. Read a value with `metadata.integrationName` or `metadata['Header:content-type']`.
+
+<Aside type="caution">
+  With a ChirpStack, Loriot, ThingPark, ThingParkEnterprise, The Things Stack Sandbox or The Things Stack Cloud & Enterprise integration, a Generic converter receives the **whole message from the network server**: the device ID, radio data and the device payload encoded in base64 or hex. The script must extract and decode the payload itself. A [Typed converter](#typed-uplink-converter) does this for you.
+</Aside>
+
+**Helper functions.** TBEL has built-in helpers for converting payloads (full list in the <DocLink product={props.product} path="user-guide/tbel" target="_blank">TBEL reference</DocLink>):
+
+| Function | Description |
+|---|---|
+| `decodeToString(bytes)` | Byte array → UTF-8 string |
+| `decodeToJson(bytes)` | Byte array → parsed JSON object |
+| `base64ToBytes(str)` / `bytesToBase64(bytes)` | Base64 string ↔ byte array |
+| `hexToBytes(str)` / `bytesToHex(bytes)` | Hex string ↔ byte array |
+| `parseBytesToInt(bytes, offset, length, bigEndian)` | Reads an integer from a byte range |
+| `toFixed(value, precision)` | Rounds a number to the given number of decimal places |
+| `toFlatMap(json, excludeList, pathInKey)` | Flattens a nested JSON object into one level of keys |
+
+In JavaScript, these helpers are not built in. The sample JavaScript decoder defines `decodeToString`, `decodeToJson` and `toFlatMap(obj, result, excludeList)`, which fills `result` instead of returning a map, at the end of the script; keep them, or define your own.
+
+### Decoder Output
+
+The function returns a result object. It tells ThingsBoard which device or asset the data belongs to and which attributes and telemetry to save. To update several devices or assets from one message, return an array of result objects.
+
+**Result structure**
+
+```js
+{
+    // Target entity: a device...
+    deviceName: "Thermometer",       // required for a device
+    deviceType: "thermostat",        // optional
+    // ...or an asset: return assetName and assetType instead
+
+    customerName: "Customer A",      // optional
+    groupName: "Thermostats",        // optional
+
+    attributes: { serialNumber: "SN-12345" },
+    telemetry: { temperature: 25.5 }
+}
+```
+
+| Field | Required | Description |
+|---|---|---|
+| `deviceName` | Yes, for a device | Device name, unique within the tenant. ThingsBoard finds the device by this name, or creates it. |
+| `deviceType` | No | Device profile name. Default: `default`. |
+| `deviceLabel` | No | Device label. |
+| `assetName` | Yes, for an asset | Asset name. Return either `deviceName` or `assetName`, not both. |
+| `assetType` | Yes, for an asset | Asset profile name. |
+| `assetLabel` | No | Asset label. |
+| `customerName` | No | Customer to assign the new entity to. |
+| `groupName` | No | Entity group to add the new entity to. |
+| `attributes` | No | Attributes as key-value pairs. |
+| `telemetry` | No | Telemetry values, with or without a timestamp. See the formats below. |
+
+Profile, label, customer and group are applied only when the entity is created. See [Entity Lookup and Creation](#entity-lookup-and-creation).
+
+**Telemetry formats**
+
+```js
+// Values only: saved with the server time
+telemetry: { temperature: 25.5, humidity: 61 }
+
+// Values with your timestamp, in milliseconds
+telemetry: { ts: 1718000000000, values: { temperature: 25.5, humidity: 61 } }
+
+// Several timestamps in one message
+telemetry: [
+    { ts: 1718000000000, values: { temperature: 25.5 } },
+    { ts: 1718000060000, values: { temperature: 25.7 } }
+]
+```
+
+**Example**
+
+The device sends:
+
+```json
+{
+    "deviceName": "Thermometer",
+    "deviceType": "thermostat",
+    "serialNumber": "SN-12345",
+    "temperature": 25.5,
+    "ts": 1718000000000
+}
+```
+
+The decoder returns:
+
+```json
+{
+    "deviceName": "Thermometer",
+    "deviceType": "thermostat",
+    "attributes": { "serialNumber": "SN-12345" },
+    "telemetry": { "ts": 1718000000000, "values": { "temperature": 25.5 } }
+}
+```
+
+ThingsBoard finds the device `Thermometer`, or creates it with the `thermostat` profile. It then saves `serialNumber` as an attribute and `temperature` as telemetry at the given time. For value types and nested objects, see [Telemetry, Attributes, and Timestamps](#telemetry-attributes-and-timestamps).
+
+### Common Scripting Patterns
+
+The patterns below are for Generic converters and use syntax valid in both TBEL and JavaScript. For Typed converters, see [Decoder Script](#decoder-script).
+
+**Device name from the payload, a constant, or metadata**
+
+```js
+var data = decodeToJson(payload);
+var deviceName = data.serial;           // a payload field
+// var deviceName = 'Gateway-01';       // constant: all data goes to one device
+// var deviceName = metadata.topic;     // a metadata key, if the integration provides it
+```
+
+**Rename, transform, and read nested fields**
+
+```js
+// payload: {"id": "S-1", "fw": "2.1.0", "sensor": {"tempC": 22.5, "bat": 0.87}}
+var data = decodeToJson(payload);
+return {
+    deviceName: data.id,
+    attributes: { firmwareVersion: data.fw },                   // fw → firmwareVersion
     telemetry: {
-        ts: data.timestamp,
-        values: { temperature: data.temp, humidity: data.rh }
+        temperatureF: data.sensor.tempC * 9 / 5 + 32,            // Celsius → Fahrenheit
+        batteryPercent: data.sensor.bat * 100                    // 0–1 → 0–100
     }
 };
 ```
 
-For a batch of readings with per-entry timestamps, see **Array of measurements** in [Common Scripting Patterns](#common-scripting-patterns) below.
-
-### Common Scripting Patterns
-
-<Aside type="note">
-  The patterns below apply to the **Generic** uplink converter. They do not apply to Typed or Library converters, which use a pre-generated function with a different signature.
-</Aside>
-
-**Device name from a different field**
-
-Replace the field reference to match whatever field carries the device identifier in your payload:
+**Batch of readings with their own timestamps**
 
 ```js
-var deviceName = data.serial;       // if your field is "serial"
-var deviceName = data.id;           // if your field is "id"
-var deviceName = 'Gateway-01';      // hardcoded — all data goes to one device
-```
-
-**Hardcoded device type**
-
-If all devices share the same profile, use a string literal instead of reading it from the payload:
-
-```js
-var deviceType = 'thermostat';
-```
-
-**Rename a field**
-
-Map a source field to a different ThingsBoard key using `newName: data.originalField`:
-
-```js
-attributes: {
-    serialNumber: data.param2,       // renames param2 → serialNumber
-    firmwareVersion: data.fw,        // renames fw → firmwareVersion
-}
-```
-
-**Extract nested values**
-
-If your payload contains nested objects, access them with dot notation:
-
-```json
-{ "sensor": { "temperature": 22.5, "humidity": 60 } }
-```
-
-```js
-telemetry: {
-    temperature: data.sensor.temperature,
-    humidity: data.sensor.humidity
-}
-```
-
-**Separate telemetry from attributes**
-
-Put values that change over time in `telemetry`, and device metadata in `attributes`:
-
-```js
-attributes: {
-    firmware: data.fw,           // rarely changes — store as attribute
-    model: data.model
-},
-telemetry: {
-    temperature: data.temp,      // changes over time — store as telemetry
-    battery: data.bat,
-    rssi: data.signal
-}
-```
-
-**Normalize or transform values**
-
-Transform values inside the decoder before mapping them:
-
-```js
-telemetry: {
-    temperature: data.tempC * 9/5 + 32,          // Celsius → Fahrenheit
-    batteryPercent: Math.round(data.bat * 100)    // 0–1 float → 0–100 integer
-}
-```
-
-**Array of measurements**
-
-If the device sends a batch of readings in one message, map each entry to a timestamped telemetry object:
-
-```js
-// Example payload: { "deviceId": "sensor-01", "readings": [{ "ts": 1718000000000, "temp": 22.5 }, { "ts": 1718000060000, "temp": 22.8 }] }
+// payload: {"deviceId": "S-1", "readings": [{"ts": 1718000000000, "temp": 22.5}, {"ts": 1718000060000, "temp": 22.8}]}
 var data = decodeToJson(payload);
 var telemetry = [];
 for (var i = 0; i < data.readings.length; i++) {
     telemetry.push({ ts: data.readings[i].ts, values: { temperature: data.readings[i].temp } });
 }
+return { deviceName: data.deviceId, deviceType: 'thermometer', telemetry: telemetry };
+```
+
+Each entry is stored at its own timestamp.
+
+**Several devices in one message**
+
+```js
+// payload: [{"sn": "A1", "temp": 21.0}, {"sn": "B2", "temp": 23.4}]
+var data = decodeToJson(payload);
+var result = [];
+for (var i = 0; i < data.length; i++) {
+    result.push({ deviceName: data[i].sn, telemetry: { temperature: data[i].temp } });
+}
+return result;
+```
+
+**Text or CSV payload**
+
+```js
+// payload: Sensor-01,22.5,60
+var parts = decodeToString(payload).split(',');
 return {
-    deviceName: data.deviceId,
-    deviceType: 'thermometer',
-    telemetry:  telemetry
+    deviceName: parts[0],
+    telemetry: { temperature: parseFloat(parts[1]), humidity: parseFloat(parts[2]) }
 };
 ```
 
-ThingsBoard stores each entry at its own timestamp — no readings are collapsed or overwritten.
-
-**Guard against missing fields**
-
-If a field may be absent in some messages, check before use to avoid a `TypeError`:
+**Binary payload**
 
 ```js
-var temperature = typeof data.temperature !== 'undefined' ? data.temperature : null;
-var deviceName  = data.id || 'unknown-' + metadata['integrationName'];
+// payload bytes: 4-byte serial number, 1-byte battery, 2-byte temperature × 100
+return {
+    deviceName: 'Sensor ' + parseBytesToInt(payload, 0, 4),
+    telemetry: {
+        battery: parseBytesToInt(payload, 4, 1),
+        temperature: parseBytesToInt(payload, 5, 2) / 100.0
+    }
+};
 ```
 
-Or use a helper function when many fields need the same treatment:
+`parseBytesToInt` is a TBEL built-in. In JavaScript, define it in the script.
+
+**Optional fields**
+
+A telemetry or attribute key whose value is `null` is skipped, so a missing value does not need a guard. Guard only the expressions that would fail on a missing value, such as nested access:
 
 ```js
-function safeGet(obj, key) { return typeof obj[key] !== 'undefined' ? obj[key] : null; }
-
-telemetry: {
-    temperature: safeGet(data, 'temperature'),
-    humidity:    safeGet(data, 'humidity')
-}
+var data = decodeToJson(payload);
+var temperature = data.sensor != null ? data.sensor.temperature : null;
 ```
 
-**Non-JSON payload**
+## Typed Uplink Converter
 
-If the device sends plain text or CSV, choose the **Payload content type** that matches:
+A Typed converter is built for one LoRaWAN network server. ThingsBoard knows that server's message format: it extracts the device payload and network fields before the script runs. In the UI, you configure the entity name, the profile and the network fields to store, and the script decodes only the device payload.
 
-- **Binary (Base64)** — device sends raw bytes. `payload` arrives as a byte array; call `decodeToString` to convert it to a string first.
-    ```js
-    // Binary (Base64): payload is a byte array — decode to string first
-    // Example payload (after Base64 decode): "Sensor-01,22.5,60"
-    var str = decodeToString(payload);
-    var parts = str.split(',');
-    return {
-      deviceName: parts[0],
-      telemetry: {
-        temperature: parseFloat(parts[1]),
-        humidity: parseFloat(parts[2])
-      }
-    };
-    ```
-- **Text** — device sends a plain UTF-8 string. `payload` is already a string; no decoding step is needed.
-    ```js
-    // Text: payload is already a UTF-8 string — use it directly
-    // Example payload: "Sensor-01,22.5,60"
-    var parts = payload.split(',');
-    return {
-      deviceName: parts[0],
-      telemetry: {
-        temperature: parseFloat(parts[1]),
-        humidity: parseFloat(parts[2])
-      }
-    };
-    ```
+Typed converters are available from ThingsBoard 4.0 for these integration types:
 
-## Advanced Decoding Parameters
+| Integration type | Guide |
+|---|---|
+| ChirpStack | <DocLink product={props.product} path="user-guide/integrations/chirpstack" target="_blank">ChirpStack</DocLink> |
+| Loriot | <DocLink product={props.product} path="user-guide/integrations/loriot/" target="_blank">Loriot</DocLink> |
+| ThingPark | <DocLink product={props.product} path="user-guide/integrations/thingpark/" target="_blank">ThingPark</DocLink> |
+| ThingParkEnterprise | <DocLink product={props.product} path="user-guide/integrations/thingparkenterprise" target="_blank">ThingParkEnterprise</DocLink> |
+| The Things Stack Sandbox | <DocLink product={props.product} path="user-guide/integrations/ttn/" target="_blank">The Things Stack Community (TTN)</DocLink> |
+| The Things Stack Cloud & Enterprise | <DocLink product={props.product} path="user-guide/integrations/tti/" target="_blank">The Things Stack Industries (TTI)</DocLink> |
 
-All fields are pre-populated for the selected integration type. Adjust as needed.
+When you select one of these integration types for a new uplink converter, ThingsBoard creates a Typed converter. Converters created before ThingsBoard 4.0 stay Generic and keep working unchanged. Create a Typed converter as described in [Create a Converter](#create-a-converter); this section covers its configuration.
 
-ThingsBoard automatically extracts standard fields from the raw integration payload — `deviceId`, `devEui`, `devAddr`, `fPort`, `rssi`, `snr`, `latitude`, `longitude`, `firmwareVersion`, and many others — and makes them available as named keys. For Generic converters, the decoder script receives the raw device payload bytes; for Typed converters, it receives the already-parsed network server envelope. The fields below control how the auto-extracted network metadata keys are stored.
+### Main Decoding Configuration
 
-The decoder script output (`result.attributes`, `result.telemetry.values`) is independent from these fields — it carries device sensor data and is always stored. The **Telemetry** and **Attributes** lists here control only the auto-extracted network metadata, not the script output.
+**Entity type** — **Device** or **Asset**: the entity type the converter creates or updates. Switching it relabels the name field and the advanced parameters (for example, **Device profile name** becomes **Asset profile name**).
 
-**Device profile name**  
-Overrides the device profile (type) used when auto-creating a device. Supports `$key` substitution using auto-extracted keys (e.g. `$deviceProfileName`, `$applicationId`).
+**Device name** / **Asset name** — name pattern. `$key` is replaced with the value of the metadata key `key`, so the ChirpStack default `Device $eui` becomes `Device 0004A30B001C1234`. The Things Stack Sandbox and The Things Stack Cloud & Enterprise default to `$deviceId`. A `$key` with no matching metadata key stays in the name as literal text.
 
-**Device label**  
-Optional label attached to the device. Supports `$key` substitution (e.g. `$deviceId`, `$deviceName`).
+**Decoder script** — a sample `payloadDecoder(payload, metadata)` script in TBEL or JavaScript. See [Decoder Script](#decoder-script).
 
-**Customer name**  
-Assigns the auto-created device to an existing customer. ThingsBoard creates the customer if it does not exist.
+### Decoder Script
 
-**Device group name**  
-Adds the device to a named entity group. The group is created automatically if it does not exist.
+Before the script runs, ThingsBoard unwraps the network server message:
 
-**Telemetry**  
-A list of telemetry key names. When configured, **only the listed keys** from the decoder's `telemetry` output are saved. All other keys are discarded. Use this to prevent accidental storage of debug fields or to reduce database writes.
+| Parameter | Description |
+|---|---|
+| `payload` | The **device payload** as a byte array. If the network server already decoded it (ChirpStack `object`, TTN/TTI `decoded_payload`, Loriot `decoded`, ThingPark `payload`), `payload` holds that JSON and `metadata.payloadFormat` is `JSON`; read it with `decodeToJson(payload)`. Otherwise, `payload` holds the raw bytes decoded from base64 or hex, and `metadata.payloadFormat` is `BINARY`. |
+| `metadata` | The network fields extracted from the message (for example, `eui`, `devAddr`, `fPort`, `fCnt`, `rssi`, `snr`, `frequency`, `data`, `decoded`), `ts`, `payloadFormat`, and the integration metadata (`integrationName` and the keys configured in the integration). An integration metadata key overrides a network field with the same name. The available keys depend on the network server. To see the full set for a real message, open the [test dialog](#testing-the-decoder). |
 
-Example: only store `temperature` and `humidity`, discard everything else:
+`metadata.ts` is the message time in milliseconds, taken from the network server message (for example, ChirpStack `time`, or TTN/TTI `uplink_message.received_at`). If the message has no usable time, it is the time ThingsBoard received the message.
 
-```
-temperature, humidity
+The sample script depends on the integration type. For ChirpStack and ThingPark, it stores the fields of a JSON payload as telemetry and contains a binary example that you replace with your device's byte layout. For Loriot and ThingParkEnterprise, it contains only the binary example. For The Things Stack Sandbox and The Things Stack Cloud & Enterprise, it stores the fields of a JSON payload as telemetry and sets the device profile itself from the device's brand and model, so **Device profile name** has no effect unless you change the script.
+
+**Return value** — an object, or an array of objects for several entities:
+
+```js
+return {
+    attributes: { sn: parseBytesToInt(payload, 0, 4) },
+    telemetry: {
+        ts: metadata.ts,
+        values: { battery: parseBytesToInt(payload, 4, 1), temperature: parseBytesToInt(payload, 5, 2) / 100.0 }
+    }
+};
 ```
 
-**Attributes**  
-Same concept as the telemetry filter, but for attributes. When configured, **only the listed keys** from the decoder's `attributes` output are saved. All other keys are discarded.
+`attributes` and `telemetry` use the same formats as in the [Generic output](#decoder-output). The script does **not** return `deviceName` or `deviceType`: the entity name and profile come from the converter configuration. To override them for a message (for example, when the device name is in the payload), set these fields on the result:
 
-Example: only store `serialNumber` and `firmware`, discard everything else:
+| Field | Overrides |
+|---|---|
+| `name` | **Device name** / **Asset name** pattern |
+| `type` | Entity type: `'DEVICE'` or `'ASSET'` |
+| `profile` | **Device profile name** / **Asset profile name** |
+| `label` | **Device label** / **Asset label** |
+| `customer` | **Customer name** |
+| `group` | **Device group name** / **Asset group name** |
 
-```
-serialNumber, firmware
-```
+An empty or `null` value falls back to the configured one.
 
-**Update only keys list**  
-Keys in this list are written to the database only when their value has changed since the last message — identical values are skipped. This is useful for slow-changing fields like device profile, firmware version, or LoRaWAN network parameters that are transmitted on every uplink but rarely change. Applies to both telemetry and attribute keys.
+### Advanced Decoding Parameters
 
-<Aside type="note">
-  Values are compared as strings — numeric `22` and string `"22"` are treated as different. Ensure your decoder always returns a consistent type for keys in this list.
+The pre-filled values depend on the integration type. For ChirpStack, for example, **Device profile name** is `$deviceProfileName` and **Device label** is `$deviceName`. Fields that accept a pattern support `$key` placeholders, like the name.
 
-  In a cluster deployment, a key may still be written more than once if uplink messages arrive at different executor nodes, or immediately after a converter configuration change.
+| Field | Description |
+|---|---|
+| **Device profile name** / **Asset profile name** | Profile for a new entity. If empty, `default` is used. |
+| **Device label** / **Asset label** | Label for a new entity. |
+| **Customer name** | Customer to assign a new entity to. |
+| **Device group name** / **Asset group name** | Entity group to add a new entity to. |
+| **Telemetry** | Metadata keys to **add** to the telemetry, for example `rssi`, `snr`, `fCnt`. |
+| **Attributes** | Metadata keys to **add** to the attributes, for example `eui`, `devAddr`, `fPort`. |
+| **Update only keys list** | See [Update Only Keys List](#update-only-keys-list). |
+
+The **Telemetry** and **Attributes** lists copy values from `metadata` into the result:
+
+- They do not filter what the script returns: everything the script returns is kept.
+- A listed key is skipped when the script already returned a key with the same name.
+- Metadata telemetry uses the timestamp of the script's `{ts, values}` object. If the script returns a telemetry array, the metadata values are added to the entry whose `ts` equals `metadata.ts`, or as a separate entry at `metadata.ts` if there is none.
+- If the script returns no telemetry, or values without `ts`, metadata telemetry gets the server time.
+- String network fields added by these lists keep their string type.
+
+## Converters Library
+
+The converters library provides ready-to-use uplink converters for popular device models. Instead of writing a decoder yourself, select the device vendor and model, and ThingsBoard fills in the converter: the decoder script, the decoding parameters and a sample payload for testing.
+
+The library is available for these integration types: HTTP, ChirpStack, Loriot, ThingPark, ThingParkEnterprise, The Things Stack Sandbox and The Things Stack Cloud & Enterprise. The vendors and models offered depend on the selected integration type.
+
+Library converters are maintained in the public <a href="https://github.com/thingsboard/data-converters" target="_blank">thingsboard/data-converters</a> GitHub repository, and new devices are added regularly.
+
+A library converter can be edited before you add it, but its language switch is locked: the converter keeps the language of the library entry.
+
+If your exact model is not listed, start from a similar model and edit the decoder.
+
+<ShowFor product={props.product} show={[Products.PE]}>
+<Aside type="tip" title="Use your own converters repository">
+  The library source is set in `thingsboard.yml` under `integrations.converters.library`, or with environment variables (see <DocLink product={props.product} path="reference/configuration/how-to-change-config/" target="_blank">How to change configuration</DocLink>):
+
+  - `TB_INTEGRATIONS_CONVERTERS_LIBRARY_ENABLED` — enable or disable the library (default `true`)
+  - `TB_INTEGRATIONS_CONVERTERS_LIBRARY_REPO_URL` — Git repository URL
+  - `TB_INTEGRATIONS_CONVERTERS_LIBRARY_REPO_BRANCH` — branch name
+  - `TB_INTEGRATIONS_CONVERTERS_LIBRARY_REPO_FETCH_FREQUENCY` — sync interval in hours (default `24`)
+
+  A custom repository must follow the folder structure described in the `data-converters` repository README.
+
+  <ImageGallery images={[
+    { src: '/src/assets/images/user-guide/integrations/overview/terminal-custom-repo-converters-library.png', alt: 'thingsboard.yml — converters library repo URL and branch configuration', caption: '<code>thingsboard.yml</code>: the converters library repository URL and branch under <code>integrations.converters.library</code>' },
+  ]} />
 </Aside>
-
-## Decoder Output Structure
-
-Regardless of which approach you use, the decoder function must return a JavaScript object with a specific structure. ThingsBoard reads this object to decide what to create or update.
-
-| Field | Required | Description |
-|-------|----------|-------------|
-| `deviceName` | Yes — Generic only | Name of the device to create or update. **Typed converters:** do not return this field — entity name is resolved from the UI name pattern. |
-| `deviceType` | Yes — Generic only | Device profile name. **Typed converters:** do not return this field — entity type is resolved from the UI configuration. |
-| `assetName` | Yes (asset) | Name of the asset (alternative to `deviceName`). |
-| `assetType` | Yes (asset) | Asset profile name. |
-| `customerName` | No | The entity is assigned to this customer. ThingsBoard creates the customer if it does not exist. |
-| `groupName` | No | The entity is added to this entity group. ThingsBoard creates the group if it does not exist. |
-| `attributes` | No | Key-value map of attribute values. Values must be scalars — nested objects are not supported. |
-| `telemetry` | No | Key-value map of telemetry values, or a `{ ts, values }` object with an explicit timestamp, or an array of `{ ts, values }` objects to report multiple timestamps in one message. Values must be scalars — nested objects are not supported. |
-| `telemetry[].ts` | No | Unix timestamp in **milliseconds**. |
-
-<Aside type="note">
-  Either `deviceName` or `assetName` is required when using the Generic converter. Both cannot be present at the same time.  
-  For Typed converters, entity identity is resolved from the UI configuration — do not return these fields from the decoder script.
-</Aside>
-
-**Full output example**
-
-```javascript
-{
-  // --- Entity identification (required) ---
-  deviceName:  "My Sensor 001",   // string — unique device name in ThingsBoard
-  deviceType:  "temperature-sensor", // string — device profile name to assign on auto-create
-
-  // --- OR use asset instead of device ---
-  // assetName: "Building A",
-  // assetType: "building",
-
-  // --- Optional entity metadata ---
-  groupName:    "Floor 3 Sensors",  // string or null — entity group to add the device to
-  customerName: "Tenant Corp",      // string or null — customer to assign on auto-create
-
-  // --- Telemetry (time-series data) ---
-  telemetry: {
-    // Simple form — uses the server timestamp
-    temperature: 22.5,
-    humidity: 61,
-    battery: 3.7
-  },
-
-  // --- OR telemetry with explicit timestamp ---
-  // telemetry: {
-  //   ts: 1718000000000,   // Unix timestamp in milliseconds
-  //   values: {
-  //     temperature: 22.5,
-  //     humidity: 61
-  //   }
-  // },
-
-  // --- OR array of multiple timestamped entries ---
-  // telemetry: [
-  //   { ts: 1718000000000, values: { temperature: 22.5 } },
-  //   { ts: 1718000060000, values: { temperature: 22.8 } }
-  // ],
-
-  // --- Attributes (static/slow-changing metadata) ---
-  attributes: {
-    firmware:  "v2.1.0",
-    location:  "Warehouse B",
-    serialNumber: "SN-00412"
-  }
-}
-```
-
-## Auto-Create Behavior
-
-On every uplink ThingsBoard looks up the entity by `deviceName` (or `assetName` for asset converters):
-
-- **Entity found** — only `telemetry` and `attributes` are updated. `deviceType` or `assetType` (profile), `customerName`, and `groupName` are **not** changed on subsequent messages, even if the decoder returns different values for them.
-- **Entity not found** — a new device (or asset) is created using `deviceType` (or `assetType`) as the profile name, and customer/group from the converter output if provided — but only if the integration is configured to allow device (or resource) creation. No manual entity creation is needed when creation is permitted.
-
-To change the profile, customer, or group of an existing entity, update it manually in the entity settings.
-
----
+</ShowFor>
 
 ## Testing the Decoder
 
-ThingsBoard provides a built-in test environment directly in the converter editor. Use it before saving to catch errors early and verify the script produces the expected attributes and telemetry.
+Click **Test decoder function** (Generic) or **Test payload decoder** (Typed) in the converter editor. The test runs the script on the server with a sample input. It does not create entities or store data.
 
-Click <strong>Test decoder function</strong> (or <strong>Test payload decoder</strong> for Typed converters) in the converter dialog to open the test panel.
+The test dialog contains:
 
-The test dialog has four areas:
+- **Payload** — the sample input and its **Payload content type** (**JSON**, **Text**, **Binary (Base64)** or **Binary (Hex)**). The content type only controls how the dialog encodes your input; the script always receives a byte array.
+- **Metadata** — the key-value pairs passed as `metadata`.
+- **Decoder** — the script, editable.
+- **Test** — runs the script and shows the result.
+- **Save** — copies the edited script back to the converter editor; **Cancel** discards it. The converter itself is saved only when you click **Add** or apply your changes.
 
-**Payload (top left)**
+The sample payload and metadata are taken from the converter's latest debug event if there is one, otherwise from a built-in sample for the integration type. For a library converter, the library's sample payload is used.
 
-Select the **Payload content type** that matches what your device sends:
+**Generic converters** show the returned object in **Output**.
 
-- **JSON** — the payload is parsed as a JSON object before being passed to the decoder.
-- **Text** — passed as a plain UTF-8 string.
-- **Binary (Base64)** — Base64-encoded bytes; automatically decoded to a byte array.
+**Typed converters** add:
 
-Enter the sample payload in the editor below the dropdown. Or use a pre-populated representative example for the selected integration type.
+- **Updated RAW payload** — opens the complete network server message. Edit it and click **Apply** to unwrap it into a new payload and metadata, exactly as the integration would.
+- Two result tabs: **Decoder output** (what the script returned) and **Converter output** (the final result after the name pattern, profile, metadata telemetry and attributes, and script overrides are applied).
 
-**Metadata (top right)**
+## How the Converter Output Is Processed
 
-Key-value pairs available in the decoder via the `metadata` object. Pre-populated from the last received message if one exists — edit, add, or remove rows to simulate different scenarios.
+This section applies to Generic, Typed and Library converters alike.
 
-**Updated RAW payload (top right button)**
+### Entity Lookup and Creation
 
-Opens a side panel with the full raw JSON of the last received message — every field ThingsBoard receives at the integration endpoint. Edit the payload and click **Apply** to use it as the new test input, useful for testing specific field values without sending real device traffic.
+ThingsBoard looks up the device or asset by **name** within the tenant:
 
-**Decoder script (bottom left)**
+- **Found** — only telemetry and attributes are processed. Profile, label, customer and group from the converter are ignored, even if they differ from the entity's current values. Change them on the entity itself.
+- **Not found, and the integration has *Allow create devices or assets* enabled** — the entity is created with the converter's profile, label, customer and group. A profile, customer or entity group that does not exist is created. The group is created under the entity's owner: the customer, if one is set, otherwise the tenant.
+- **Not found, and creation is disabled** — the message fails with `Creating devices is forbidden!` (or `Creating assets is forbidden!`), and its data is not stored.
 
-The `function payloadDecoder(payload, metadata)` script loaded from the converter. You can edit it directly in the test dialog to try changes without saving the converter.
+### Telemetry, Attributes, and Timestamps
 
-**Output (bottom right)**
+- **Value types** — strings, numbers and booleans are stored as is. With the default `JSON_TYPE_CAST_ENABLED=true`, a string that contains a number (for example, `"22.5"`) is stored as a number. Nested objects and arrays are stored as JSON values. Keys whose value is `null` are skipped.
+- **Timestamps** — `ts` must be a Unix time in **milliseconds**. Telemetry without `ts` gets the server time of conversion. An object is treated as timestamped only when it has both `ts` and `values`. Otherwise, `ts` is stored as an ordinary telemetry key.
+- **Attributes** are posted to the rule engine as a `POST_ATTRIBUTES_REQUEST` message. The rule chain's save-attributes node decides the attribute scope.
 
-Click **Test** to run the function. Two tabs show the results:
+### Update Only Keys List
 
-- **Decoder output** — the raw object returned by the decoder: `attributes` and `telemetry` as they would be stored in ThingsBoard.
-- **Converter output** — the fully assembled message: entity type, name, profile, telemetry array, and attributes, exactly as ThingsBoard will process it.
+**Update only keys list** is available for every converter type in **Advanced decoding parameters**. For each listed key, the converter forwards a telemetry or attribute value only if it differs from the last value it forwarded for the same entity. Use it for values sent with every message that rarely change, such as firmware version, `devAddr` or `fPort`.
 
-Edits made to the script inside the test panel are **not saved automatically**. To save the decoder script, click **Save**.
+<Aside type="note">
+  - Values are compared by their string form, so `22` and `22.0` count as different values. Return a consistent type for listed keys.
+  - The last values are kept in memory by each converter instance. After a restart, or when messages for one entity are handled by different nodes in a cluster, a value can be forwarded again even if it has not changed.
+</Aside>
 
-## Failures
+## Troubleshooting
 
-When a decoder throws an exception or returns an invalid result, ThingsBoard drops the message and records the failure. The integration continues processing subsequent messages normally — no retry occurs.
+### Debug Events
 
-**Viewing the error log**
+Each converter records debug events on its **Events** tab. Click the debug button next to the converter name (in edit mode), or in the converter row, to choose what is recorded. The panel has two toggles:
 
-Open the converter details panel, go to the **Events** tab, and set **Event type** to **Error**. Each entry shows the event time, the server that processed the message, the method that failed, and the error message.
+- **Failures only (24/7)** — records failed messages.
+- **All messages (15 min)** — records every message for a limited time, 15 minutes by default. When that time ends, only failures are recorded, and only if **Failures only** is on.
 
-To also inspect the raw payload and output for each processed message, set **Event type** to **Debug** — this view adds **In**, **Out**, and **Metadata** columns. Debug events are only recorded when debug mode is enabled (see the **Failures** button in the converter row).
+With both toggles off, the button shows **Disabled** and nothing is recorded.
 
-**Common causes:**
+A converter created on the **Data converters** page starts with **Failures only**. A converter created in the **Add integration** wizard or from the library starts with **All messages**.
 
-| Symptom | Likely cause | Fix |
+On the **Events** tab, each **Debug** event shows the input (**In**), the script result (**Out**), the **Metadata**, and the reason in the **Error** column if the message failed. The integration's **Events** tab shows the same failed message with the status **ERROR**.
+
+<ShowFor product={props.product} show={[Products.PE]}>
+
+If the **Error** column shows `Please contact system administrator`, ThingsBoard hides the reason because `HTTP_LOG_CONTROLLER_ERROR_STACK_TRACE` is `false`, its default on the ThingsBoard server.
+This applies to every script error of a TBEL converter, and to the size, time, and blocking errors of a JavaScript converter. Other errors, like a JavaScript runtime error or a missing `deviceName`, are always shown.
+A separate integration executor or a remote integration always shows the full error.
+
+To see the reason, set `HTTP_LOG_CONTROLLER_ERROR_STACK_TRACE` to `true` and restart ThingsBoard. The parameter is listed under <DocLink product={props.product} path="reference/configuration/core-rule-engine-config/#server-common-parameters">Server common parameters</DocLink>.
+The Error column then shows the full error with its stack trace, and HTTP integrations return the stack trace in their error responses too.
+The converter's test dialog always shows the error, so you can also run the failed payload there.
+
+</ShowFor>
+
+With **All messages** on, at most 50,000 converter debug events are recorded per tenant per hour by default. When the limit is reached, one event with the error `Converter debug rate limits reached!` is recorded. Each field of an event (**In**, **Out**, **Metadata**, **Error**) is cut to 4,096 characters by default, so a large payload copied from a debug event into the test dialog may be incomplete.
+
+### Common Errors
+
+If the script throws an error or returns an invalid result, the message's data is not stored.
+
+| Error or symptom | Cause | Fix |
 |---|---|---|
-| `TypeError: Cannot read property 'X' of undefined` | Payload structure differs from expected | Enable debug mode, reproduce the message, and inspect the **In** column to see the actual payload; add null checks |
-| `deviceName` is empty | Template variable resolved to empty | Add a fallback: `var name = data.id \|\| 'unknown-' + metadata['integrationName'];` |
-| `SyntaxError` | Typo in the function body | Use the **Tidy** button to reformat |
-| Failures only for some messages | Some devices send a different payload format | Add conditional branches based on a type field or payload length |
-| Telemetry values stored as strings | Decoder returns string instead of number | Coerce with `parseFloat(data.temperature)` or `parseInt(data.count)` |
-
-## Import and Export
-
-Converters can be exported as JSON and imported into any ThingsBoard instance, which is useful for sharing custom decoders across environments or team members.
-
-**Export:** On the **Data converters** list, click the export icon on a converter row — downloads the converter as a JSON file. Alternatively, open the converter details and click **Export converter** in the panel header.
-
-**Import:** Click **+ Add data converter &#8702; Import converter**, drag and drop the JSON file or click **Browse file** to select it, then click **Import**. All settings are restored: name, type, integration type, script, and advanced parameters.
+| `Either 'deviceName' or 'assetName' should be present in the converter output!` | A Generic script returned neither field, for example because the payload field was missing. | Check the field name in a debug event's **In** column. |
+| `Both 'deviceName' and 'assetName' can't be present in the converter output!` | A Generic script returned both. | Return only one. |
+| `Asset type is not set!` | `assetName` returned without `assetType`. | Add `assetType`. |
+| `Failed to get device or create device` … `Creating devices is forbidden!` | The device does not exist, and the integration does not allow creation. The converter itself succeeds, so this error is shown only on the integration's **Events** tab. | Create the device, or enable **Allow create devices or assets** in the integration. |
+| Device name contains `$eui` or another `$key` literally | Typed converter: the key is not in the metadata. | Use a key shown in the test dialog's **Metadata**. |
+| Data is decoded from the wrong bytes | A Generic converter on a LoRaWAN integration is reading the network server envelope. | Extract the device payload from the envelope, or use a Typed converter. |
+| `Can't compile script: …`, then `Can't compile uplink converter script` | The script has a syntax error. The first message shows the details; later messages show the short text. | Fix the script in the test dialog and save the converter. |
+| `Can't compile script: … Script body exceeds maximum allowed size of 50000 symbols`, then `Can't compile uplink converter script` | The script is longer than the limit. | Shorten the script. |
+| `Script input arguments exceed maximum allowed total args size of … symbols` | The payload and metadata are larger than the script input limit. The payload counts as Base64 text, about 4/3 of its size.<ShowFor product={props.product} show={[Products.PE]}> For JavaScript, the limit is 150,000 characters by default (100,000 in an integration executor or a remote integration).</ShowFor> | <ShowFor product={props.product} show={[Products.PE]}>Raise the input limit, or split</ShowFor><ShowFor product={props.product} show={[Products.PAAS, Products.PAAS_EU]}>Split</ShowFor> large batches into smaller messages before sending them. See <DocLink product={props.product} path="user-guide/tbel/#script-limits">Script limits</DocLink>. |
+| `Script invocation result exceeds maximum allowed size of … symbols` | The script result, as JSON, is larger than the result limit.<ShowFor product={props.product} show={[Products.PE]}> For JavaScript, the limit is 300,000 characters by default.</ShowFor> | <ShowFor product={props.product} show={[Products.PE]}>Raise the result limit together with the input limit, or return</ShowFor><ShowFor product={props.product} show={[Products.PAAS, Products.PAAS_EU]}>Return</ShowFor> less data per message. See <DocLink product={props.product} path="user-guide/tbel/#script-limits">Script limits</DocLink>. |
+| `Script invocation is blocked due to maximum error count …` | The script exceeded its input size, result size, memory, or time limit several times in a short period. Every message, including valid ones, then fails until the block ends. | Find the errors recorded right before the block and fix their cause, like a script that takes too long. Saving the converter clears the block right away. See <DocLink product={props.product} path="user-guide/tbel/#script-limits">Script limits</DocLink>. |
+| `Can't parse value: {...}` | A telemetry entry could not be parsed, for example `ts` is `null` or an array, or `values` is not an object. | Return `ts` as a number of milliseconds and `values` as an object, or omit `ts` to use the server time. |
 
 ## Managing Data Converters
 
-All converters are listed in **Integrations &#8702; Data converters**. The list shows each converter's created time, name, type (Uplink or Downlink), and integration type.
+**Integrations &#8702; Data converters** lists all converters with their creation time, name, type, integration type and description.
 
-**Row actions:**
-
-- **Export** (download icon) — downloads the converter as a JSON file.
-- **Debug** (bug icon) — opens the **Debug configuration** popup. Choose a logging mode and click **Apply**. Click **See debug events** in the popup to jump directly to the Events log for this converter.
-- **Delete** (trash icon) — opens a confirmation dialog before deletion.
-
-**Editing a converter**
-
-Click the converter name to open its details panel. Click the pencil icon in the top-right corner to enter edit mode. 
-You can modify any field — name pattern, scripting language, decoder script, and Advanced decoding parameters — then click **Apply changes** to save, or the **✕** button to discard.
-
-**Deleting a converter**
-
-Hover the row and click the trash icon, or open the details panel and click **Delete converter**. Confirm the deletion in the dialog box.
-
-<Aside type="note">
-  A converter assigned to an active integration cannot be deleted. Unassign it from the integration first, then delete it.
-</Aside>
+- **Edit** — open the converter and switch to edit mode. Converter type, integration type and the Generic/Typed version cannot be changed after the converter is saved. Converter names must be unique among converters of the same type (uplink or downlink).
+- **Export** — **Export converter** downloads the converter as JSON.
+- **Import** — click **+ Add data converter** &#8702; **Import converter** and select the JSON file. Name, type, integration type, script and decoding parameters are restored.
+- **Delete** — a converter used by any integration cannot be deleted. Assign another converter to the integration, or delete the integration first.
 
 ## See Also
 
-- <DocLink product={props.product} path="user-guide/integrations/downlink-data-converter" target="_blank">Downlink Data Converter</DocLink> — sending commands from ThingsBoard back to devices via an integration
-- <DocLink product={props.product} path="user-guide/integrations" target="_blank">Integrations Overview</DocLink> — how ThingsBoard connects to external platforms and how uplink/downlink flow works
-- <DocLink product={props.product} path="user-guide/tbel" target="_blank">TBEL scripting reference</DocLink> — built-in functions, operators, and limits for the ThingsBoard Expression Language
+- <DocLink product={props.product} path="user-guide/integrations/downlink-data-converter" target="_blank">Downlink Data Converter</DocLink> — converts rule engine messages into commands for devices
+- <DocLink product={props.product} path="user-guide/integrations" target="_blank">Integrations Overview</DocLink> — integration types and the uplink/downlink flow
+- <DocLink product={props.product} path="user-guide/tbel" target="_blank">TBEL</DocLink> — syntax, built-in functions, and script limits

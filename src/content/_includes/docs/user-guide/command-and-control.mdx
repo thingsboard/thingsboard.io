@@ -1,5 +1,6 @@
 import DocLink from '@components/DocLink.astro';
 import { Aside } from '@astrojs/starlight/components';
+import ShowFor from '@components/ShowFor.astro';
 import ImageGallery from '~/components/ImageGallery.astro';
 import ConditionalHeading from '~/components/ConditionalHeading.astro';
 import { Products } from '~/models/site.models';
@@ -21,7 +22,7 @@ The platform sends a command to a device — turn a relay on, change a setpoint,
 
 ### Lightweight vs. Persistent
 
-**Lightweight RPC** is short-lived and memory-resident. If the device is offline when the command is sent, the command is lost. Good for real-time control of always-connected devices.
+**Lightweight RPC** is short-lived and memory-resident. If the device is offline when the command is sent, the command is lost unless the device connects before the timeout. Good for real-time control of always-connected devices.
 
 <Aside type="note">
   A lightweight RPC that fails returns HTTP `504` both when the command could not be sent to the device (usually because it is offline) and when it was sent but no reply arrived in time. To tell the two apart, see <DocLink product={props.product} path='reference/rest-api#rpc-response-codes'>RPC response codes</DocLink>.
@@ -42,7 +43,7 @@ The platform sends a command to a device — turn a relay on, change a setpoint,
 | `timeout` | No | Milliseconds to wait for delivery, or for the reply in a two-way RPC (default: 10 000, min: 5 000) |
 | `expirationTime` | No | Epoch ms timestamp — overrides `timeout` |
 | `persistent` | No | `true` to store in DB and survive device offline (default: `false`) |
-| `retries` | No | Retry attempts for persistent RPC on timeout |
+| `retries` | No | How many times to resend a persistent RPC whose delivery wasn't acknowledged (MQTT QoS 1, CoAP confirmable, LwM2M). If omitted, the server limit applies (5 by default); larger values are capped to it. |
 | `additionalInfo` | No | Metadata attached to persistent RPC Rule Engine events |
 
 ### Persistent RPC States
@@ -55,17 +56,29 @@ Persistent commands move through a state machine. Each transition fires a Rule E
 | `SENT` | Platform sent to device |
 | `DELIVERED` | Device acknowledged (terminal for one-way) |
 | `SUCCESSFUL` | Device replied (terminal for two-way) |
-| `TIMEOUT` | Delivery timed out; retrying if retries remain |
+| `TIMEOUT` | Delivery wasn't acknowledged in time; resent if retries remain (see [Delivery Retries](#delivery-retries)) |
 | `EXPIRED` | TTL elapsed before delivery, or before the reply for a two-way RPC |
-| `FAILED` | All retries exhausted |
+| `FAILED` | Delivery retries ran out, the device or transport returned an error, or, with a sequential strategy that waits for a reply, no reply arrived in time |
 
 <Aside type="note">
   For a device connected through an MQTT gateway, `DELIVERED` means the gateway received the command: with a QoS 1 subscription, when the gateway acknowledges it, and with QoS 0, when ThingsBoard sends it to the gateway. It doesn't confirm that the device behind the gateway received the command. A one-way RPC ends at `DELIVERED`, and a reply the gateway sends later isn't processed. A two-way RPC reaches `SUCCESSFUL` when the gateway replies with the same request `id` before the RPC timeout. Otherwise, it ends as `EXPIRED`, so set the timeout longer than the time the device takes to respond through the gateway. For the reply format, see <DocLink product={props.product} path='reference/gateway-api/rpc'>Gateway RPC API</DocLink>.
 </Aside>
 
-<Aside type="caution">
-  Enabling `ACTORS_RPC_SEQUENTIAL=true` delivers commands to a device one at a time. Combined with high retry counts and long expiration times, a stuck two-way RPC can block all subsequent commands to that device.
-</Aside>
+### Delivery Retries
+
+ThingsBoard resends a command only when the device doesn't acknowledge its delivery in time. It can detect this over MQTT with QoS 1, CoAP confirmable messages, and LwM2M. Over HTTP, SNMP, MQTT with QoS 0, and CoAP non-confirmable messages, a command counts as delivered once it's sent.
+
+A CoAP device must acknowledge a command within its PSM Activity Timer (PSM mode) or Paging Transmission Window (other modes), set on the device or its device profile.
+
+Resends happen only before the command expires, so set `timeout` or `expirationTime` well beyond the device's acknowledgment wait.
+
+<ShowFor product={props.product} show={[Products.PAAS, Products.PAAS_EU]}>
+A command in the `TIMEOUT` state isn't resent right away: it's resent when the device reconnects or subscribes to RPC again, or when a CoAP or LwM2M device wakes up.
+</ShowFor>
+
+<ShowFor product={props.product} show={[Products.PE]}>
+By default, the acknowledgment wait is 10 s for MQTT and CoAP, and 2 min for LwM2M. With the default `BURST` strategy, a command in the `TIMEOUT` state is resent when the device reconnects or subscribes to RPC again, or when a CoAP or LwM2M device wakes up. With a sequential strategy, it's resent right away, or when a sleeping CoAP or LwM2M device wakes up. To choose a strategy, see [Configuration Reference](#configuration-reference).
+</ShowFor>
 
 ## Client-Side RPC
 
@@ -91,28 +104,27 @@ Widgets that change a device state through RPC, like the Command Button, Toggle 
 - <DocLink product={props.product} path='reference/rule-engine/nodes/action/rpc-call-request'>RPC Call Request</DocLink> rule node, which sends a two-way RPC unless the message metadata sets `oneway` to `true`.
 - REST API: `POST /api/rpc/twoway/{deviceId}`.
 
-{![Products.PAAS, Products.PAAS_EU].includes(props.product) && (<>
+<ShowFor product={props.product} show={[Products.PE]}>
 <ConditionalHeading level={2} id="configuration-reference" showFor="pe">Configuration Reference</ConditionalHeading>
 
-<table>
-  <thead>
-    <tr>
-      <th>Environment Variable</th>
-      <th>Default</th>
-      <th>Description</th>
-    </tr>
-  </thead>
-  <tbody>
-    <tr><td><code>ACTORS_RPC_MAX_RETRIES</code></td><td><code>5</code></td><td>Max delivery retries for persistent RPC</td></tr>
-    <tr><td><code>ACTORS_RPC_SEQUENTIAL</code></td><td><code>false</code></td><td>Deliver commands to each device one at a time</td></tr>
-    <tr><td><code>MQTT_TIMEOUT</code></td><td><code>10000</code></td><td>MQTT delivery timeout (ms)</td></tr>
-    <tr><td><code>COAP_TIMEOUT</code></td><td><code>10000</code></td><td>CoAP delivery timeout (ms)</td></tr>
-    <tr><td><code>LWM2M_TIMEOUT</code></td><td><code>120000</code></td><td>LwM2M delivery timeout (ms)</td></tr>
-    <tr><td><code>SQL_TTL_RPC_ENABLED</code></td><td><code>true</code></td><td>Enable automatic cleanup of expired persistent RPCs</td></tr>
-    <tr><td><code>SQL_RPC_TTL_CHECKING_INTERVAL</code></td><td><code>7200000</code></td><td>How often expired RPCs are cleaned up (ms)</td></tr>
-  </tbody>
-</table>
-</>)}
+| Environment Variable | Default | Description |
+|----------------------|---------|-------------|
+| `ACTORS_RPC_MAX_RETRIES` | `5` | Upper limit on `retries` for persistent RPC, and the value used when a request omits it |
+| `ACTORS_RPC_SUBMIT_STRATEGY_TYPE` | `BURST` | How pending commands are sent to a device. `BURST`: all at once. `SEQUENTIAL_ON_ACK_FROM_DEVICE`: the next one after the current one is delivered, fails, or expires. `SEQUENTIAL_ON_RESPONSE_FROM_DEVICE`: the next one after the device replies to the current one (for one-way commands, after it's delivered), or after the current one fails or expires |
+| `ACTORS_RPC_RESPONSE_TIMEOUT_MS` | `30000` | With `SEQUENTIAL_ON_RESPONSE_FROM_DEVICE`, how long to wait for a reply after delivery, in ms. Then the command fails and the next one is sent, even if its `timeout` is longer |
+| `ACTORS_RPC_CLOSE_SESSION_ON_RPC_DELIVERY_TIMEOUT` | `false` | When delivery retries run out, close the device session and return the command to `QUEUED` instead of marking it `FAILED`, so it's resent when the device reconnects |
+| `MQTT_TIMEOUT` | `10000` | How long to wait for the device's (or gateway's) QoS 1 acknowledgment of an RPC before reporting a delivery timeout, in ms |
+| `COAP_TIMEOUT` | `10000` | How long ThingsBoard has to answer a device's CoAP attribute request or client-side RPC, in ms. Doesn't affect server-side RPC |
+| `COAP_PSM_ACTIVITY_TIMER` | `10000` | Default PSM Activity Timer, in ms, used when neither the device nor its profile sets one |
+| `COAP_PAGING_TRANSMISSION_WINDOW` | `10000` | Default Paging Transmission Window, in ms, used when neither the device nor its profile sets one |
+| `LWM2M_TIMEOUT` | `120000` | Timeout of an LwM2M operation, including RPC, in ms. In eDRX mode, the eDRX cycle is used instead |
+| `SQL_TTL_RPC_ENABLED` | `true` | Enable automatic cleanup of expired persistent RPCs |
+| `SQL_RPC_TTL_CHECKING_INTERVAL` | `7200000` | How often expired RPCs are cleaned up, in ms |
+
+<Aside type="caution">
+  With `ACTORS_RPC_SUBMIT_STRATEGY_TYPE` set to `SEQUENTIAL_ON_ACK_FROM_DEVICE` or `SEQUENTIAL_ON_RESPONSE_FROM_DEVICE`, ThingsBoard sends commands to a device one at a time. A command the device doesn't acknowledge holds the queue until its delivery retries run out or it expires. With `SEQUENTIAL_ON_RESPONSE_FROM_DEVICE`, a delivered two-way command also holds the queue until the device replies, `ACTORS_RPC_RESPONSE_TIMEOUT_MS` elapses, or the command expires. Commands waiting behind it can expire before they are sent.
+</Aside>
+</ShowFor>
 
 ## Protocol References
 
