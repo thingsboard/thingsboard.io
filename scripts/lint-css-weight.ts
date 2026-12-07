@@ -14,6 +14,7 @@ import { styleBlocks } from '../config/style-blocks.ts';
 
 const ROOT = 'dist';
 const KB = 1024;
+const utf8 = new TextEncoder();
 
 /** First match wins. `test` gets the page's path without `index.html`, e.g. `docs/pe/` or `` for home. */
 const BUDGETS: { kind: string; test: (path: string) => boolean; maxKb: number }[] = [
@@ -26,7 +27,7 @@ const BUDGETS: { kind: string; test: (path: string) => boolean; maxKb: number }[
 	{ kind: 'other', test: () => true, maxKb: 240 },
 ];
 
-/** Docs pages, and the few other pages on the docs shell, render the docs footer; `BaseLayout` pages never do. */
+/** The docs footer: `TwoColumnContent.astro` renders it on the same flag `Head.astro` inlines the docs-only styles on. */
 const hasDocsShell = (html: string): boolean => /class="fd[ "]/.test(html);
 
 /** Per component styled by `starlight/docs-only.scss`: a selector of its styles, and its markup on a page. */
@@ -75,7 +76,7 @@ for (const file of walkHtml(ROOT)) {
 	const path = relative(ROOT, file).split(sep).slice(0, -1).join('/');
 	const page = file.endsWith('404.html') ? '404.html' : path === '' ? '' : `${path}/`;
 	const budget = BUDGETS.find((b) => b.test(page))!;
-	const kb = css.length / KB;
+	const kb = utf8.encode(css).length / KB;
 
 	const s = stats.get(budget.kind) ?? { pages: 0, maxKb: 0, maxPage: '' };
 	s.pages += 1;
