@@ -299,6 +299,8 @@ GitHub Actions runs: `astro check`, `eslint`, `slugcheck`.
 
 **Styles of docs-only components:** the Starlight overrides are shared by docs and `BaseLayout` pages, so a `<style>` in a component only docs pages render (version switcher, feedback form, docs banner, docs footer) would ship on every marketing page too. Those components keep their styles in a sibling `.scss`, listed in `src/components/starlight/docs-only.scss`, which `starlight/Head.astro` inlines on non-`BaseLayout` pages. Such a file is not scoped: start every selector with the component's own class, and add the component to `DOCS_ONLY` in `scripts/lint-css-weight.ts`. A component's print rules go in one `@media print` block at the end of its own `.scss`; `src/styles/_print.scss`, which `Head.astro` links with `media="print"`, holds page-level print rules only.
 
+**Copied Starlight styles:** `IotHub/IotHubMarkdown.astro` carries a hand copy of Starlight's `LinkButton` styles, because importing the component put its styles on every page. Compare the copy with `user-components/LinkButton.astro` when updating Starlight.
+
 **PR base branch and labels:** pick them by the table in [Which branch and label](CONTRIBUTING.md#which-branch-and-label).
 
 **Update the branch before a PR:** before opening a PR and before every push to an open one, `git fetch origin` and check whether the base branch has moved (`git rev-list --count HEAD..origin/<base>` is not 0). Only then merge it into the PR branch; otherwise push as is. A branch that is behind its base still merges cleanly, but it breaks the CI build caches.
