@@ -25,8 +25,6 @@ pnpm preview          # Preview production build
 # lint:linkcheck parses pages on worker threads too (config/worker-count.ts); LINKCHECK_WORKERS sets its count.
 PRERENDER_WORKERS=0 pnpm build
 
-# PRUNE_CSS=0 skips the last build step, which removes unused component CSS from each page.
-
 # Quality checks
 pnpm check            # TypeScript/Astro type checking
 pnpm lint:eslint      # ESLint
@@ -300,8 +298,6 @@ GitHub Actions runs: `astro check`, `eslint`, `slugcheck`.
 `lint:css` also needs a build and is not wired into a pipeline yet — run `pnpm lint:css` by hand after a build when adding a component with a large `<style>` or touching `starlight/Head.astro`. It fails when a page type goes over its inline-CSS budget (`BUDGETS` in `scripts/lint-css-weight.ts`), when docs-only styles are on a page off the docs shell, or when a page renders a docs-only component without its styles (`DOCS_ONLY`).
 
 **Styles of docs-only components:** the Starlight overrides are shared by docs and `BaseLayout` pages, so a `<style>` in a component only docs pages render (version switcher, feedback form, docs banner, docs footer) would ship on every marketing page too. Those components keep their styles in a sibling `.scss`, listed in `src/components/starlight/docs-only.scss`, which `starlight/Head.astro` inlines on non-`BaseLayout` pages. Such a file is not scoped: start every selector with the component's own class, and add the component to `DOCS_ONLY` in `scripts/lint-css-weight.ts`. Print rules live in `src/styles/_print.scss`, linked by `Head.astro` with `media="print"`.
-
-**Unused component CSS is removed after the build:** `config/integrations/prune-scoped-css.ts` drops, from each built page, the scoped rules of components that page does not render (a rule goes when its `astro-…` scope class is nowhere in the page's markup, nor in a script or `.json` file of the build). So a page in `dist/` carries less CSS than the same page in `pnpm dev`. Unscoped styles (`is:global`, `:global()`) are not touched. `PRUNE_CSS=0 pnpm build` turns the step off, to tell whether a styling bug comes from it; `lint:css` budgets do not fit such a build.
 
 **PR base branch and labels:** pick them by the table in [Which branch and label](CONTRIBUTING.md#which-branch-and-label).
 
