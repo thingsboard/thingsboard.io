@@ -10,7 +10,7 @@
 
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { join, relative, sep } from 'node:path';
-import { styleBlocks } from '../config/prune-scoped-css.ts';
+import { styleBlocks } from '../config/style-blocks.ts';
 
 const ROOT = 'dist';
 const KB = 1024;
