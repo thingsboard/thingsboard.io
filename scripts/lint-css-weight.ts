@@ -2,10 +2,7 @@
  * Checks the CSS each built page carries inline. Run after a build: `pnpm lint:css`.
  *
  * Budgets: the most inline CSS a page of each kind may carry, about 12% above the size when it was set.
- * Raise one on purpose, in the change that needs it.
- *
- * Section styles: a selector of one section must not be in the CSS of pages outside it. Astro ships a
- * component's styles to every page that imports it, and the bundler can move them into a shared chunk.
+ * Raise one on purpose, in the change that needs it. A `PRUNE_CSS=0` build does not fit them.
  *
  * Docs-only styles (`starlight/docs-only.scss`): must be on every page that renders one of their
  * components, and on no page off the docs shell.
@@ -20,21 +17,17 @@ const KB = 1024;
 
 /** First match wins. `test` gets the page's path without `index.html`, e.g. `docs/pe/` or `` for home. */
 const BUDGETS: { kind: string; test: (path: string) => boolean; maxKb: number }[] = [
-	{ kind: 'home', test: (p) => p === '', maxKb: 307 },
-	{ kind: 'docs', test: (p) => p.startsWith('docs/'), maxKb: 154 },
-	{ kind: 'IoT Hub', test: (p) => p.startsWith('iot-hub/'), maxKb: 186 },
-	{ kind: 'blog', test: (p) => p.startsWith('blog/'), maxKb: 158 },
-	{ kind: 'case studies', test: (p) => p.startsWith('case-studies/'), maxKb: 146 },
-	{ kind: 'use cases', test: (p) => p.startsWith('use-cases/'), maxKb: 179 },
-	{ kind: 'other', test: () => true, maxKb: 267 },
+	{ kind: 'home', test: (p) => p === '', maxKb: 280 },
+	{ kind: 'docs', test: (p) => p.startsWith('docs/'), maxKb: 145 },
+	{ kind: 'IoT Hub', test: (p) => p.startsWith('iot-hub/'), maxKb: 158 },
+	{ kind: 'blog', test: (p) => p.startsWith('blog/'), maxKb: 130 },
+	{ kind: 'case studies', test: (p) => p.startsWith('case-studies/'), maxKb: 118 },
+	{ kind: 'use cases', test: (p) => p.startsWith('use-cases/'), maxKb: 152 },
+	{ kind: 'other', test: () => true, maxKb: 240 },
 ];
 
 /** Docs pages, and the few other pages on the docs shell, render the docs footer; `BaseLayout` pages never do. */
 const hasDocsShell = (html: string): boolean => /class="fd[ "]/.test(html);
-
-const SECTION_ONLY: { selector: string; owner: string; allowed: (path: string) => boolean }[] = [
-	{ selector: '.iot-hub-detail-hero', owner: 'IoT Hub item pages', allowed: (p) => p.startsWith('iot-hub/') },
-];
 
 /** Per component styled by `starlight/docs-only.scss`: a selector of its styles, and its markup on a page. */
 const DOCS_ONLY: { selector: string; rendered: RegExp }[] = [
@@ -90,9 +83,6 @@ for (const file of walkHtml(ROOT)) {
 	stats.set(budget.kind, s);
 	if (kb > budget.maxKb) overBudget.push(`/${page} (${Math.round(kb)} KB, ${budget.kind} budget ${budget.maxKb} KB)`);
 
-	for (const { selector, allowed } of SECTION_ONLY) {
-		if (css.includes(selector) && !allowed(page)) leaks.set(selector, [...(leaks.get(selector) ?? []), `/${page}`]);
-	}
 	const docsShell = hasDocsShell(html);
 	for (const { selector, rendered } of DOCS_ONLY) {
 		const styled = css.includes(selector);
@@ -106,14 +96,6 @@ if (overBudget.length > 0) {
 	hasErrors = true;
 	console.error(
 		`${overBudget.length} page(s) carry more inline CSS than their budget, e.g. ${overBudget.slice(0, 5).join(', ')}`
-	);
-}
-for (const { selector, owner } of SECTION_ONLY) {
-	const leaked = leaks.get(selector);
-	if (!leaked) continue;
-	hasErrors = true;
-	console.error(
-		`${selector} (${owner}) is in the CSS of ${leaked.length} page(s) outside them, e.g. ${leaked.slice(0, 5).join(', ')}`
 	);
 }
 for (const { selector } of DOCS_ONLY) {
@@ -137,7 +119,7 @@ for (const { selector } of DOCS_ONLY) {
 if (hasErrors) {
 	console.error(`
 Astro ships a component's styles to every page that imports it, rendered there or not. Check what the
-change imports in layouts and src/components/starlight/.`);
+change imports in layouts and src/components/starlight/. A build made with PRUNE_CSS=0 does not fit the budgets.`);
 	process.exit(1);
 }
 

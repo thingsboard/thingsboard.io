@@ -25,6 +25,8 @@ pnpm preview          # Preview production build
 # lint:linkcheck parses pages on worker threads too (config/worker-count.ts); LINKCHECK_WORKERS sets its count.
 PRERENDER_WORKERS=0 pnpm build
 
+# PRUNE_CSS=0 skips the last build step, which removes unused component CSS from each page.
+
 # Quality checks
 pnpm check            # TypeScript/Astro type checking
 pnpm lint:eslint      # ESLint
@@ -295,9 +297,11 @@ GitHub Actions runs: `astro check`, `eslint`, `slugcheck`.
 
 `lint:landmarks` also needs a build and is not wired into a pipeline yet — run `pnpm lint:landmarks` by hand after a build when adding pages or layouts, touching the marketing comparison tables, moving the site-wide tags in `starlight/SkipLink.astro`, or changing a `firstFrameAfter` id or its marker. It asserts exactly one `<main>` per built page (Starlight emits one; a page-level `<main>` is always a nested duplicate), that the marketing tables keep captions and carry every value as text, that every page linking to a Cloud or License Portal sign-up entry loads the `UtmTracker.astro` script, and that the element a page holds its first frame for (`BaseLayout`'s `firstFrameAfter`) is on that page. All four defects are silent: the page builds, typechecks and lints clean.
 
-`lint:css` also needs a build and is not wired into a pipeline yet — run `pnpm lint:css` by hand after a build when adding a component with a large `<style>` or touching `starlight/Head.astro`. It fails when a page type goes over its inline-CSS budget (`BUDGETS` in `scripts/lint-css-weight.ts`), when IoT Hub item styles are on a page outside `/iot-hub/` (`SECTION_ONLY`), when docs-only styles are on a page off the docs shell, or when a page renders a docs-only component without its styles (`DOCS_ONLY`).
+`lint:css` also needs a build and is not wired into a pipeline yet — run `pnpm lint:css` by hand after a build when adding a component with a large `<style>` or touching `starlight/Head.astro`. It fails when a page type goes over its inline-CSS budget (`BUDGETS` in `scripts/lint-css-weight.ts`), when docs-only styles are on a page off the docs shell, or when a page renders a docs-only component without its styles (`DOCS_ONLY`).
 
 **Styles of docs-only components:** the Starlight overrides are shared by docs and `BaseLayout` pages, so a `<style>` in a component only docs pages render (version switcher, feedback form, docs banner, docs footer) would ship on every marketing page too. Those components keep their styles in a sibling `.scss`, listed in `src/components/starlight/docs-only.scss`, which `starlight/Head.astro` inlines on non-`BaseLayout` pages. Such a file is not scoped: start every selector with the component's own class, and add the component to `DOCS_ONLY` in `scripts/lint-css-weight.ts`. A component's print rules go in one `@media print` block at the end of its own `.scss`; `src/styles/_print.scss`, which `Head.astro` links with `media="print"`, holds page-level print rules only.
+
+**Unused component CSS is removed after the build:** `config/integrations/prune-scoped-css.ts` drops, from each built page, the scoped rules of components that page does not render (a rule goes when its `astro-…` scope class is nowhere in the page's markup, nor in a script or `.json` file of the build). So a page in `dist/` carries less CSS than the same page in `pnpm dev`. Unscoped styles (`is:global`, `:global()`) are not touched. `PRUNE_CSS=0 pnpm build` turns the step off, to tell whether a styling bug comes from it; `lint:css` budgets do not fit such a build.
 
 **PR base branch and labels:** pick them by the table in [Which branch and label](CONTRIBUTING.md#which-branch-and-label).
 
