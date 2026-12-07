@@ -2,10 +2,12 @@ import DocLink from '@components/DocLink.astro';
 import ImageGallery from '@components/ImageGallery.astro';
 import { Aside, Steps } from '@astrojs/starlight/components';
 import { Products } from '@models/site.models';
+import ShowFor from '@components/ShowFor.astro';
+import { PE_FULL_VER } from '@data/versions';
 import Tabs from '@components/Tabs.astro';
 import TabItem from '@components/TabItem.astro';
 
-**Custom Integration** connects ThingsBoard to devices, gateways, or external systems that use a protocol without a built-in connector — TCP, UDP, a proprietary binary protocol, a vendor SDK, or any other transport your use case requires. You implement the transport layer in a standalone Java application by extending `AbstractIntegration`, which runs as a <DocLink product={props.product} path="user-guide/integrations/remote" target="_blank"><strong>Remote Integration</strong></DocLink> next to your devices and connects to ThingsBoard over gRPC; ThingsBoard handles payload conversion, device provisioning, Rule Engine processing, telemetry storage, and sending commands back to those devices.
+**Custom Integration** connects ThingsBoard to devices, gateways, or external systems that use a protocol without a built-in connector — TCP, UDP, a proprietary binary protocol, a vendor SDK, or any other transport your use case requires. You implement the transport layer in a standalone Java application by extending `AbstractIntegration`, which runs as a <DocLink product={props.product} path="user-guide/integrations/remote" target="_blank"><strong>Remote Integration</strong></DocLink> next to your devices and connects to ThingsBoard over gRPC. The data converters you define in ThingsBoard run in that process, and ThingsBoard handles device provisioning, Rule Engine processing, telemetry storage, and sending commands back to those devices.
 
 This guide uses the official <a href="https://github.com/thingsboard/remote-integration-example" target="_blank" rel="noopener noreferrer"><strong>remote-integration-example</strong></a> as a reference. The example implements a simple TCP server that receives comma-separated sensor readings and forwards them to ThingsBoard.
 
@@ -25,9 +27,9 @@ A device transmits an uplink to the custom integration over the transport you im
 
 Before creating the integration, ensure:
 
-- You have access to {props.product !== Products.PAAS && props.product !== Products.PAAS_EU && <><DocLink product={Products.PE} path="installation/" target="_blank">ThingsBoard</DocLink> or </>}<a href="/installations/#cloud" target="_blank" rel="noopener noreferrer"><strong>ThingsBoard Cloud</strong></a> with integration functionality enabled for your tenant.
+- You have access to <ShowFor product={props.product} show={[Products.PE]}><DocLink product={Products.PE} path="installation/" target="_blank">ThingsBoard</DocLink> or </ShowFor><a href="/installations/#cloud" target="_blank" rel="noopener noreferrer"><strong>ThingsBoard Cloud</strong></a> with integration functionality enabled for your tenant.
 - You have permissions to create integrations and data converters in ThingsBoard.
-- **Java 17** and Maven are installed on the machine where you will build the Custom Integration application. The current reference project targets Java 17 (`maven.compiler.source`/`target`); verify your JDK with `java -version`, and if you build a branch that matches an older ThingsBoard deployment, use the Java version that branch requires.
+- **JDK 25** and Maven are installed on the machine where you build and run the Custom Integration application. The ThingsBoard libraries are built for Java 25; check your JDK with `java -version`.
 - The machine running the remote integration can reach the ThingsBoard gRPC endpoint. The standard configuration uses port `9090`.
 - Any ports required by your custom device-facing protocol are open on the remote integration host.
 
@@ -87,7 +89,7 @@ The decoder below decodes the raw bytes to a string, splits it on commas, resolv
     var decodedString = decodeToString(payload);
 
     // Split the payload into individual values.
-    var payloadArray = decodedString.split(',');
+    var payloadArray = decodedString.trim().split(',');
 
     // Build the message that will be sent to ThingsBoard.
     var result = {
@@ -172,18 +174,16 @@ ThingsBoard passes two variables to the decoder:
 | Variable | Type | Description |
 |----------|------|-------------|
 | `payload` | byte array | The raw bytes the integration received from the device over the transport — here, the ASCII comma-separated string. Use `decodeToString(payload)` to read it as text, or `decodeToJson(payload)` if your device sends JSON. |
-| `metadata` | object | Key-value map with integration-level context, such as `ts` and `integrationName`, plus any **Metadata** entries defined on the integration. |
+| `metadata` | object | Key-value map with `integrationName` plus any **Metadata** entries defined on the integration. |
 
-This `metadata` object — available to the decoder script as `metadata.xxx` — is separate from the **Metadata** column shown on the integration and converter **Events** tabs (see **[Verify Converter Events](#verify-converter-events)**), which displays integration-level context rather than per-message fields.
+The uplink converter's **Events** tab shows this map in the **Metadata** column (see **[Verify Converter Events](#verify-converter-events)**).
 
 <h4>Adapt the Decoder to Your Device</h4>
 
-- **Device name** — change `payloadArray[0]` to whichever field of your payload identifies the device.
+- **Device identity** — change `payloadArray[0]` to whichever field of your payload identifies the device. You can also set `groupName` or `customerName` in the result.
 - **Payload encoding** — update the parsing to match your device's format. Use `decodeToJson(payload)` for JSON payloads, or `substring`/bit-mask arithmetic for a binary hex string.
 - **Telemetry** — add or remove keys under `telemetry` (for example, `pressure: toInt(payloadArray[5])`).
 - **Attributes** — populate the `attributes` object to store device metadata (firmware version, configuration flags, and so on) rather than time-series values.
-- **Add or remove fields** — add more array entries (or parsing calls) for additional sensors; remove entries your device does not transmit.
-- **Override device identity from the payload** — set `result.deviceName`, `result.deviceType`, `result.groupName`, or `result.customerName` to derive device identity from payload content.
 
 ### Create the Custom Integration
 
@@ -242,13 +242,7 @@ Use the following **Integration JSON configuration** for the official example:
 
 The fully qualified Java class that implements the custom integration.
 
-For the official example:
-
-```text
-org.thingsboard.integration.custom.basic.CustomIntegration
-```
-
-The class extends `AbstractIntegration` from the ThingsBoard Remote Integration API.
+For the official example, it's the class from the step above. The class extends `AbstractIntegration` from the ThingsBoard Remote Integration API.
 
 When developing your own implementation, replace this value with the fully qualified class name of your integration.
 
@@ -260,16 +254,7 @@ com.example.integration.MyCustomIntegration
 
 <h5>Integration JSON Configuration</h5>
 
-JSON configuration passed from ThingsBoard to the Custom Integration implementation during initialization.
-
-The sample uses:
-
-```json
-{
-  "port": 5555,
-  "msgGenerationIntervalMs": 5000
-}
-```
+JSON configuration passed from ThingsBoard to the Custom Integration implementation during initialization. The sample uses the configuration shown above:
 
 | Parameter | Description |
 | --- | --- |
@@ -292,9 +277,7 @@ For example:
 
 <h5>Execute Remotely</h5>
 
-Custom Integration always executes remotely. The option is enabled automatically and cannot be disabled.
-
-The standalone process establishes an outbound gRPC connection to ThingsBoard and can run:
+The option is always on for a Custom integration. The standalone process establishes an outbound gRPC connection to ThingsBoard and can run:
 
 - on the same machine as ThingsBoard;
 - on another server;
@@ -333,22 +316,54 @@ git clone https://github.com/thingsboard/remote-integration-example.git
 cd remote-integration-example
 ```
 
+### Update the Build Settings
+
+The reference repository is built for an older ThingsBoard version. Change these values in `pom.xml` so the project builds with the current ThingsBoard libraries and Java 25:
+
+| Property | New value | Why |
+| --- | --- | --- |
+| `thingsboard.version` | Your ThingsBoard version, for example <code>{PE_FULL_VER}</code> | The library versions have no `PE` suffix. |
+| `maven.compiler.source`, `maven.compiler.target`, and `<release>` in `maven-compiler-plugin` | `25` | See [Prerequisites](#prerequisites). |
+| `lombok.version` | `1.18.46` | Older versions fail to compile on Java 25 with *TypeTag :: UNKNOWN*. |
+| `spring-boot.version` | `3.5.15` | Older versions fail to package the JAR with *Unsupported class file major version 69*. |
+| `grpc.version` | `1.76.0` | The version ThingsBoard uses. |
+
+Then make two more changes in `pom.xml`:
+
+1. Add the Spring Boot dependency management between `</properties>` and `<dependencies>`. Without it, Maven resolves an old Apache HttpClient, and the application fails at startup with *NoClassDefFoundError: org/apache/hc/client5/http/ssl/TlsSocketStrategy*.
+
+   ```xml
+   <dependencyManagement>
+       <dependencies>
+           <dependency>
+               <groupId>org.springframework.boot</groupId>
+               <artifactId>spring-boot-dependencies</artifactId>
+               <version>${spring-boot.version}</version>
+               <type>pom</type>
+               <scope>import</scope>
+           </dependency>
+       </dependencies>
+   </dependencyManagement>
+   ```
+
+2. Remove both `<plugin>` elements with `<artifactId>gradle-maven-plugin</artifactId>`: one in `<pluginManagement>`, one in `<plugins>`. They build `.deb` and `.rpm` packages with Gradle 7.3.3, which doesn't run on Java 25, so the build ends with *BUILD FAILURE*.
+
+### Update the Sample Client
+
 <Aside type="note" title="Tutorial modification">
   The upstream sample identifies the device during its TCP handshake and generates payloads that contain only sensor values. This tutorial intentionally changes that behavior: <code>deviceName</code> and <code>deviceType</code> are moved into every uplink payload so the uplink converter resolves the complete device identity from the message itself.
 </Aside>
 
-### Update the Sample Client
-
 Open the client emulator:
 
-```text
+```bash
 nano src/main/java/org/thingsboard/integration/custom/client/CustomClient.java
 ```
 
-**1. Simplify the handshake message.** Inside the `init()` method, at the end where the client connects to the server, the emulator sends a handshake that embeds the device name in square brackets. Locate this line:
+**1. Simplify the handshake message.** In the `CustomClient` constructor, right after the client connects to the server, the emulator sends a handshake that embeds the device name in square brackets. Locate this line:
 
 ```java
-// Find (in init(), right after bootstrap.connect(...).sync().channel()):
+// Find (in the constructor, right after bootstrap.connect(...).sync().channel()):
 clientChannel.writeAndFlush("Hello to ThingsBoard! My name is [Device B]");
 ```
 
@@ -387,11 +402,11 @@ SN-12345,thermostat,31,48,82
 
 Open the integration class:
 
-```text
+```bash
 nano src/main/java/org/thingsboard/integration/custom/basic/CustomIntegration.java
 ```
 
-The upstream sample extracts `deviceName` from the handshake and later overrides the device name returned by the uplink converter. In this tutorial the converter resolves both `deviceName` and `deviceType` from the payload, so three edits are needed.
+The upstream sample extracts `deviceName` from the handshake and later overrides the device name returned by the uplink converter. In this tutorial the converter resolves both `deviceName` and `deviceType` from the payload. The first three edits make that change; the last two make the sample record debug events and handle downlinks.
 
 **1. Add the `StandardCharsets` import.** At the top of the file, in the import block (near the other `java.util` imports), add:
 
@@ -471,6 +486,61 @@ private String doProcess(String msg) throws Exception {
   After these edits the <code>deviceName</code> field is no longer assigned or read, so you can remove its declaration to avoid an unused-field warning.
 </Aside>
 
+**4. Record uplink debug events.** In the `process(...)` method, the sample writes the **Uplink** debug event only when `configuration.isDebugMode()` is true. ThingsBoard no longer sets this field, so the integration's **Events** tab stays empty. Find:
+
+```java
+// Find (at the end of process):
+if (configuration.isDebugMode()) {
+    try {
+        persistDebug(context, "Uplink", getUplinkContentType(), customIntegrationMsg.getMsg(), status, exception);
+    } catch (Exception e) {
+        log.warn("Failed to persist debug message!", e);
+    }
+}
+```
+
+Replace it with a single call. `persistDebug` itself checks the integration's debug settings:
+
+```java
+// Change to:
+persistDebug(context, "Uplink", getUplinkContentType(), customIntegrationMsg.getMsg(), status, exception);
+```
+
+**5. Handle downlinks.** The sample doesn't override `onDownlinkMsg`, so ThingsBoard commands reach the process but aren't converted. Add these imports:
+
+```java
+import org.thingsboard.integration.api.data.DownlinkData;
+import org.thingsboard.integration.api.data.IntegrationDownlinkMsg;
+import org.thingsboard.integration.api.data.IntegrationMetaData;
+import org.thingsboard.server.common.msg.TbMsg;
+import java.util.Collections;
+```
+
+Then add this method to the class. It runs the downlink converter and reports the result to the integration's **Events** tab; delivering the payload to the device is up to your transport (see [Configure Downlink](#configure-downlink)):
+
+```java
+@Override
+public void onDownlinkMsg(IntegrationDownlinkMsg downlink) {
+    TbMsg msg = downlink.getTbMsg();
+    logDownlink(context, "Downlink: " + msg.getType(), msg);
+    if (downlinkConverter == null) {
+        return;
+    }
+    try {
+        List<DownlinkData> result = downlinkConverter.convertDownLink(
+                context.getDownlinkConverterContext(),
+                Collections.singletonList(msg),
+                new IntegrationMetaData(new HashMap<>(metadataTemplate.getKvMap())));
+        for (DownlinkData data : result) {
+            // Write data.getData() to the device over your transport here.
+            reportDownlinkOk(context, data);
+        }
+    } catch (Exception e) {
+        reportDownlinkError(context, msg, "ERROR", e);
+    }
+}
+```
+
 The resulting processing flow is:
 
 ```text
@@ -484,25 +554,173 @@ TCP  ──►  CustomIntegration  ──►  Uplink Converter  ──►  Uplin
   This separation is important: the transport implementation is responsible for receiving the protocol message, while the uplink converter determines how that message maps to ThingsBoard entities, telemetry, and attributes. Keeping the field mapping in the converter lets you change telemetry and attribute mappings without rebuilding the remote application.
 </Aside>
 
+### Configure the Remote Process
+
+Configure the standalone application with the **Integration key** and **Integration secret** copied from ThingsBoard, plus the address of your ThingsBoard instance.
+
+The reference project reads its settings from `src/main/resources/tb-remote-integration.yml`:
+
+```bash
+nano src/main/resources/tb-remote-integration.yml
+```
+
+Open the file and find the `integration`, `rpc`, and `service` blocks. Each value uses the Spring placeholder syntax `"${ENV_VAR:default}"` — the part before the colon is the environment variable name, the part after the colon is the default used when that variable is not set:
+
+```yaml
+integration:
+  routingKey: "${INTEGRATION_ROUTING_KEY:PUT_YOUR_ROUTING_KEY_HERE}"
+  secret: "${INTEGRATION_SECRET:PUT_YOUR_SECRET_HERE}"
+ 
+rpc:
+  host: "${RPC_HOST:thingsboard.cloud}"
+  port: "${RPC_PORT:9090}"
+  timeout: "${RPC_TIMEOUT:5}"
+ 
+service:
+  type: "${TB_SERVICE_TYPE:tb-integration}"
+```
+
+You have two ways to set the values — pick one:
+
+**Option A — edit the defaults in the file.** Replace the text after each colon:
+
+- `PUT_YOUR_ROUTING_KEY_HERE` &#8594; your **Integration key**;
+- `PUT_YOUR_SECRET_HERE` &#8594; your **Integration secret**;
+- `thingsboard.cloud` &#8594; the hostname of your ThingsBoard instance<ShowFor product={props.product} show={[Products.PAAS]}> (keep `thingsboard.cloud`)</ShowFor><ShowFor product={props.product} show={[Products.PAAS_EU]}>: `eu.thingsboard.cloud`</ShowFor>.
+
+Option A puts the secret into a file tracked by Git. Use it only for a quick local test, and prefer Option B otherwise.
+
+<Aside type="note" title="Rebuild after editing the file">
+  This file is bundled into the JAR at build time. If you edit it and run a packaged JAR, rebuild with <code>mvn clean install</code> first. When you run the project directly from your IDE, the change is picked up without rebuilding.
+</Aside>
+
+**Option B — leave the file unchanged and pass the values as environment variables.** Export them in the same terminal session you launch from, right before the run command in **[Build and Run the Application](#build-and-run-the-application)** — Spring reads them at startup and substitutes them into `${RPC_HOST:…}` and the others. No rebuild is needed: the JAR keeps the placeholders and the values are resolved at runtime.
+
+```bash
+export INTEGRATION_ROUTING_KEY="<integration-key>"
+export INTEGRATION_SECRET="<integration-secret>"
+export RPC_HOST="<thingsboard-host>"   # thingsboard.cloud, eu.thingsboard.cloud, or your server
+export RPC_PORT="9090"
+```
+
+### Build and Run the Application
+
+<Aside type="note" title="Turn on debug events">
+  To see messages on the <strong>Events</strong> tabs during the tests, open the integration, the uplink converter, and the downlink converter. On each one, click the debug button and select <strong>All messages</strong>. A converter created in <strong>Data converters</strong> records only failures by default, and <strong>All messages</strong> turns itself off after 15 minutes, so set it again if the build takes longer.
+</Aside>
+
+With the code changes and the configuration in place, build the project — this produces a JAR that contains your edits and, with Option A, the connection settings:
+
+```bash
+mvn clean install
+```
+
+The build produces two JARs in the `target/` directory. The **executable** one carries a `tb-` prefix and a `-boot` suffix — for the current reference project (version `3.0.0`) that is `target/tb-remote-integration-example-3.0.0-boot.jar` (about 100 MB). The plain `tb-remote-integration-example-3.0.0.jar` (about 25 KB) is the "thin" JAR without bundled dependencies and will **not** run on its own.
+
+Start it in one of two ways:
+
+<Tabs>
+  <TabItem label="Run the built JAR">
+    From the project root, run the `-boot.jar`:
+
+    ```bash
+    java -jar target/tb-remote-integration-example-3.0.0-boot.jar
+    ```
+
+    To check the file name, list the artifacts and pick the largest one, ending in `-boot.jar`:
+
+    ```bash
+    ls -l target/*.jar
+    ```
+
+    If you chose **Option B** (environment variables) in the previous step, export them in the same shell before this command.
+
+    <Aside type="caution" title="Two common mistakes">
+      <ul>
+        <li><strong>Wrong directory</strong> — the relative path <code>target/...</code> only works from the project root. Running it from your home directory gives <code>Unable to access jarfile</code>. <code>cd</code> into <code>remote-integration-example</code> first, or use an absolute path.</li>
+        <li><strong>Wrong JAR</strong> — running the small plain JAR (without <code>-boot</code>) fails with <code>no main manifest attribute</code> or <code>NoClassDefFoundError</code>, because it has no bundled dependencies. Always run the <code>-boot.jar</code>.</li>
+      </ul>
+    </Aside>
+
+    To keep it running after you close the terminal, start it as a background process (`nohup java -jar target/tb-remote-integration-example-3.0.0-boot.jar &`) or install it as a system service.
+  </TabItem>
+
+  <TabItem label="Run with Maven">
+    This launches the app in place using the config in `src/main/resources`, which is handy while iterating:
+
+    ```bash
+    mvn spring-boot:run
+    ```
+
+    If you chose <strong>Option B</strong> (environment variables) in the previous step, export them in the same shell before this command.
+  </TabItem>
+</Tabs>
+
+On startup, the log shows `Sending a connect request to the TB!` and, once ThingsBoard accepts the connection, `Configuration received:`. The application keeps running in the foreground — press `Ctrl+C` to stop it.
+
+### How the Integration Works
+
+After the modified sample application starts:
+
+<Steps>
+  1. The remote process connects to ThingsBoard over gRPC using the **Integration key** and **Integration secret**.
+  2. ThingsBoard provides the Custom integration configuration to the remote process.
+  3. `CustomIntegration.init(...)` reads the Integration JSON configuration.
+  4. The application starts a TCP server on the configured `port` (`5555`).
+  5. The built-in client emulator connects and sends `Hello to ThingsBoard!`.
+  6. The server replies with `Hello from ThingsBoard!` and marks the session as initialized.
+  7. The emulator generates a payload every `msgGenerationIntervalMs` milliseconds — each one includes the device identity and sensor values, for example `SN-12345,thermostat,25,40,94`.
+  8. The integration passes the raw UTF-8 payload to the configured uplink converter.
+  9. The converter extracts `deviceName` (`SN-12345`), `deviceType` (`thermostat`), `temperature`, `humidity`, and `batteryLevel`.
+  10. The resulting `UplinkData` is submitted to ThingsBoard.
+  11. If the device does not exist and **Allow create devices or assets** is enabled, ThingsBoard creates it automatically.
+</Steps>
+
+```text
+Built-in client emulator
+        |  Hello to ThingsBoard!
+        v
+Custom Integration ── Hello from ThingsBoard! ──► session initialized
+        |  SN-12345,thermostat,25,40,94
+        v
+Uplink Converter
+        +-- deviceName: SN-12345
+        +-- deviceType: thermostat
+        +-- telemetry: temperature 25, humidity 40, batteryLevel 94
+        |
+        v  gRPC
+   ThingsBoard
+```
+
 ### Project Dependencies
 
-The project uses the ThingsBoard Remote Integration API, plus Netty for the sample TCP transport and gRPC for the connection to ThingsBoard:
+The project uses the ThingsBoard protocol definitions, the Remote Integration API, and gRPC for the connection to ThingsBoard. Netty, used by the sample TCP transport, comes in with them:
 
 ```xml
+<!-- ThingsBoard protocol definitions -->
+<dependency>
+    <groupId>org.thingsboard.common</groupId>
+    <artifactId>proto</artifactId>
+    <version>${thingsboard.version}</version>
+</dependency>
+
 <!-- API ThingsBoard provides to create a custom integration -->
 <dependency>
     <groupId>org.thingsboard.common.integration</groupId>
     <artifactId>remote-integration-api</artifactId>
     <version>${thingsboard.version}</version>
+    <exclusions>
+        <exclusion>
+            <groupId>org.thingsboard.common.transport</groupId>
+            <artifactId>transport-api</artifactId>
+        </exclusion>
+        <exclusion>
+            <groupId>org.thingsboard.common</groupId>
+            <artifactId>queue</artifactId>
+        </exclusion>
+    </exclusions>
 </dependency>
- 
-<!-- Netty for the sample TCP client-server implementation -->
-<dependency>
-    <groupId>io.netty</groupId>
-    <artifactId>netty-all</artifactId>
-    <version>${netty.version}</version>
-</dependency>
- 
+
 <!-- gRPC transport between the remote integration and ThingsBoard -->
 <dependency>
     <groupId>io.grpc</groupId>
@@ -540,6 +758,8 @@ public class MyCustomIntegration
 }
 ```
 
+If the integration must deliver commands to devices, also override `onDownlinkMsg(IntegrationDownlinkMsg)` (see **Handle downlinks** in [Update the Integration Implementation](#update-the-integration-implementation)).
+
 Keep protocol parsing and connection management in the Java integration, and keep ThingsBoard field mapping in the data converter. Typical transport choices:
 
 | Protocol or interface | Typical implementation |
@@ -552,153 +772,9 @@ Keep protocol parsing and connection management in the Java integration, and kee
 | Vendor API | Vendor-provided SDK |
 | Custom backend | HTTP, gRPC, or vendor SDK |
 
-### Configure the Remote Process
-
-Configure the standalone application with the **Integration key** and **Integration secret** copied from ThingsBoard, plus the address of your ThingsBoard instance.
-
-The cloned reference project uses `tb-remote-integration.yml`, a configuration file located at:
-
-```text
-nano ~/remote-integration-example/src/main/resources/tb-remote-integration.yml
-```
-
-Open the file and find the `integration`, `rpc`, and `service` blocks. Each value uses the Spring placeholder syntax `"${ENV_VAR:default}"` — the part before the colon is the environment variable name, the part after the colon is the default used when that variable is not set:
-
-```yaml
-integration:
-  routingKey: "${INTEGRATION_ROUTING_KEY:PUT_YOUR_ROUTING_KEY_HERE}"
-  secret: "${INTEGRATION_SECRET:PUT_YOUR_SECRET_HERE}"
- 
-rpc:
-  host: "${RPC_HOST:thingsboard.cloud}"
-  port: "${RPC_PORT:9090}"
-  timeout: "${RPC_TIMEOUT:5}"
- 
-service:
-  type: "${TB_SERVICE_TYPE:tb-integration}"
-```
-
-You have two ways to set the values — pick one:
-
-**Option A — edit the defaults in the file.** Replace the text after each colon:
-
-- `PUT_YOUR_ROUTING_KEY_HERE` &#8594; your **Integration key**;
-- `PUT_YOUR_SECRET_HERE` &#8594; your **Integration secret**;
-- `thingsboard.cloud` &#8594; the hostname of your ThingsBoard instance (keep `thingsboard.cloud` if you use ThingsBoard Cloud).
-
-<Aside type="note" title="Rebuild after editing the file">
-  This file is bundled into the JAR at build time. If you edit it and run a packaged JAR, rebuild with <code>mvn clean install</code> first. When you run the project directly from your IDE, the change is picked up without rebuilding.
-</Aside>
-
-**Option B — leave the file unchanged and pass the values as environment variables.** Export them in the same terminal session you launch from, right before the run command in **[Build and Run the Application](#build-and-run-the-application)** — Spring reads them at startup and substitutes them into `${RPC_HOST:…}` and the others. No rebuild is needed: the JAR keeps the placeholders and the values are resolved at runtime.
-
-```bash
-export INTEGRATION_ROUTING_KEY="<integration-key>"
-export INTEGRATION_SECRET="<integration-secret>"
-export RPC_HOST="<thingsboard-host>"   # e.g. thingsboard.cloud
-export RPC_PORT="9090"
-```
-
-<Aside type="note">
-  Use the configuration file and <code>remote-integration-api</code> version from the branch or release that matches your ThingsBoard deployment — configuration property names and runtime requirements may differ between ThingsBoard versions.
-</Aside>
-
-### Build and Run the Application
-
-With the code changes and the configuration in place, build the project — this produces a JAR that already contains both your edits and the connection settings:
-
-```bash
-mvn clean install
-```
-
-The build produces two JARs in the `target/` directory. The **executable** one carries a `tb-` prefix and a `-boot` suffix — for the current reference project (version `3.0.0`) that is `target/tb-remote-integration-example-3.0.0-boot.jar` (~87 MB). The plain `tb-remote-integration-example-3.0.0.jar` (a few KB) is the "thin" JAR without bundled dependencies and will **not** run on its own.
-
-Start it in one of two ways:
-
-<Tabs>
-  <TabItem label="Run the built JAR">
-    From the project root, run the `-boot.jar`:
-
-    ```bash
-    java -jar target/tb-remote-integration-example-3.0.0-boot.jar
-    ```
-
-    Don't guess the filename — list the artifacts and pick the executable one (the largest, ending in `-boot.jar`):
-
-    ```bash
-    ls -l target/*.jar
-    ```
-
-    Adjust the version if your branch differs (check <code>&#60;version&#62;</code> in `pom.xml`). If you chose **Option B** (environment variables) in the previous step, export them in the same shell before this command.
-
-    <Aside type="caution" title="Two common mistakes">
-      <ul>
-        <li><strong>Wrong directory</strong> — the relative path <code>target/...</code> only works from the project root. Running it from your home directory gives <code>Unable to access jarfile</code>. <code>cd</code> into <code>remote-integration-example</code> first, or use an absolute path.</li>
-        <li><strong>Wrong JAR</strong> — running the small plain JAR (without <code>-boot</code>) fails with <code>no main manifest attribute</code> or <code>NoClassDefFoundError</code>, because it has no bundled dependencies. Always run the <code>-boot.jar</code>.</li>
-      </ul>
-    </Aside>
-
-    To keep it running after you close the terminal, start it as a background process (`nohup java -jar target/tb-remote-integration-example-3.0.0-boot.jar &`) or install it as a system service.
-  </TabItem>
-
-  <TabItem label="Run with Maven">
-    This launches the app in place using the config in `src/main/resources`, which is handy while iterating:
-
-    ```bash
-    mvn spring-boot:run
-    ```
-
-    If you chose <strong>Option B</strong> (environment variables) in the previous step, export them in the same shell before this command.
-  </TabItem>
-</Tabs>
-
-On startup you should see INFO log messages reporting that the process connected to ThingsBoard and received the latest integration configuration. The application keeps running in the foreground — press `Ctrl+C` to stop it.
-
-<Aside type="note" title="Java version">
-  The current reference project (version <code>3.0.0</code>) targets <strong>Java 17</strong>. If you build a branch that matches an older ThingsBoard deployment, use the Java version that branch requires. Verify with <code>java -version</code> before running.
-</Aside>
-
-### How the Integration Works
-
-After the modified sample application starts:
-
-<Steps>
-  1. The remote process connects to ThingsBoard over gRPC using the **Integration key** and **Integration secret**.
-  2. ThingsBoard provides the Custom integration configuration to the remote process.
-  3. `CustomIntegration.init(...)` reads the Integration JSON configuration.
-  4. The application starts a TCP server on the configured `port` (`5555`).
-  5. The built-in client emulator connects and sends `Hello to ThingsBoard!`.
-  6. The server replies with `Hello from ThingsBoard!` and marks the session as initialized.
-  7. The emulator generates a payload every `msgGenerationIntervalMs` milliseconds — each one includes the device identity and sensor values, for example `SN-12345,thermostat,25,40,94`.
-  8. The integration passes the raw UTF-8 payload to the configured uplink converter.
-  9. The converter extracts `deviceName` (`SN-12345`), `deviceType` (`thermostat`), `temperature`, `humidity`, and `batteryLevel`.
-  10. The resulting `UplinkData` is submitted to ThingsBoard.
-  11. If the device does not exist and **Allow create devices or assets** is enabled, ThingsBoard creates it automatically.
-</Steps>
-
-```text
-Built-in client emulator
-        |  Hello to ThingsBoard!
-        v
-Custom Integration ── Hello from ThingsBoard! ──► session initialized
-        |  SN-12345,thermostat,25,40,94
-        v
-Uplink Converter
-        +-- deviceName: SN-12345
-        +-- deviceType: thermostat
-        +-- telemetry: temperature 25, humidity 40, batteryLevel 94
-        |
-        v  gRPC
-   ThingsBoard
-```
-
 ## Test Uplink
 
 After the integration and converter are configured and the remote application is running, confirm that ThingsBoard receives, decodes, and stores the data correctly.
-
-<Aside type="note">
-  Before testing, ensure that **Debug** mode with the **All messages** option is enabled for both the integration and the converter. This lets you inspect received messages and conversion results on the corresponding **Events** tabs.
-</Aside>
 
 ### Send Test Uplink
 
@@ -716,7 +792,7 @@ Within a few seconds ThingsBoard provisions the device `SN-12345` and telemetry 
   printf 'SN-12345,thermostat,25,40,94' | nc $INTEGRATION_HOST 5555
   ```
 
-  This payload decodes to device `SN-12345` of type `thermostat`, with `temperature = 25`, `humidity = 40`, and `batteryLevel = 94`. The trailing `\n` matters — without it the line is never framed and nothing is processed.
+  This payload decodes to device `SN-12345` of type `thermostat`, with `temperature = 25`, `humidity = 40`, and `batteryLevel = 94`. Send the payload without a trailing newline: the sample server treats each TCP read as one message, so a `\n` would become part of the last value.
 </Aside>
 
 ### Verify Integration Events
@@ -737,7 +813,7 @@ Click <code>&#8901;&#8901;&#8901;</code> in each column to inspect:
 Go to **Devices & assets &#8702; Devices**. ThingsBoard automatically provisions a new device named after the payload serial number (`SN-12345`) on the first uplink, provided **Allow create devices or assets** is enabled. Open the device and check:
 - **Latest telemetry** — `temperature`, `humidity`, and `batteryLevel` decoded by the script.
 
-Expected result: the device appears in **Devices & assets &#8702; Devices** within seconds of the uplink, with telemetry refresh on every emulator cycle (or matching the values in your payload).
+Expected result: the device appears in **Devices & assets &#8702; Devices** within seconds of the uplink, with telemetry refreshing on every emulator cycle (or matching the values in your payload).
 
 ## Configure Downlink
 
@@ -748,12 +824,12 @@ To send messages from ThingsBoard back to a device, create a downlink converter,
 Data converters translate between ThingsBoard's data model and your device's message format. The **uplink converter** (configured above) decodes incoming device payloads into telemetry and attributes; the **downlink converter** does the reverse — it encodes an outgoing Rule Engine message into the payload your integration expects.
 
 <Steps>
-  1. Go to **Integrations &#8702; Integrations** and open the **Custom integration**.
-  2. Click the **pencil** icon to enter edit mode.
+  1. Go to **Integrations &#8702; Integrations** and open `Custom TCP Integration`.
+  2. Click **Toggle edit mode**.
   3. In the **Downlink data converter** field, click **Create new**.
   4. In the **Add data converter** dialog:
       - Enter a name for the converter, for example, `Custom Downlink Converter`.
-      - Use the default encoder script or replace it with your own implementation.
+      - Select **TBEL** or **JavaScript** and paste the encoder function shown below.
       - Click **Add**.
   5. Click **Apply changes** to save the integration.
 </Steps>
@@ -762,29 +838,30 @@ The encoder function receives four parameters:
 
 | Parameter | Description |
 |---|---|
-| `msg` | the Rule Engine message payload; for an RPC this holds `method` and `params` |
-| `msgType` | Message type, e.g. `ATTRIBUTES_UPDATED`, `POST_TELEMETRY_REQUEST`; here `RPC_CALL_FROM_SERVER_TO_DEVICE` |
-| `metadata` | Key-value pairs with additional data about the message, including `deviceName` |
-| `integrationMetadata` | key-value pairs configured on the integration |
+| `msg` | The Rule Engine message payload; for an RPC, it holds `method` and `params`. |
+| `msgType` | The message type, for example `ATTRIBUTES_UPDATED` or `POST_TELEMETRY_REQUEST`; here `RPC_CALL_FROM_SERVER_TO_DEVICE`. |
+| `metadata` | Key-value pairs with additional data about the message, including `deviceName`. |
+| `integrationMetadata` | Key-value pairs configured on the integration. |
 
-When an RPC widget or the REST API issues a command, ThingsBoard generates a `RPC_CALL_FROM_SERVER_TO_DEVICE` message whose `data` carries the RPC `method` and `params`. The encoder below builds the device command from them. The same script runs in both <DocLink product={props.product} path="user-guide/tbel" target="_blank">TBEL</DocLink> and JavaScript.
+When an RPC widget or the REST API issues a command, ThingsBoard generates an `RPC_CALL_FROM_SERVER_TO_DEVICE` message whose `data` carries the RPC `method` and `params`. The encoder below builds the device command from them. The same script runs in both <DocLink product={props.product} path="user-guide/tbel" target="_blank">TBEL</DocLink> and JavaScript.
 
 **The encoder function used in this tutorial:**
 
 ```js maxLines=15 collapsible
 /** Encoder **/
 // Encode the server-side RPC command into the payload your device expects.
-// msg.method / msg.params carry the RPC command issued from ThingsBoard.
+// msg.method / msg.params carry the RPC command issued from ThingsBoard;
+// msg.params arrives as a JSON string.
 // msgType is 'RPC_CALL_FROM_SERVER_TO_DEVICE'.
-// metadata includes deviceName, requestId, expirationTime, oneway.
+// metadata includes deviceName, deviceType, requestUUID, expirationTime, oneway, persistent.
  
 var result = {
-    // Response body format: JSON, TEXT, or BINARY.
+    // Payload format: JSON, TEXT, or BINARY (Base64 string).
     contentType: "JSON",
     // Build the device command from the RPC method and params.
     data: JSON.stringify({
         method: msg.method,
-        params: msg.params
+        params: JSON.parse(msg.params)
     }),
     // Optional routing hints for the integration.
     metadata: {}
@@ -806,12 +883,12 @@ return result;
 To trigger a downlink, route the RPC message to an <DocLink product={props.product} path="reference/rule-engine/nodes/action/integration-downlink" target="_blank">Integration Downlink</DocLink> node (Action category) of the Root Rule Chain. The node forwards the message to the Custom integration, where the downlink converter encodes it.
 
 <Aside type="note" title="Passing device identity to the integration">
-  The default encoder forwards the message as-is with empty <code>metadata</code>. If your integration needs the device identity (or other routing data) to deliver the command, add an <strong>Originator attributes</strong> node (Enrichment category) before the <strong>Integration Downlink</strong> node to inject the required device attributes into message metadata, and read them in a customized encoder.
+  The message metadata already contains <code>deviceName</code> and <code>deviceType</code>. To pass other device data, such as an address stored in an attribute, add an <strong>Originator attributes</strong> node (Enrichment category) before the <strong>Integration Downlink</strong> node, then copy the value into the encoder's <code>metadata</code>.
 </Aside>
 
 <Steps>
   <ol>
-    <li>Open <strong>Data processing &#8702; Rule Chains &#8702; Root Rule Chain</strong>.</li>
+    <li>Go to <strong>Data processing &#8702; Rule chains</strong> and open the <strong>Root Rule Chain</strong>.</li>
     <li>In the node panel, search for <strong>integration downlink</strong>. The node appears under the <strong>Action</strong> category. Drag it onto the canvas.</li>
     <li>
       <span><strong>Configure the node:</strong></span>
@@ -828,7 +905,7 @@ To trigger a downlink, route the RPC message to an <DocLink product={props.produ
 
 ### Test Downlink
 
-Trigger a downlink with an RPC control widget on a dashboard, or — for a quick check without a dashboard — a one-way RPC through the REST API. Either way, ThingsBoard generates a `RPC_CALL_FROM_SERVER_TO_DEVICE` message, routes it through **RPC to device**, and the converter encodes it.
+Trigger a downlink with an RPC control widget on a dashboard, or — for a quick check without a dashboard — a one-way RPC through the REST API. Either way, ThingsBoard generates an `RPC_CALL_FROM_SERVER_TO_DEVICE` message, routes it through **RPC to device**, and the converter encodes it.
 
 <Tabs>
   <TabItem label="Dashboard widget">
@@ -850,11 +927,11 @@ Trigger a downlink with an RPC control widget on a dashboard, or — for a quick
   </TabItem>
 
   <TabItem label="REST API (curl)">
-    A one-way RPC expects no device response, so it won't wait or time out — ideal for confirming the downlink path without a dashboard. Replace `$YOUR_TB_HOST` with your ThingsBoard host (e.g. `thingsboard.cloud`), `$JWT` with your bearer token, and `$DEVICE_ID` with the device's ID (copy it from the device details):
+    A one-way RPC expects no reply from the device. Replace `$YOUR_TB_HOST` with your ThingsBoard host (`thingsboard.cloud`, `eu.thingsboard.cloud`, or your server), `$YOUR_API_KEY_VALUE` with an <DocLink product={props.product} path="user-guide/security/api-keys">API key</DocLink>, and `$DEVICE_ID` with the device's ID (copy it from the device details):
 
     ```bash
     curl -X POST "https://$YOUR_TB_HOST/api/plugins/rpc/oneway/$DEVICE_ID" \
-      -H "X-Authorization: Bearer $JWT" \
+      -H "X-Authorization: ApiKey $YOUR_API_KEY_VALUE" \
       -H "Content-Type: application/json" \
       -d '{"method":"setState","params":{"value":true}}'
     ```
@@ -863,10 +940,15 @@ Trigger a downlink with an RPC control widget on a dashboard, or — for a quick
 
 ### Verify the Downlink
 
-A **Downlink** row with **Status: OK** on the integration's **Events** tab, and the encoded `{method, params}` in the **Out** column of the **Custom Downlink Converter**'s **Events** tab (**In** shows the RPC message and its metadata).
+With the `onDownlinkMsg` method added (see **Handle downlinks** in [Update the Integration Implementation](#update-the-integration-implementation)):
 
-<Aside type="note" title="Actually delivering the command (and two-way RPC)">
-  The sample integration does not send downlinks to the device — it only implements the uplink path. To deliver the encoded command, override the downlink handling in your Java integration (take the <code>DownlinkData</code> the converter produced and write it to the device over your transport). For a <strong>two-way</strong> RPC, also return the device's reply to ThingsBoard so the call resolves before it times out; a <strong>one-way</strong> RPC (as above) needs no reply.
+- the integration's **Events** tab shows a **Downlink: RPC_CALL_FROM_SERVER_TO_DEVICE** row with the RPC message, and a **Downlink** row with **Status: OK** and the encoded payload;
+- the **Custom Downlink Converter**'s **Events** tab shows the RPC message and its metadata in **In**, and the encoder result in **Out**, for example `[{"contentType":"JSON","data":"{\"method\":\"setState\",\"params\":{\"value\":true}}","metadata":{}}]` for the REST API example.
+
+Without that method, the remote process only logs *Downlink message received for device SN-12345*, and no events appear.
+
+<Aside type="note" title="Delivering the command (and two-way RPC)">
+  The <code>onDownlinkMsg</code> method converts the command but doesn't send it to the device. To deliver it, write <code>data.getData()</code> to the device over your transport where the method's comment says. For a <strong>two-way</strong> RPC, also return the device's reply to ThingsBoard so the call resolves before it times out; a <strong>one-way</strong> RPC (as above) needs no reply.
 </Aside> 
 
 ## Troubleshooting
@@ -874,12 +956,14 @@ A **Downlink** row with **Status: OK** on the integration's **Events** tab, and 
 | Issue | Likely cause | Resolution |
 | --- | --- | --- |
 | Remote integration won't connect | Wrong Integration key/secret, or ThingsBoard gRPC host/port unreachable | Verify `routingKey`/`secret` in `tb-remote-integration.yml` match the Connection step, and that the configured `rpc.host:rpc.port` (or `RPC_HOST:RPC_PORT`, port `9090` by default) is reachable from the integration host. |
-| Connection drops right after startup | Version mismatch, or the `service.type` property is missing on ThingsBoard 3.3.1+ | Add `service.type: tb-integration` to the configuration and confirm the integration build matches your ThingsBoard version. |
+| Connection drops right after startup | The `remote-integration-api` version doesn't match the ThingsBoard server, or `service.type` is missing from the configuration | Set `thingsboard.version` as described in [Update the Build Settings](#update-the-build-settings), and keep `service.type: tb-integration` in the configuration. |
 | No device created after uplink | **Allow create devices or assets** is disabled, or the message never reached the integration | Enable device creation on the integration; confirm the device can reach the integration's transport port and that the integration log shows the incoming message. |
-| Uplink received but no telemetry | Converter error, or the payload does not match the decoder | Enable **Debug mode** and check the converter **Events** tab; verify the field order and delimiter with the **Test decoder function** button. |
+| Uplink received but no telemetry | Converter error, or the payload does not match the decoder | Turn on **All messages** debug for the converter and check its **Events** tab; verify the field order and delimiter with the **Test decoder function** button. |
 | Telemetry values look wrong | Parsing, indexes, or scaling do not match the payload layout | Adjust the array indexes and numeric conversion in the decoder to match your payload. |
-| DNS errors in the log (`cannot unmarshal DNS message`) | Host DNS resolver issue | Configure the host to use Google public DNS servers. |
-| Downlink never delivered | No downlink converter assigned, the Integration Downlink node is not wired, or your integration's `doProcess` does not deliver commands | Assign the downlink converter, wire the Root Rule Chain nodes, and confirm your Java integration sends the encoded payload to the device. |
+| Downlink never delivered | No downlink converter assigned, the Integration Downlink node is not wired, or your integration's `onDownlinkMsg` doesn't convert and send the command | Assign the downlink converter, wire the Root Rule Chain nodes, and add the `onDownlinkMsg` method (see **Handle downlinks** in [Update the Integration Implementation](#update-the-integration-implementation)). |
+| No **Uplink** rows on the integration's **Events** tab, although telemetry arrives | The sample writes debug events only when the deprecated `debugMode` field is set | Remove the `isDebugMode()` check (see **Record uplink debug events** in [Update the Integration Implementation](#update-the-integration-implementation)). |
+| The build fails with *TypeTag :: UNKNOWN*, *Unsupported class file major version 69*, or a Gradle error | The project still uses the settings of an older ThingsBoard version | Change `pom.xml` as described in [Update the Build Settings](#update-the-build-settings). |
+| The application fails at startup with *NoClassDefFoundError: org/apache/hc/client5/http/ssl/TlsSocketStrategy* | The Spring Boot dependency management is missing | Add the `<dependencyManagement>` block (see [Update the Build Settings](#update-the-build-settings)). |
 
 ## See Also
 
