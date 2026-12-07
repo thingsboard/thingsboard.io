@@ -4,6 +4,10 @@
  * Budgets: the most inline CSS a page of each kind may carry, about 12% above the size when it was set.
  * Raise one on purpose, in the change that needs it. A `PRUNE_CSS=0` build does not fit them.
  *
+ * Section styles: a selector of one section must not be in the CSS of pages outside it. Astro ships a
+ * component's styles to every page that imports it, and the bundler can move them into a shared chunk.
+ * The pruning build step hides such a leak of scoped rules: check a `PRUNE_CSS=0` build to see it.
+ *
  * Docs-only styles (`starlight/docs-only.scss`): must be on every page that renders one of their
  * components, and on no page off the docs shell.
  */
@@ -29,6 +33,10 @@ const BUDGETS: { kind: string; test: (path: string) => boolean; maxKb: number }[
 
 /** The docs footer: `TwoColumnContent.astro` renders it on the same flag `Head.astro` inlines the docs-only styles on. */
 const hasDocsShell = (html: string): boolean => /class="fd[ "]/.test(html);
+
+const SECTION_ONLY: { selector: string; owner: string; allowed: (path: string) => boolean }[] = [
+	{ selector: '.iot-hub-detail-hero', owner: 'IoT Hub item pages', allowed: (p) => p.startsWith('iot-hub/') },
+];
 
 /** Per component styled by `starlight/docs-only.scss`: a selector of its styles, and its markup on a page. */
 const DOCS_ONLY: { selector: string; rendered: RegExp }[] = [
@@ -84,6 +92,9 @@ for (const file of walkHtml(ROOT)) {
 	stats.set(budget.kind, s);
 	if (kb > budget.maxKb) overBudget.push(`/${page} (${Math.round(kb)} KB, ${budget.kind} budget ${budget.maxKb} KB)`);
 
+	for (const { selector, allowed } of SECTION_ONLY) {
+		if (css.includes(selector) && !allowed(page)) leaks.set(selector, [...(leaks.get(selector) ?? []), `/${page}`]);
+	}
 	const docsShell = hasDocsShell(html);
 	for (const { selector, rendered } of DOCS_ONLY) {
 		const styled = css.includes(selector);
@@ -97,6 +108,14 @@ if (overBudget.length > 0) {
 	hasErrors = true;
 	console.error(
 		`${overBudget.length} page(s) carry more inline CSS than their budget, e.g. ${overBudget.slice(0, 5).join(', ')}`
+	);
+}
+for (const { selector, owner } of SECTION_ONLY) {
+	const leaked = leaks.get(selector);
+	if (!leaked) continue;
+	hasErrors = true;
+	console.error(
+		`${selector} (${owner}) is in the CSS of ${leaked.length} page(s) outside them, e.g. ${leaked.slice(0, 5).join(', ')}`
 	);
 }
 for (const { selector } of DOCS_ONLY) {

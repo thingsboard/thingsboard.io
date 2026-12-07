@@ -35,6 +35,12 @@ test('a comma inside :is() or an attribute does not split the list', () => {
 	assert.equal(prune(css, new Set([B])), css);
 });
 
+test('a class in one alternative of :is() or :where() is not required', () => {
+	const css = `:is(.plain,.y${b}){c:d}.p :where(.q,.y${b}) .r{e:f}`;
+	assert.equal(prune(css), css);
+	assert.equal(prune(`:is(.y${b}) .r{c:d}.y${b}:is(.p,.q){e:f}`), '');
+});
+
 test('a class inside :not() is not required', () => {
 	const css = `.plain:not(.y${b}){c:d}`;
 	assert.equal(prune(css), css);

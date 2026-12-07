@@ -5,8 +5,9 @@
  * selector requires the component's own class (`:where(.astro-…)`), which every element the component
  * renders carries. When that class is nowhere in the page, the rule cannot match.
  *
- * A rule stays when its class is in the page's markup or in a script or data file of the build, which
- * covers markup added at runtime. Unscoped rules are never touched.
+ * A rule stays when its class is in the page's markup or in a `.js` or `.json` file of the build, which
+ * covers markup added at runtime. Markup fetched from any other kind of file is not seen. Unscoped rules
+ * are never touched.
  */
 
 import { styleBlocks } from './style-blocks.ts';
@@ -29,8 +30,8 @@ export interface PruneResult {
 interface SeenBlock {
 	/** The scope classes the block names. */
 	classes: string[];
-	/** The pruned text, by which of those classes the page has. `null`: the block did not parse. */
-	pruned: Map<string, string | null>;
+	/** The pruned text, by which of those classes the page has. `css: null`: the block did not parse. */
+	pruned: Map<string, { css: string | null; removedBytes: number }>;
 }
 
 /**
@@ -68,14 +69,17 @@ export function createCssPruner(keptClasses: ReadonlySet<string>): (html: string
 				seen.set(css, known);
 			}
 			const key = known.classes.filter((name) => present.has(name)).join(' ');
-			let pruned = known.pruned.get(key);
-			if (pruned === undefined) {
-				pruned = pruneRules(css, present);
-				known.pruned.set(key, pruned);
+			let result = known.pruned.get(key);
+			if (result === undefined) {
+				const text = pruneRules(css, present);
+				const removed = text === null ? 0 : Buffer.byteLength(css) - Buffer.byteLength(text);
+				result = { css: text, removedBytes: removed };
+				known.pruned.set(key, result);
 			}
-			if (pruned === null || pruned.length === css.length) continue;
+			const pruned = result.css;
+			if (pruned === null || result.removedBytes === 0) continue;
 
-			removedBytes += css.length - pruned.length;
+			removedBytes += result.removedBytes;
 			if (pruned.trim() === '') {
 				out += html.slice(from, block.tagStart);
 				from = block.tagEnd;
@@ -166,8 +170,7 @@ export function pruneRules(css: string, present: ReadonlySet<string>): string | 
 /** Every selector in the list requires a scope class the page does not have. */
 function isAbsent(selectorList: string, present: ReadonlySet<string>): boolean {
 	return splitSelectors(selectorList).every((selector) => {
-		// A class inside `:not(…)` is not required.
-		const required = stripNot(selector).match(SCOPE_CLASS);
+		const required = stripOptional(selector).match(SCOPE_CLASS);
 		return required !== null && required.some((name) => !present.has(name));
 	});
 }
@@ -194,20 +197,24 @@ function splitSelectors(list: string): string[] {
 	return parts;
 }
 
-function stripNot(selector: string): string {
+/** The selector without what it does not require: `:not(…)`, and an `:is(…)` or `:where(…)` that lists alternatives. */
+function stripOptional(selector: string): string {
 	let out = '';
 	for (let i = 0; i < selector.length; i++) {
-		if (!selector.startsWith(':not(', i)) {
+		const open = /^:(not|is|where)\(/.exec(selector.slice(i, i + 7));
+		if (!open) {
 			out += selector[i];
 			continue;
 		}
-		let depth = 0;
-		let j = i + 4;
+		const start = i + open[0].length;
+		let depth = 1;
+		let j = start;
 		for (; j < selector.length; j++) {
 			if (selector[j] === '(') depth++;
 			else if (selector[j] === ')' && --depth === 0) break;
 		}
-		i = j;
+		if (open[1] === 'not' || splitSelectors(selector.slice(start, j)).length > 1) i = j;
+		else out += selector[i];
 	}
 	return out;
 }
