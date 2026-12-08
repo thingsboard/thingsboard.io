@@ -201,5 +201,5 @@ console.log(
 		BUDGETS.filter((b) => stats.has(b.kind))
 			.map((b) => `${b.kind} ≤ ${Math.round(stats.get(b.kind)!.maxKb)}/${b.maxKb} KB (${stats.get(b.kind)!.pages})`)
 			.join(', ') +
-		`; docs-only styles are on the pages that render their components and on no others.`
+		`; docs-only and where-rendered styles are on the pages that render their components and on no others.`
 );
