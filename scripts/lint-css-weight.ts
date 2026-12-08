@@ -45,6 +45,20 @@ const DOCS_ONLY: { use: string; selector: string; rendered: RegExp }[] = [
 	{ use: './FeedbackPrompt', selector: '.feedback-prompt', rendered: /\sclass="[^"]*\bfeedback-prompt\b/ },
 	{ use: './Banner', selector: '.tb-docs-banner', rendered: /\sclass="[^"]*\btb-docs-banner\b/ },
 	{ use: '../SiteFooter/FooterDocs', selector: '.fd__top', rendered: /\sclass="fd[ "]/ },
+	{ use: './Sidebar', selector: '.switchers-wrapper', rendered: /\sclass="[^"]*\bswitchers-wrapper\b/ },
+	{ use: './PageSidebar', selector: '.right-sidebar-panel', rendered: /\sclass="[^"]*\bright-sidebar-panel\b/ },
+	{ use: './MobileTableOfContents', selector: '.display-current', rendered: /<mobile-starlight-toc[\s>]/ },
+];
+
+/** Styles a page carries only when it renders the component: a selector of them, and the component's markup. */
+const WHERE_RENDERED: { selector: string; rendered: RegExp }[] = [
+	{ selector: '.hero[data-has-activity]', rendered: /\sclass="hero"\s+data-grid-variant/ },
+	{ selector: '.tutorial-nav', rendered: /\sclass="[^"]*\btutorial-nav\b/ },
+	{ selector: '.tutorial-pagination', rendered: /\sclass="[^"]*\btutorial-pagination\b/ },
+	{ selector: '.iot-hub-listing-link__thumb', rendered: /\sclass="[^"]*\biot-hub-listing-link\b/ },
+	{ selector: '.iot-hub-gallery__viewport', rendered: /\sclass="[^"]*\biot-hub-gallery\b/ },
+	{ selector: '.iot-hub-rule-nodes__list', rendered: /\sclass="[^"]*\biot-hub-rule-nodes\b/ },
+	{ selector: '.gallery-thumb--interactive', rendered: /\sclass="image-gallery"/ },
 ];
 
 function walkHtml(dir: string): string[] {
@@ -119,6 +133,12 @@ for (const file of walkHtml(ROOT)) {
 		if (styled && !docsShell) leaks.set(selector, [...(leaks.get(selector) ?? []), `/${page}`]);
 		if (!styled && rendered.test(markup)) unstyled.set(selector, [...(unstyled.get(selector) ?? []), `/${page}`]);
 	}
+	for (const { selector, rendered } of WHERE_RENDERED) {
+		const styled = css.includes(selector);
+		const onPage = rendered.test(markup);
+		if (styled && !onPage) leaks.set(selector, [...(leaks.get(selector) ?? []), `/${page}`]);
+		if (!styled && onPage) unstyled.set(selector, [...(unstyled.get(selector) ?? []), `/${page}`]);
+	}
 }
 
 let hasErrors = false;
@@ -150,6 +170,22 @@ for (const { selector } of DOCS_ONLY) {
 		console.error(
 			`${bare.length} page(s) render the component styled by ${selector} without its styles, e.g. ${bare.slice(0, 5).join(', ')}. ` +
 				`Head.astro inlines starlight/docs-only.scss on non-BaseLayout pages only.`
+		);
+	}
+}
+for (const { selector } of WHERE_RENDERED) {
+	const leaked = leaks.get(selector);
+	if (leaked) {
+		hasErrors = true;
+		console.error(
+			`${selector} is in the CSS of ${leaked.length} page(s) that do not render its component, e.g. ${leaked.slice(0, 5).join(', ')}`
+		);
+	}
+	const bare = unstyled.get(selector);
+	if (bare) {
+		hasErrors = true;
+		console.error(
+			`${bare.length} page(s) render the component styled by ${selector} without its styles, e.g. ${bare.slice(0, 5).join(', ')}`
 		);
 	}
 }
