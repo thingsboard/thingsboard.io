@@ -86,7 +86,7 @@ export const UPGRADE_VERSIONS: UpgradeVersion[] = [
 		displayVersion: '4.4.2',
 		family: '4.4',
 		baseVersion: '4.4.0',
-		releaseDate: 'Dec 7 2026',
+		releaseDate: 'Dec 9 2026',
 		upgradableFrom: '4.3.1.x',
 		patchableFrom: '4.4.x',
 		prevVersionAnchor: 'v4-3-1-9',

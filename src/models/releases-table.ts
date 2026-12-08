@@ -42,10 +42,10 @@ export const RELEASE_FAMILIES: ReleaseFamily[] = [
 		lts: true,
 		releaseDate: 'Sep 29 2026',
 		latestPatch: 'v4.4.2',
-		latestPatchDate: 'Dec 7 2026',
+		latestPatchDate: 'Dec 9 2026',
 		highlightsCe: 'Java 25, UI Redesign & Remote Agents',
 		patches: [
-			{ version: 'v4.4.2', date: 'Dec 7, 2026' },
+			{ version: 'v4.4.2', date: 'Dec 9, 2026' },
 			{ version: 'v4.4.1', date: 'Nov 24, 2026' },
 			{ version: 'v4.4.0.2', date: 'Oct 30, 2026' },
 			{ version: 'v4.4.0.1', date: 'Oct 22, 2026' },
