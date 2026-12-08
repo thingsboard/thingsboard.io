@@ -8,8 +8,6 @@ declare namespace App {
 		firstContentImageClaimed?: boolean;
 		// Per-prefix counters behind the page's render ids; see `@util/render-id`.
 		renderIdCounts?: Record<string, number>;
-		// Ids of the style sheets already written into the page; see `@components/InlineStyleOnce.astro`.
-		inlinedStyles?: Set<string>;
 	}
 }
 

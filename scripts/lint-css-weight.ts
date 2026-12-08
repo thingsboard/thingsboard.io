@@ -58,7 +58,6 @@ const WHERE_RENDERED: { selector: string; rendered: RegExp }[] = [
 	{ selector: '.iot-hub-listing-link__thumb', rendered: /\sclass="[^"]*\biot-hub-listing-link\b/ },
 	{ selector: '.iot-hub-gallery__viewport', rendered: /\sclass="[^"]*\biot-hub-gallery\b/ },
 	{ selector: '.iot-hub-rule-nodes__list', rendered: /\sclass="[^"]*\biot-hub-rule-nodes\b/ },
-	{ selector: '.gallery-thumb--interactive', rendered: /\sclass="image-gallery"/ },
 ];
 
 function walkHtml(dir: string): string[] {
