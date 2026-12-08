@@ -52,7 +52,7 @@ const DOCS_ONLY: { use: string; selector: string; rendered: RegExp }[] = [
 
 /** Styles a page carries only when it renders the component: a selector of them, and the component's markup. */
 const WHERE_RENDERED: { selector: string; rendered: RegExp }[] = [
-	{ selector: '.hero[data-has-activity]', rendered: /\sclass="hero"\s+data-grid-variant/ },
+	{ selector: '.hero[data-has-activity]', rendered: /<div\s[^>]*\sdata-grid-variant=/ },
 	{ selector: '.tutorial-nav', rendered: /\sclass="[^"]*\btutorial-nav\b/ },
 	{ selector: '.tutorial-pagination', rendered: /\sclass="[^"]*\btutorial-pagination\b/ },
 	{ selector: '.iot-hub-listing-link__thumb', rendered: /\sclass="[^"]*\biot-hub-listing-link\b/ },
@@ -184,17 +184,18 @@ for (const { selector } of WHERE_RENDERED) {
 	if (bare) {
 		hasErrors = true;
 		console.error(
-			`${bare.length} page(s) render the component styled by ${selector} without its styles, e.g. ${bare.slice(0, 5).join(', ')}`
+			`${bare.length} page(s) render the component styled by ${selector} without its styles, e.g. ${bare.slice(0, 5).join(', ')}. ` +
+				`Its sheet comes from a condition in starlight/Head.astro or from the component's own <style is:inline>.`
 		);
 	}
 }
 
-if (hasErrors) {
+if (leaks.size > 0) {
 	console.error(`
 Astro ships a component's styles to every page that imports it, rendered there or not. Check what the
 change imports in layouts and src/components/starlight/.`);
-	process.exit(1);
 }
+if (hasErrors) process.exit(1);
 
 console.log(
 	`✓ inline CSS within budget: ` +
