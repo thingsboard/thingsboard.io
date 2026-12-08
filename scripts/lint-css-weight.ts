@@ -21,13 +21,13 @@ const utf8 = new TextEncoder();
 
 /** First match wins. `test` gets the page's path without `index.html`, e.g. `docs/pe/` or `` for home. */
 const BUDGETS: { kind: string; test: (path: string) => boolean; maxKb: number }[] = [
-	{ kind: 'home', test: (p) => p === '', maxKb: 307 },
-	{ kind: 'docs', test: (p) => p.startsWith('docs/'), maxKb: 154 },
-	{ kind: 'IoT Hub', test: (p) => p.startsWith('iot-hub/'), maxKb: 186 },
-	{ kind: 'blog', test: (p) => p.startsWith('blog/'), maxKb: 158 },
-	{ kind: 'case studies', test: (p) => p.startsWith('case-studies/'), maxKb: 146 },
-	{ kind: 'use cases', test: (p) => p.startsWith('use-cases/'), maxKb: 179 },
-	{ kind: 'other', test: () => true, maxKb: 267 },
+	{ kind: 'home', test: (p) => p === '', maxKb: 294 },
+	{ kind: 'docs', test: (p) => p.startsWith('docs/'), maxKb: 149 },
+	{ kind: 'IoT Hub', test: (p) => p.startsWith('iot-hub/'), maxKb: 169 },
+	{ kind: 'blog', test: (p) => p.startsWith('blog/'), maxKb: 145 },
+	{ kind: 'case studies', test: (p) => p.startsWith('case-studies/'), maxKb: 133 },
+	{ kind: 'use cases', test: (p) => p.startsWith('use-cases/'), maxKb: 166 },
+	{ kind: 'other', test: () => true, maxKb: 253 },
 ];
 
 /** The docs footer: `TwoColumnContent.astro` renders it on the same flag `Head.astro` inlines the docs-only styles on. */
