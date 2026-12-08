@@ -37,12 +37,14 @@ const SECTION_ONLY: { selector: string; owner: string; allowed: (path: string) =
 	{ selector: '.iot-hub-detail-hero', owner: 'IoT Hub item pages', allowed: (p) => p.startsWith('iot-hub/') },
 ];
 
-/** Per component styled by `starlight/docs-only.scss`: a selector of its styles, and its markup on a page. */
-const DOCS_ONLY: { selector: string; rendered: RegExp }[] = [
-	{ selector: '.ps-card', rendered: /\sclass="[^"]*\bps-card\b/ },
-	{ selector: '.feedback-prompt', rendered: /\sclass="[^"]*\bfeedback-prompt\b/ },
-	{ selector: '.tb-docs-banner', rendered: /\sclass="[^"]*\btb-docs-banner\b/ },
-	{ selector: '.fd__top', rendered: /\sclass="fd[ "]/ },
+const DOCS_ONLY_SHEET = 'src/components/starlight/docs-only.scss';
+
+/** Per `@use` of `starlight/docs-only.scss`: a selector of its styles, and its markup on a page. */
+const DOCS_ONLY: { use: string; selector: string; rendered: RegExp }[] = [
+	{ use: '../VersionSwitcher', selector: '.ps-card', rendered: /\sclass="[^"]*\bps-card\b/ },
+	{ use: './FeedbackPrompt', selector: '.feedback-prompt', rendered: /\sclass="[^"]*\bfeedback-prompt\b/ },
+	{ use: './Banner', selector: '.tb-docs-banner', rendered: /\sclass="[^"]*\btb-docs-banner\b/ },
+	{ use: '../SiteFooter/FooterDocs', selector: '.fd__top', rendered: /\sclass="fd[ "]/ },
 ];
 
 function walkHtml(dir: string): string[] {
@@ -53,6 +55,23 @@ function walkHtml(dir: string): string[] {
 		else if (entry.name === 'index.html' || (dir === ROOT && entry.name === '404.html')) files.push(fullPath);
 	}
 	return files;
+}
+
+const sheetUses = [...readFileSync(DOCS_ONLY_SHEET, 'utf-8').matchAll(/^@use '([^']+)'/gm)].map((m) => m[1]);
+const listed = DOCS_ONLY.map((d) => d.use);
+const unlisted = sheetUses.filter((u) => !listed.includes(u));
+const stale = listed.filter((u) => !sheetUses.includes(u));
+if (unlisted.length > 0 || stale.length > 0) {
+	console.error(
+		`DOCS_ONLY in scripts/lint-css-weight.ts is out of step with ${DOCS_ONLY_SHEET}: ` +
+			[
+				unlisted.length > 0 && `not listed: ${unlisted.join(', ')}`,
+				stale.length > 0 && `not in the sheet: ${stale.join(', ')}`,
+			]
+				.filter(Boolean)
+				.join('; ')
+	);
+	process.exit(1);
 }
 
 try {
