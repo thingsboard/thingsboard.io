@@ -1,4 +1,5 @@
 import type { AddOnItem, PlanCard, PromoHeroData, SelfManagedData } from './types';
+import { MOBILE_APP_SERVICE_NAME } from './mobile-app-service';
 
 import edgeIcon from '../../assets/pricing/edge-add-on-icon.svg?raw';
 import trendzIcon from '../../assets/pricing/trendz-add-on-icon.svg?raw';
@@ -225,7 +226,7 @@ export const tbSelfManagedAddOns: AddOnItem[] = [
 	},
 	{
 		id: 'sm-mobile',
-		name: 'White-labeled Mobile App',
+		name: MOBILE_APP_SERVICE_NAME,
 		description: 'Native app maintained by the ThingsBoard team for you',
 		icon: mobileIcon,
 		priceUsd: 99,

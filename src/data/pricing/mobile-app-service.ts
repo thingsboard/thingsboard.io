@@ -1,7 +1,10 @@
 import type { FaqCategory } from '@data/pricing/types';
 
+/** The service's name on the pricing cards, calculators, FAQ and links. */
+export const MOBILE_APP_SERVICE_NAME = 'Mobile App as a Service';
+
 /**
- * The White-labeled Mobile App service: what the setup fee and the monthly subscription pay for, what is not
+ * The Mobile App as a Service offer: what the setup fee and the monthly subscription pay for, what is not
  * included, and what happens without a subscription. One source for the section on /products/mobile/ and the
  * answer in the three pricing FAQs (Cloud, Self-managed, Private Cloud), so the wording cannot drift apart.
  *
@@ -30,10 +33,6 @@ export const MOBILE_APP_SERVICE_SETUP = [
 	'Push notifications',
 	'Publishing to the App Store and Google Play under your own developer accounts',
 ];
-
-/** The setup list in one sentence, for the ⓘ on the calculators' setup line. Keep it in step with the list. */
-export const MOBILE_APP_SERVICE_SETUP_SUMMARY =
-	'We brand the app, connect it to your ThingsBoard instance, set up sign-in and push notifications, and publish the first release to the App Store and Google Play.';
 
 export const MOBILE_APP_SERVICE_SUBSCRIPTION = [
 	'New builds for each ThingsBoard release',
@@ -81,17 +80,17 @@ export function mobileAppServiceFaqCategory(product: FaqProduct): FaqCategory {
 	];
 	return {
 		id: 'mobileApp',
-		label: 'Mobile App',
+		label: MOBILE_APP_SERVICE_NAME,
 		items: [
 			{
 				id: id('what-is-included-in-the-white-labeled-mobile-app-add-on'),
-				question: 'What is included in the White-Labeled Mobile App add-on?',
-				answer: `<p>Our team builds your branded ThingsBoard mobile app, publishes it to the App Store and Google Play under your own developer accounts, and keeps it working as ThingsBoard, iOS and Android change. The price is ${MOBILE_APP_SERVICE_PRICE} for each app.</p><p>See the <a href="${MOBILE_APP_SERVICE_PAGE}">White-labeled Mobile App service</a> for the full overview.</p>`,
+				question: `What is included in the ${MOBILE_APP_SERVICE_NAME} add-on?`,
+				answer: `<p>Our team builds your branded ThingsBoard mobile app, publishes it to the App Store and Google Play under your own developer accounts, and keeps it working as ThingsBoard, iOS and Android change. The price is ${MOBILE_APP_SERVICE_PRICE} for each app.</p><p>See <a href="${MOBILE_APP_SERVICE_PAGE}">${MOBILE_APP_SERVICE_NAME}</a> for the full overview.</p>`,
 			},
 			{
 				id: id('mobile-app-setup-fee'),
 				question: 'What does the one-time setup fee cover?',
-				answer: `<p>The ${usd(s.setupFeeUsd)} setup fee covers:</p>${list(MOBILE_APP_SERVICE_SETUP)}<p>The first release typically takes ${s.leadTime}.</p>`,
+				answer: `<p>The ${usd(s.setupFeeUsd)} setup fee covers:</p>${list(MOBILE_APP_SERVICE_SETUP)}<p>The first release typically takes ${s.leadTime}.</p><p><a href="/contact-us/">Contact us</a> to start the setup.</p>`,
 			},
 			{
 				id: id('mobile-app-subscription'),

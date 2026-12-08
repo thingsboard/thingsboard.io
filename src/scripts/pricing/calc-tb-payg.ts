@@ -7,8 +7,7 @@
 import { makeModalController } from '@root/scripts/pricing/modal-controller';
 import { makeInteractionPusher, pushCalculatorOpen, bindCtaTracking, bindExportButtons, type CalculatorType } from '@root/scripts/pricing/calc-analytics';
 import { createRenderScheduler } from '@root/scripts/pricing/render-scheduler';
-import { mobileAppSetupPayment, ONE_TIME_NOTE, oneTimePaymentsHtml, oneTimePaymentsText, totalLabel, type OneTimePayment } from '@root/scripts/pricing/one-time-fee';
-import { MOBILE_APP_SERVICE_SETUP_SUMMARY } from '@data/pricing/mobile-app-service';
+import { MOBILE_APP_SERVICE_NAME as MOBILE_NAME } from '@data/pricing/mobile-app-service';
 import { attributionQuery } from '@util/attribution';
 import { onConsentChange } from '@util/consent';
 import { SM_ENTERPRISE, SM_LAST_TICK, SM_MAX, SM_PLANS, SM_RAMP_START, SM_THRESHOLDS } from '@data/pricing/tb-payg-calculator';
@@ -108,13 +107,6 @@ export function initTbPaygCalc() {
 	function row(label: string, value: string, tooltip?: string) {
 		const t = tooltip ? tip(tooltip) : '';
 		return `<div class="calc-result-row"><span class="calc-row-label">${label}:</span><span class="calc-row-value">${value}${t}</span></div>`;
-	}
-
-	/** The charges paid once, for the block under the monthly total. */
-	function oneTimePayments(mobileCost: number, tipHtml?: string): OneTimePayment[] {
-		const apps = state.addons.mobile.count;
-		if (mobileCost <= 0) return [];
-		return [mobileAppSetupPayment(apps, fmt(apps * SM_PLANS.mobileAppSetup), fmt(SM_PLANS.mobileAppSetup), fmtN(apps), tipHtml)];
 	}
 
 	function updateUI(plan: any) {
@@ -227,12 +219,12 @@ export function initTbPaygCalc() {
 		// Mobile
 		if (state.addons.mobile.on && mobileCost > 0) {
 			const apps = state.addons.mobile.count;
-			html += `<div class="calc-addon-active"><div class="calc-addon-result"><span class="calc-addon-result-name">White-labeled Mobile App</span><span class="calc-section-price">${fmt(mobileCost)}${tip('White-labeled Mobile App add-on total')}</span></div>`;
-			html += row('Add-on Base Price', fmt(SM_PLANS.mobileApp), 'Monthly base price per White-labeled Mobile App');
+			html += `<div class="calc-addon-active"><div class="calc-addon-result"><span class="calc-addon-result-name">${MOBILE_NAME}</span><span class="calc-section-price">${fmt(mobileCost)}${tip(`${MOBILE_NAME} add-on total`)}</span></div>`;
+			html += row('Add-on Base Price', fmt(SM_PLANS.mobileApp), 'Monthly base price per app');
 			html += row('Mobile Apps', fmtN(apps), 'Number of branded apps we maintain');
 			html += `</div>`;
 		} else {
-			html += `<div class="calc-addon-result"><span class="calc-addon-result-name">White-labeled Mobile App</span><button type="button" class="calc-addon-result-action" data-enable-addon="mobile">Add (${fmt(SM_PLANS.mobileApp)})</button></div>`;
+			html += `<div class="calc-addon-result"><span class="calc-addon-result-name">${MOBILE_NAME}</span><button type="button" class="calc-addon-result-action" data-enable-addon="mobile">Add (${fmt(SM_PLANS.mobileApp)})</button></div>`;
 		}
 
 		// The panel keeps its scroll position across the swap on its own. Saving
@@ -257,7 +249,7 @@ export function initTbPaygCalc() {
 			if (extraEdges > 0) items.extraEdgeCount = extraEdges;
 		}
 		if (state.addons.trendz.on) items.trendzEnabled = true;
-		// The license portal sells the white-labeled mobile app per app (MOBILE_APP add-on).
+		// The license portal sells Mobile App as a Service per app (MOBILE_APP add-on).
 		if (state.addons.mobile.on) items.mobileAppCount = state.addons.mobile.count;
 		let ctaUrl = `https://license.thingsboard.io/signup?createSubscription=true&productId=${plan.productId}&planId=${plan.planId}`;
 		const itemsStr = JSON.stringify(items);
@@ -265,8 +257,7 @@ export function initTbPaygCalc() {
 		const attribution = attributionQuery();
 		if (attribution) ctaUrl += '&' + attribution;
 
-		const oneTime = oneTimePaymentsHtml(oneTimePayments(mobileCost, tip(MOBILE_APP_SERVICE_SETUP_SUMMARY)), tip(ONE_TIME_NOTE));
-		footer.innerHTML = `<div class="calc-total-row"><span class="calc-total-label">${totalLabel(!!oneTime)}</span><span class="calc-total-amount">${fmt(total)}/month${tip(totalParts.join(' + '))}</span></div>${oneTime}<a class="calc-cta" target="_blank" rel="noopener noreferrer">Get started</a>`;
+		footer.innerHTML = `<div class="calc-total-row"><span class="calc-total-label">Total</span><span class="calc-total-amount">${fmt(total)}/month${tip(totalParts.join(' + '))}</span></div><a class="calc-cta" target="_blank" rel="noopener noreferrer">Get started</a>`;
 		// Set as an attribute, never parsed as markup: the URL carries campaign tags from the visitor's own link.
 		footer.querySelector('.calc-cta')!.setAttribute('href', ctaUrl);
 
@@ -448,10 +439,9 @@ export function initTbPaygCalc() {
 			msg += `\nAdd-ons:\n`;
 			if (edgeCost > 0) msg += `- Edge Computing: ${fmt(edgeCost)} (${fmtN(state.addons.edge.count)} instances)\n`;
 			if (trendzCost > 0) msg += `- Trendz Analytics: ${fmt(trendzCost)}\n`;
-			if (mobileCost > 0) msg += `- White-labeled Mobile App: ${fmt(mobileCost)} (${fmtN(state.addons.mobile.count)} apps)\n`;
+			if (mobileCost > 0) msg += `- ${MOBILE_NAME}: ${fmt(mobileCost)} (${fmtN(state.addons.mobile.count)} apps, plus ${fmt(SM_PLANS.mobileAppSetup)} one-time setup per app)\n`;
 		}
 		msg += `\nTotal Monthly Cost: ${fmt(total)}`;
-		msg += oneTimePaymentsText(oneTimePayments(mobileCost));
 		return msg;
 	}
 

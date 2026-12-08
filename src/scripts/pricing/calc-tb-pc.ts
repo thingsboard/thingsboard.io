@@ -10,8 +10,7 @@ import {
 	type CalculatorType,
 } from '@root/scripts/pricing/calc-analytics';
 import { createRenderScheduler } from '@root/scripts/pricing/render-scheduler';
-import { mobileAppSetupPayment, ONE_TIME_NOTE, oneTimePaymentsHtml, oneTimePaymentsText, totalLabel, type OneTimePayment } from '@root/scripts/pricing/one-time-fee';
-import { MOBILE_APP_SERVICE_SETUP_SUMMARY } from '@data/pricing/mobile-app-service';
+import { MOBILE_APP_SERVICE_NAME as MOBILE_NAME } from '@data/pricing/mobile-app-service';
 import { bindModalDialog } from '@util/modal-dialog';
 
 declare function sliderProgress(slider: HTMLInputElement): void;
@@ -42,12 +41,6 @@ const realToSlider = (v: number) => v <= SLIDER_BP ? v : SLIDER_BP + (v - SLIDER
 
 const fmtC = (n: number) => '$' + n.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }).replace(/,/g, ' ');
 const fmtN = (n: number, d = 0) => n.toLocaleString('en-US', { minimumFractionDigits: d, maximumFractionDigits: d }).replace(/,/g, ' ');
-
-/** The charges paid once, for the block under the monthly total. `ab` is a result's add-on breakdown. */
-function oneTimePayments(ab: any, tipHtml?: string): OneTimePayment[] {
-	if (!ab.mobile) return [];
-	return [mobileAppSetupPayment(ab.mobile.apps, fmtC(ab.mobile.setup), fmtC(PLANS_DATA.mobileAppSetup), fmtN(ab.mobile.apps), tipHtml)];
-}
 
 const TICK_NUMS = [0, 5000, 25000, 50000, 100000, SLIDER_MAX];
 const TICK_LABELS = ['1', '5K', '25K', '50K', '100K', '∞'];
@@ -486,7 +479,7 @@ export function initTbPcCalc() {
 	devCountInput.addEventListener('input', () => { const v = parseInt(devCountInput.value); if (!isNaN(v) && v >= 1) { state.addons.devqa.count = v; scheduleCalculate(); } });
 	devCountInput.addEventListener('blur', () => { const prev = state.addons.devqa.count; const v = Math.max(1, parseInt(devCountInput.value) || 1); state.addons.devqa.count = v; devCountInput.value = String(v); devDecBtn.disabled = v <= 1; commitCalculate(v !== prev); });
 
-	// Mobile app stepper: one white-labeled app per brand, each with its own monthly fee and setup fee.
+	// Mobile app stepper: one branded app per brand, each with its own monthly fee and setup fee.
 	mobileStepper.querySelectorAll('.calc-stepper-btn').forEach(btn => {
 		btn.addEventListener('click', () => {
 			if ((btn as HTMLButtonElement).disabled) return;
@@ -577,7 +570,7 @@ export function initTbPcCalc() {
 				const apps = inp.addons.mobile.count;
 				const cost = apps * PLANS_DATA.mobileApp;
 				addonsCost += cost;
-				ab.mobile = { apps, cost, setup: apps * PLANS_DATA.mobileAppSetup };
+				ab.mobile = { apps, cost };
 			}
 			if (inp.addons.devqa.on) {
 				const cost = inp.addons.devqa.count * plan.devQaExtraInstancePrice;
@@ -657,10 +650,10 @@ export function initTbPcCalc() {
 			const t = r.ab.trendz;
 			return row('Add-on Base Price', fmtN(t.base), 'Monthly base price for Trendz Analytics') + row('Included Devices', fmtN(t.includedDev), 'Devices included with this plan') + row('Extra Devices', fmtN(t.extraDev), 'Devices beyond plan’s included count') + row('Extra Devices Cost', fmtC(t.extraCost), `${fmtN(t.extraDev)} × ${fmtC(plan.trendzExtraDevicePrice)}`);
 		});
-		html += addonSection('White-labeled Mobile App', 'mobile', r.ab.mobile, PLANS_DATA.mobileApp, 'White-labeled Mobile App add-on total', () => {
+		html += addonSection(MOBILE_NAME, 'mobile', r.ab.mobile, PLANS_DATA.mobileApp, `${MOBILE_NAME} add-on total`, () => {
 			if (!r.ab.mobile) return '';
 			const m = r.ab.mobile;
-			return row('Add-on Base Price', fmtC(PLANS_DATA.mobileApp), 'Monthly base price per White-labeled Mobile App') + row('Mobile Apps', fmtN(m.apps), 'Number of branded apps we maintain');
+			return row('Add-on Base Price', fmtC(PLANS_DATA.mobileApp), 'Monthly base price per app') + row('Mobile Apps', fmtN(m.apps), 'Number of branded apps we maintain');
 		});
 		html += addonSection('Dev & QA Instances', 'devqa', r.ab.devqa, plan.devQaExtraInstancePrice, 'Dev & QA Instances total', () => {
 			if (!r.ab.devqa) return '';
@@ -703,11 +696,7 @@ export function initTbPcCalc() {
 		if (isAnnual) totalTip = `(${totalTip}) − 10% Annual Discount`;
 
 		const totalEl = footer.querySelector('.calc-total-row');
-		const oneTime = oneTimePaymentsHtml(oneTimePayments(r.ab, tip(MOBILE_APP_SERVICE_SETUP_SUMMARY)), tip(ONE_TIME_NOTE));
-		if (totalEl) totalEl.innerHTML = `<span class="calc-total-label">${totalLabel(!!oneTime)}</span><span class="calc-total-amount">${fmtC(finalTotal)}/month${tip(totalTip)}</span>`;
-		// The footer is rendered once and patched, so the one-time line is replaced, not appended again.
-		footer.querySelector('.calc-onetime')?.remove();
-		if (totalEl && oneTime) totalEl.insertAdjacentHTML('afterend', oneTime);
+		if (totalEl) totalEl.innerHTML = `<span class="calc-total-label">Total</span><span class="calc-total-amount">${fmtC(finalTotal)}/month${tip(totalTip)}</span>`;
 
 		buildClipboard(r, inp, finalTotal);
 	}
@@ -799,8 +788,9 @@ export function initTbPcCalc() {
 				if (ab.trendz.extraDev > 0) msg += `  - Extra Devices Cost: ${fmtC(ab.trendz.extraCost)}\n`;
 			}
 			if (ab.mobile) {
-				msg += `- White-labeled Mobile App: ${fmtC(ab.mobile.cost)} (monthly)\n`;
+				msg += `- ${MOBILE_NAME}: ${fmtC(ab.mobile.cost)} (monthly)\n`;
 				msg += `  - Apps: ${ab.mobile.apps}\n`;
+				msg += `  - One-time setup: ${fmtC(PLANS_DATA.mobileAppSetup)} per app, invoiced separately\n`;
 			}
 			if (ab.devqa) {
 				msg += `- Dev & QA Instances: ${fmtC(ab.devqa.cost)}\n`;
@@ -809,7 +799,6 @@ export function initTbPcCalc() {
 		}
 
 		msg += `\nTotal Monthly Cost: ${fmtC(finalTotal)}`;
-		msg += oneTimePaymentsText(oneTimePayments(ab));
 
 		msg += `\n\nCalculator Input:`;
 		inp.profiles.forEach((p: any, i: number) => {
