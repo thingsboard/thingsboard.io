@@ -35,6 +35,7 @@ pnpm lint:steps       # Catch <Steps> lists inside JSX {…} blocks (Markdown no
 pnpm lint:redirects   # Detect redirect chains in the redirect data
 pnpm lint:dualrender  # Validate IoT Hub server/client card render parity (needs a build)
 pnpm lint:landmarks   # One <main> per page, marketing table integrity, UTM script on pages with sign-up links, first-frame target on the page (needs a build)
+pnpm lint:css         # Inline CSS per page within its budget; docs-only styles on docs pages and nowhere else (needs a build)
 pnpm format           # Format with Prettier
 
 # Generators
@@ -293,6 +294,12 @@ GitHub Actions runs: `astro check`, `eslint`, `slugcheck`.
 `lint:dualrender` also needs a build and is **not wired into any pipeline yet** — run `pnpm lint:dualrender` by hand after a build when touching IoT Hub listing cards, their clone templates, or `iot-hub-listing-card-bind.ts`. It checks that the server render and the client-cloned render of a card still agree; breaking that is silent, since the page builds, typechecks and lints clean and only renders wrong once results come back from the API.
 
 `lint:landmarks` also needs a build and is not wired into a pipeline yet — run `pnpm lint:landmarks` by hand after a build when adding pages or layouts, touching the marketing comparison tables, moving the site-wide tags in `starlight/SkipLink.astro`, or changing a `firstFrameAfter` id or its marker. It asserts exactly one `<main>` per built page (Starlight emits one; a page-level `<main>` is always a nested duplicate), that the marketing tables keep captions and carry every value as text, that every page linking to a Cloud or License Portal sign-up entry loads the `UtmTracker.astro` script, and that the element a page holds its first frame for (`BaseLayout`'s `firstFrameAfter`) is on that page. All four defects are silent: the page builds, typechecks and lints clean.
+
+`lint:css` also needs a build and is not wired into a pipeline yet — run `pnpm lint:css` by hand after a build when adding a component with a large `<style>` or touching `starlight/Head.astro`. It fails when a page type goes over its inline-CSS budget (`BUDGETS` in `scripts/lint-css-weight.ts`), when IoT Hub item styles are on a page outside `/iot-hub/` (`SECTION_ONLY`), when docs-only styles are on a page off the docs shell, or when a page renders a docs-only component without its styles (`DOCS_ONLY`).
+
+**Styles of docs-only components:** the Starlight overrides are shared by docs and `BaseLayout` pages, so a `<style>` in a component only docs pages render (version switcher, feedback form, docs banner, docs footer) would ship on every marketing page too. Those components keep their styles in a sibling `.scss`, listed in `src/components/starlight/docs-only.scss`, which `starlight/Head.astro` inlines on non-`BaseLayout` pages. Such a file is not scoped: start every selector with the component's own class, and add the component to `DOCS_ONLY` in `scripts/lint-css-weight.ts`. A component's print rules go in one `@media print` block at the end of its own `.scss`; `src/styles/_print.scss`, which `Head.astro` links with `media="print"`, holds page-level print rules only.
+
+**Copied Starlight styles:** `IotHub/IotHubMarkdown.astro` carries a hand copy of Starlight's `LinkButton` styles, because importing the component put its styles on every page. Compare the copy with `user-components/LinkButton.astro` when updating Starlight.
 
 **PR base branch and labels:** pick them by the table in [Which branch and label](CONTRIBUTING.md#which-branch-and-label).
 
