@@ -1,6 +1,5 @@
 import { z } from 'astro/zod';
 import { SOURCE_AVAILABLE_FROM_VER } from '@data/versions';
-import { fetchWithRetry } from '@util/fetch-utils';
 
 // `IOT_HUB_API_URL` resolution differs by context:
 //
@@ -706,25 +705,32 @@ export const iotHubCategorySchema = z.object({
 // newest first.
 export const changelogEntrySchema = z.object({
 	version: z.string(),
-	changes: z.string().nullable().default(null),
+	changes: z
+		.string()
+		.nullable()
+		.default(null)
+		.transform((changes) => (changes?.trim() ? changes : null)),
 });
+
+/** A version as the item page shows it: `1.0.0` and `v1.0.0` both read `v1.0.0`. */
+export const versionLabel = (version: string) => (version.startsWith('v') ? version : `v${version}`);
 
 export type ChangelogEntry = z.infer<typeof changelogEntrySchema>;
 
-// The page shows no history when the Hub can't give one: an older Hub answers 404
-// here, and a failed fetch must not fail the build.
+// Every item page asks once, without retries and with a short timeout: most items have one
+// version, and a slow or failing Hub must not hold up the build. The page then shows no history.
 export const fetchListingChangelog = async (slug: string): Promise<ChangelogEntry[]> => {
 	try {
-		const res = await fetchWithRetry(
-			`${IOT_HUB_API_URL}/api/listings/public/by-slug/${encodeURIComponent(slug)}/changelog`
-		);
-		return z.array(changelogEntrySchema).parse(await res.json());
+		const res = await fetch(`${IOT_HUB_API_URL}/api/listings/public/by-slug/${encodeURIComponent(slug)}/changelog`, {
+			signal: AbortSignal.timeout(10_000),
+		});
+		if (res.ok) return z.array(changelogEntrySchema).parse(await res.json());
+		// A Hub older than the version history answers 401 (an unknown path needs a sign-in) or 404
+		if (res.status !== 401 && res.status !== 404) console.warn(`No version history for ${slug}: HTTP ${res.status}`);
 	} catch (e) {
-		// A Hub older than the version history answers 401 (an unknown path needs a sign-in) or 404:
-		// the page then simply has none
-		if (!/ → (401|404) /.test(String(e))) console.warn(`No version history for ${slug}: ${e}`);
-		return [];
+		console.warn(`No version history for ${slug}: ${e}`);
 	}
+	return [];
 };
 
 export type ListingView = z.infer<typeof listingViewSchema>;

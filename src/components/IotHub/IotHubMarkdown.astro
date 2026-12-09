@@ -30,9 +30,25 @@ interface Props {
 	 *  detectors can resolve variables / per-listing values from the same DTO
 	 *  the rest of the page sees. */
 	listingDetail?: ListingDetail;
+	/** Renders the headings as subheadings of a heading of this level, without ids: for markdown that is one
+	 *  part of a page section (a changelog), whose headings must not join the page outline or its anchors. */
+	headingsBelow?: number;
 }
 
-const { markdown, listingDetail } = Astro.props;
+const { markdown, listingDetail, headingsBelow } = Astro.props;
+
+// The top heading level of the markdown goes one below `below` (`## Fixed` under an `h3` becomes an `h4`),
+// and the others keep their distance from it.
+const HEADING_TAG_RE = /<(\/?)h([1-6])(\s[^>]*)?>/g;
+const nestHeadings = (html: string, below: number) => {
+	const levels = [...html.matchAll(HEADING_TAG_RE)].map((m) => Number(m[2]));
+	if (levels.length === 0) return html;
+	const shift = below + 1 - Math.min(...levels);
+	return html.replace(HEADING_TAG_RE, (_tag, close: string, level: string, attrs = '') => {
+		const nested = Math.min(6, Number(level) + shift);
+		return `<${close}h${nested}${close ? '' : attrs.replace(/\s+id="[^"]*"/, '')}>`;
+	});
+};
 
 // Registry of slot kinds we know how to render. Each slot stores the
 // props the matching Astro component will be invoked with.
@@ -219,7 +235,8 @@ if (markdown && markdown.trim().length > 0) {
 	//    `https://thingsboard.io/...` URLs (listing readmes use them — the same
 	//    content renders inside the platform too) to site-relative form.
 	const processor = await getMarkdownProcessor();
-	const { code: html } = await processor.render(src);
+	const rendered = (await processor.render(src)).code;
+	const html = headingsBelow ? nestHeadings(rendered, headingsBelow) : rendered;
 
 	// Callout bodies were extracted before the main render, so run them through
 	// the same processor — markdown works and hrefs get the same normalization.
