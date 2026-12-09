@@ -43,7 +43,7 @@ export const guaranteedCommandsFaq: FaqCategory[] = [
 			{
 				id: 'qos0-vs-qos1',
 				question: 'How does MQTT QoS change command delivery?',
-				answer: `<p>At QoS 1 the device acknowledges the publish, so DELIVERED means the device has the command, and a missing acknowledgement triggers a retry. At QoS 0 there is no acknowledgement and there are no retries: SENT is never recorded, and DELIVERED means the platform finished writing to the socket.</p>`,
+				answer: `<p>At QoS 1 the device, or the gateway that serves it, acknowledges the publish, so DELIVERED means the command reached it, and a missing acknowledgement triggers a retry. At QoS 0 there is no acknowledgement and there are no retries: SENT is never recorded, and DELIVERED means the platform finished writing to the socket.</p>`,
 			},
 		],
 	},
@@ -80,12 +80,12 @@ export const guaranteedCommandsFaq: FaqCategory[] = [
 			{
 				id: 'bigger-volume',
 				question: 'Do I need a larger database volume for this load?',
-				answer: `<p>Not for the steady state. After the autovacuum change the run settled at about 2,000 IOPS and 87 MB/s, inside what the original 100 GiB volume allows. The 400 GiB volume, with 12,000 IOPS and 500 MB/s, is headroom for the catch-up rather than a requirement.</p>`,
+				answer: `<p>Not for the steady state. After the autovacuum change the run settled at about 2,000 IOPS and 87 MB/s, inside what the original 100 GiB volume allows. The 400 GiB RDS volume, with 12,000 IOPS and 500 MB/s, is headroom for the catch-up rather than a requirement.</p>`,
 			},
 			{
 				id: 'lost-during-slowdown',
 				question: 'Were commands lost while the database was falling behind?',
-				answer: `<p>No. A persistent command waits in the queue rather than being dropped. The queue grew to 54,918 messages while cleanup was behind and returned to its usual range three minutes after the change. The delivery times in that window are the one part of the run that would not have met the target.</p>`,
+				answer: `<p>No. A persistent command waits in the queue rather than being dropped. The queue grew to 54,918 messages while cleanup was behind and returned to its usual range three minutes after the change. Delivery times rose above the target in that window, the one part of the run where they did.</p>`,
 			},
 		],
 	},

@@ -54,8 +54,8 @@ We measured all three on a ThingsBoard cluster, with telemetry and guaranteed co
 
 <BlogCallout label="TL;DR">
 
-- ThingsBoard delivered 500,000 guaranteed commands a minute to 500,000 devices behind 100,000 MQTT gateways for a full hour. No command was lost or expired. [Results →](#what-did-the-benchmark-measure-and-what-were-the-results)
-- The 99th-percentile delivery time stayed under 400 ms at both command rates, with the cross-zone traffic between services included and up to 175,000 telemetry data points a second running alongside. [Results →](#what-did-the-benchmark-measure-and-what-were-the-results)
+- ThingsBoard delivered 500,000 guaranteed commands a minute to 500,000 devices behind 100,000 MQTT gateways for an hour. No command was lost or expired. [Results →](#what-did-the-benchmark-measure-and-what-were-the-results)
+- Outside the few minutes of a database cleanup fix in the second run, the 99th-percentile delivery time stayed under 400 ms at both command rates, with the cross-zone traffic between services included and up to 175,000 telemetry data points a second running alongside. [Results →](#what-did-the-benchmark-measure-and-what-were-the-results)
 - Size the cluster by devices, not connections. 100,000 connections carry 600,000 devices, so the core grew from three instances to six while the transport tier and the rule engine stayed as they were. [Sizing →](#how-do-you-size-a-cluster-for-100000-mqtt-gateways)
 - Persistent RPC writes a command to the database before it sends it: one insert and three updates per command, grouped into batches by dedicated writer threads. [How it works →](#how-does-persistent-rpc-guarantee-delivery)
 - At five times the rate, the database needed two changes before the run stayed clean: more IOPS headroom and faster autovacuum on the `rpc` table. [The second run →](#the-second-run-five-times-the-rate)
@@ -70,11 +70,11 @@ Three things make this workload harder than a telemetry benchmark: a command can
 
 **Gateways vs one connection per device.** Our [published performance benchmarks](/docs/pe/reference/architecture/performance/) measure the [Device API](/docs/pe/reference/mqtt-api/getting-connected/), where every device holds a session of its own. A [Gateway API](/docs/pe/reference/gateway-api/overview/) session speaks for many devices at once, so the platform keeps state for far more devices than it holds connections, and every command has to reach the right device behind the right session. A fleet of gateways is what a large deployment really looks like, and it is the harder shape to serve.
 
-**Three zones vs one.** ThingsBoard services talk to each other through Kafka, and a command makes several hops on its way to a gateway. Spread across three availability zones the way a production fleet is deployed, one broker per zone, most of those hops cross a zone boundary and pay for it. A latency figure measured inside a single zone does not include that delay, so it says nothing about what a three-zone production deployment really sees.
+**Three zones vs one.** ThingsBoard services talk to each other through Kafka, and a command makes several hops on its way to a gateway. With the services spread across three availability zones the way a production fleet is deployed, one broker per zone, most of those hops cross a zone boundary and pay for it. A latency figure measured inside a single zone does not include that delay, so it says nothing about what a three-zone production deployment really sees.
 
 ## What did the benchmark measure, and what were the results?
 
-Two one-hour runs on the same fleet, at 100,000 and then 500,000 commands a minute. No command was lost in either, and the 99th percentile stayed under 400 ms.
+Two one-hour runs on the same fleet, at 100,000 and then 500,000 commands a minute. No command was lost in either, and the 99th percentile stayed under 400 ms outside the few minutes of one database fix.
 
 The partner set the fleet and both command rates, so what the cluster had to carry was fixed before anything was deployed. Both runs used the same fleet, with commands and telemetry on separate rule-engine queues so that neither could slow the other down. In the second run every device got a command every minute instead of every five minutes, which is five times more commands and five times more telemetry.
 
@@ -102,20 +102,20 @@ Only the cycle changed between the two runs. That one change multiplies the comm
 |---|---|---|
 | Cycle | Every 5 minutes | **Every minute** |
 | Commands a minute | 100,000 | **500,000** |
-| Commands over the hour | 5.5 million | **27.5 million** |
+| Commands in the run (55 minutes at full rate) | 5.5 million | **27.5 million** |
 | Average delivery time | 200–233 ms | 203–254 ms |
 | 99th percentile | 330–376 ms | 317–364 ms |
 | Telemetry alongside | 35,000 data points a second | 175,000 data points a second |
 
 </BlogCallout>
 
-No command was lost or expired in either run. Five times the load, and the same delivery time. The 99th percentile stayed under 400 ms in both runs, with the cross-zone traffic between services included. Both rates came from the partner's requirement, not from a search for the cluster's ceiling.
+No command was lost or expired in either run. Five times the load, and the same delivery time. The 99th percentile stayed under 400 ms in both runs, with the cross-zone traffic between services included. The one exception is the few minutes of the database cleanup fix in the second run, described below. Both rates came from the partner's requirement, not from a search for the cluster's ceiling.
 
-- **100,000 connections stayed up for the full hour in both runs**, spread across the six transport instances to within ±1.1% and ±1.3% of an even split.
+- **100,000 connections stayed up for the whole of both runs**, spread across the six transport instances to within ±1.1% and ±1.3% of an even split.
 - **Nothing failed on the command path.** No command failed and no command timed out.
 - **Nothing failed on the telemetry path.** Not one publish failure from the gateways.
-- **Consumer lag never carried over.** Each cycle built a burst of lag, and every burst drained to zero before the next cycle began.
-- **The cluster was not overloaded.** Node CPU peaked at 67% in the first run and 75% in the second, and heap was the tightest resource anywhere, at 82% and 84% of its limit in the transport tier.
+- **Consumer lag did not build up.** Each cycle built a burst of lag, and the bursts drained before the next cycle began. The exception is again the cleanup fix in the second run, where the queue took three minutes to clear.
+- **The cluster was not overloaded.** Node CPU held at about 67% in the first run and 75% in the second, and heap was the tightest resource anywhere, at 82% and 85% of its limit in the transport tier.
 - **The faster rate needed two changes on the database side** before it stayed clean. [The second run: five times the rate](#the-second-run-five-times-the-rate) describes both.
 
 ## How do you size a cluster for 100,000 MQTT gateways?
@@ -140,7 +140,7 @@ Persistent RPC (remote procedure call) is what stands behind the guarantee. A co
 
 One improvement in the platform had to be in place before a run at this scale was possible. A separate synchronous write per state was fine while commands were occasional, a firmware trigger or a setpoint change, which is what persistent RPC was built for. At this rate it is not, because every write was committed on the core service's device-actor thread, and that thread waits for the commit instead of doing the rest of the work those devices need.
 
-So we improved how RPC registration and lifecycle updates are processed. Inserts and status updates are now grouped into **batches** and written by a dedicated pool of database writer threads. The same rows and the same durability, but the device actor hands its write off and moves on to the next message. A command still goes out only once the batch reports its row as durable, so nothing is ever sent that was not written down first.
+So in ThingsBoard 4.4 we improved how RPC registration and lifecycle updates are processed. Inserts and status updates are now grouped into **batches** and written by a dedicated pool of database writer threads. The same rows and the same durability, but the device actor hands its write off and moves on to the next message. A command still goes out only once the batch reports its row as durable, so nothing is ever sent that was not written down first.
 
 ### How the lifecycle changes with call type and QoS
 
@@ -150,7 +150,7 @@ The benchmark used the longest lifecycle of the four that persistent RPC support
 
 <div style={{margin: '32px 0', overflowX: 'auto'}} tabIndex={0} role="region" aria-label="Persistent RPC lifecycle: two-way call at MQTT QoS 0"><div style={{minWidth: '720px'}}><Fragment set:html={rpcTwoWayQos0Svg} /></div></div>
 
-**One-way delivery at QoS 1.** No reply is expected, so DELIVERED is the terminal state, and it means the device acknowledged the publish.
+**One-way delivery at QoS 1.** No reply is expected, so DELIVERED is the terminal state, and it means the device, or the gateway that serves it, acknowledged the publish.
 
 <div style={{margin: '32px 0', overflowX: 'auto'}} tabIndex={0} role="region" aria-label="Persistent RPC lifecycle: one-way delivery at MQTT QoS 1"><div style={{minWidth: '720px'}}><Fragment set:html={rpcOneWayQos1Svg} /></div></div>
 
@@ -166,13 +166,13 @@ Every five minutes each of the 500,000 devices sent one telemetry message and re
 
 <BlogGrid columns={3}>
 	<BlogFigure caption="The fleet reaches 100,000 connections in about six minutes, then holds flat for the hour.">
-		<BlogShot src={run1Connections} sizes={chartSizes} alt="100,000 gateway connections reached in about six minutes and flat for the full hour" />
+		<BlogShot src={run1Connections} sizes={chartSizes} alt="100,000 gateway connections reached in about six minutes and flat for the rest of the run" />
 	</BlogFigure>
 	<BlogFigure caption="The same connections spread across the six transport instances, within 1.1% of an even split.">
 		<BlogShot src={run1TransportSplit} sizes={chartSizes} alt="Connections spread across the six MQTT transport instances" />
 	</BlogFigure>
-	<BlogFigure caption="Command outcomes: every message successful, nothing failed, nothing timed out.">
-		<BlogShot src={run1CommandOutcomes} sizes={chartSizes} alt="Command outcomes: every message successful, none failed, none timed out" />
+	<BlogFigure caption="Messages on the command queue by outcome: every one successful, nothing failed, nothing timed out.">
+		<BlogShot src={run1CommandOutcomes} sizes={chartSizes} alt="Messages on the command queue per 5 minutes by outcome: every one successful, none failed, none timed out" />
 	</BlogFigure>
 	<BlogFigure caption="The core topic, evenly loaded across its partitions.">
 		<BlogShot src={run1CoreTopic} sizes={chartSizes} alt="Core topic message rate across its partitions" />
@@ -183,13 +183,13 @@ Every five minutes each of the 500,000 devices sent one telemetry message and re
 	<BlogFigure caption="Consumer lag rises with each cycle of commands and drains to zero before the next one.">
 		<BlogShot src={run1ConsumerLag} sizes={chartSizes} alt="Kafka consumer lag rising with each cycle and draining to zero" />
 	</BlogFigure>
-	<BlogFigure caption="Every tier well under one core per pod.">
+	<BlogFigure caption="Every ThingsBoard tier under one core per pod once the fleet is connected.">
 		<BlogShot src={run1PodCpu} sizes={chartSizes} alt="CPU cores used per pod, by tier" />
 	</BlogFigure>
 	<BlogFigure caption="Heap is the tightest resource in every tier, peaking at 82% in the transport pods.">
 		<BlogShot src={run1Heap} sizes={chartSizes} alt="JVM heap used as a percentage of its limit, worst pod per tier" />
 	</BlogFigure>
-	<BlogFigure caption="Node CPU peaks at 67%, with memory the tighter of the two resources.">
+	<BlogFigure caption="Node CPU holds at about 67% once the fleet is connected.">
 		<BlogShot src={run1NodeResources} sizes={chartSizes} alt="Node CPU and memory through the run" />
 	</BlogFigure>
 </BlogGrid>
@@ -206,7 +206,7 @@ Queue-N [RPC] is falling behind: queueSize [1711] exceeds batchSize [1000]
 
 The message pointed at the database, a Multi-AZ RDS PostgreSQL instance, and the database confirmed it right away. Write latency grew from 23 ms to 171 ms, and the disk queue grew from 9 requests to 50. The disk was at its limit, and not because of space. A 100 GiB `gp3` volume gives 125 MB/s and 3,000 IOPS, the number of write operations it can do each second. The IOPS were the limit we reached. Write throughput stopped at 96–98 MB/s and went no higher.
 
-**A bigger volume, for the IOPS.** A `gp3` volume under 400 GiB lets you change neither number, so we grew it to 400 GiB for the experiment. That raises the baseline to **12,000 IOPS and 500 MB/s**, four times more of both.
+**A bigger volume, for the IOPS.** An RDS `gp3` volume under 400 GiB lets you change neither number, so we grew it to 400 GiB for the experiment. That raises the baseline to **12,000 IOPS and 500 MB/s**, four times more of both.
 
 We also had a second suspicion, because a persistent command is four writes rather than one. Each state change writes a new copy of the row and leaves the old copy for a background job, autovacuum, to remove, so at half a million commands a minute those old copies arrive very fast. The plan was to see whether the extra IOPS were enough on their own, and to watch the old copies while we did.
 
@@ -216,7 +216,7 @@ We also had a second suspicion, because a persistent command is four writes rath
 ALTER TABLE rpc SET (autovacuum_vacuum_cost_delay = 0, autovacuum_vacuum_scale_factor = 0.04);
 ```
 
-One cleanup pass went from 227 seconds to about 50, and the old copies fell from a third of the table to less than 1% in under four minutes. The chart below shows what happened. Write throughput had been climbing while the backlog grew, because each pass had more to clear than the one before. It peaked at 198 MB/s as the catch-up ran, 1.6 times above what the old volume allowed, and then settled at 87 MB/s for the rest of the run.
+One cleanup pass went from 227 seconds to about 50, and the old copies fell from a third of the table to less than 1% in under four minutes. The chart below shows what happened. Write throughput had been climbing while the backlog grew, because each pass had more to clear than the one before. It peaked at 198 MB/s as the catch-up ran, 1.6 times what the old volume allowed, and then settled at 87 MB/s for the rest of the run.
 
 <div style={{marginBottom: '24px'}}><BlogShot src={dbWriteThroughput} alt="Database write throughput against the 125 MB/s default gp3 ceiling: 198 MB/s at the peak, then steady at 87 MB/s" /></div>
 
@@ -228,23 +228,23 @@ Write latency and database CPU show the same change. Write latency, which reache
 
 <div style={{marginBottom: '24px'}}><BlogShot src={dbWriteLatency} alt="Database write latency, annotated at the moment the autovacuum rate cap was lifted and where latency settles at 3–9 ms" /></div>
 
-<div style={{marginBottom: '24px'}}><BlogShot src={dbCpu} alt="Database CPU utilisation, annotated at the moment the autovacuum rate cap was lifted and where it holds steady at about 46%" /></div>
+<div style={{marginBottom: '24px'}}><BlogShot src={dbCpu} alt="Database CPU utilization, annotated at the moment the autovacuum rate cap was lifted and where it holds steady at about 46%" /></div>
 
-**What it cost the commands.** The queue of commands waiting for the core service normally sits between 1,800 and 4,300 messages and drains on every cycle. While cleanup was falling behind it grew to 32,207, and then to 54,918, which at 8,333 commands a second is several seconds of extra waiting for everything behind it. Three minutes after the change it was back in its usual range, and it stayed there for the rest of the run. No command was lost in those minutes, because a persistent command waits in the queue rather than being dropped, but the delivery times in that window are the one part of the run that would not have met the target.
+**What it cost the commands.** The queue of commands waiting for the core service normally sits between 1,800 and 4,300 messages and drains on every cycle. While cleanup was falling behind it grew to 32,207, and then to 54,918, which at 8,333 commands a second is several seconds of extra waiting for everything behind it. Three minutes after the change it was back in its usual range, and it stayed there for the rest of the run. No command was lost in those minutes, because a persistent command waits in the queue rather than being dropped, but the delivery times rose above the target in that window, the one part of the run where they did.
 
-Both changes are deployment settings rather than platform behaviour. The steady state after the fix sat inside what the original 100 GiB volume allowed, so the larger volume is headroom rather than a requirement — what the run really needed was cleanup that keeps up.
+Both changes are deployment settings rather than platform behavior. The steady state after the fix sat inside what the original 100 GiB volume allowed, so the larger volume is headroom rather than a requirement — what the run really needed was cleanup that keeps up.
 
 The charts below cover the hour at the faster rate.
 
 <BlogGrid columns={3}>
 	<BlogFigure caption="The same 100,000 connections, flat again at five times the command rate.">
-		<BlogShot src={run2Connections} sizes={chartSizes} alt="100,000 gateway connections flat for the full hour at the faster rate" />
+		<BlogShot src={run2Connections} sizes={chartSizes} alt="100,000 gateway connections flat for the whole run at the faster rate" />
 	</BlogFigure>
 	<BlogFigure caption="Still evenly spread across the six transport instances, within 1.3% of an even split.">
 		<BlogShot src={run2TransportSplit} sizes={chartSizes} alt="Connections spread across the six MQTT transport instances" />
 	</BlogFigure>
-	<BlogFigure caption="Command outcomes at five times the rate: still nothing failed, nothing timed out.">
-		<BlogShot src={run2CommandOutcomes} sizes={chartSizes} alt="Command outcomes: every message successful, none failed, none timed out" />
+	<BlogFigure caption="Messages on the command queue at five times the rate: still nothing failed, nothing timed out.">
+		<BlogShot src={run2CommandOutcomes} sizes={chartSizes} alt="Messages on the command queue per 5 minutes by outcome: every one successful, none failed, none timed out" />
 	</BlogFigure>
 	<BlogFigure caption="The core topic at five times the rate, still evenly loaded.">
 		<BlogShot src={run2CoreTopic} sizes={chartSizes} alt="Core topic message rate across its partitions" />
@@ -252,16 +252,16 @@ The charts below cover the hour at the faster rate.
 	<BlogFigure caption="The telemetry queue at five times the rate, still even.">
 		<BlogShot src={run2TelemetryQueue} sizes={chartSizes} alt="Telemetry queue message rate across its partitions" />
 	</BlogFigure>
-	<BlogFigure caption="Bigger bursts at five times the rate, and every one still drained before the next cycle.">
+	<BlogFigure caption="Bigger bursts at five times the rate, the largest around the database fix, and each one drained.">
 		<BlogShot src={run2ConsumerLag} sizes={chartSizes} alt="Kafka consumer lag rising with each cycle and draining to zero" />
 	</BlogFigure>
-	<BlogFigure caption="More CPU per pod at the faster rate, and still short of a core in the ThingsBoard tiers.">
+	<BlogFigure caption="More CPU per pod at the faster rate, and still short of a core in the ThingsBoard tiers once the fleet is connected.">
 		<BlogShot src={run2PodCpu} sizes={chartSizes} alt="CPU cores used per pod, by tier" />
 	</BlogFigure>
-	<BlogFigure caption="Heap again the tightest resource, peaking at 84% in the transport pods.">
+	<BlogFigure caption="Heap again the tightest resource, peaking at 85% in the transport pods.">
 		<BlogShot src={run2Heap} sizes={chartSizes} alt="JVM heap used as a percentage of its limit, worst pod per tier" />
 	</BlogFigure>
-	<BlogFigure caption="Node CPU peaks at 75%, still short of its limit.">
+	<BlogFigure caption="Node CPU holds at about 75%, still short of its limit.">
 		<BlogShot src={run2NodeResources} sizes={chartSizes} alt="Node CPU and memory through the run" />
 	</BlogFigure>
 </BlogGrid>
@@ -271,9 +271,9 @@ The charts below cover the hour at the faster rate.
 - **Count devices, not connections.** Every device behind a gateway is a session of its own on the core service. 100,000 gateway connections meant 600,000 devices to track.
 - **Separate the core from the rule engine.** Once only one of them needs to grow, running them as separate services lets you scale, size and restart each on its own.
 - **Separate queues for commands and telemetry.** Both runs kept them on separate rule-engine queues so that neither could slow the other down.
-- **IOPS for four writes per command.** A `gp3` volume under 400 GiB is fixed at 3,000 IOPS and 125 MB/s. The steady state fit inside that, and the catch-up did not.
+- **IOPS for four writes per command.** An RDS `gp3` volume under 400 GiB is fixed at 3,000 IOPS and 125 MB/s. The steady state fit inside that, and the catch-up did not.
 - **Autovacuum on the `rpc` table.** The default rate limit is too slow for a table changing this fast. The two settings above brought a cleanup pass from 227 seconds to about 50.
-- **Heap in the transport tier.** It was the tightest resource in both runs, at 82% and 84% of its limit, and it follows mostly the number of connections rather than the command rate.
+- **Heap in the transport tier.** It was the tightest resource in both runs, at 82% and 85% of its limit, and it follows mostly the number of connections rather than the command rate.
 
 ## Conclusion
 
