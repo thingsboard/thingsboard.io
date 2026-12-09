@@ -84,7 +84,12 @@ export const PE_RELEASE_URL = `https://github.com/thingsboard/thingsboard/releas
  */
 export const PE_BRANCH = 'release-4.4';
 
-/** `thingsboard-docker-compose` branch: that repo branches per release, not per minor. */
+/**
+ * `thingsboard-docker-compose` branch: that repo branches per release, not per minor, and skips
+ * some releases. Before moving {@link PE_FULL_VER}, check the branch exists; if not, pin this to
+ * the latest one that does and add the version to `PE_MISSING_MANIFEST_BRANCHES`
+ * (DockerComposeUpgradeSteps.astro).
+ */
 export const PE_COMPOSE_BRANCH = `release-${PE_PKG_VER}`;
 
 /** Trendz Analytics */
