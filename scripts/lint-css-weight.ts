@@ -9,6 +9,11 @@
  *
  * Docs-only styles (`starlight/docs-only.scss`): must be on every page that renders one of their
  * components, and on no page off the docs shell.
+ *
+ * Where-rendered styles (a `.scss?inline` import): must be on every page that renders their component,
+ * and on no other page.
+ *
+ * Both lists are checked against the sources first, so a sheet that is not listed fails the run.
  */
 
 import { readdirSync, readFileSync, statSync } from 'node:fs';
@@ -50,15 +55,90 @@ const DOCS_ONLY: { use: string; selector: string; rendered: RegExp }[] = [
 	{ use: './MobileTableOfContents', selector: '.display-current', rendered: /<mobile-starlight-toc[\s>]/ },
 ];
 
-/** Styles a page carries only when it renders the component: a selector of them, and the component's markup. */
-const WHERE_RENDERED: { selector: string; rendered: RegExp }[] = [
-	{ selector: '.hero[data-has-activity]', rendered: /<div\s[^>]*\sdata-grid-variant=/ },
-	{ selector: '.tutorial-nav', rendered: /\sclass="[^"]*\btutorial-nav\b/ },
-	{ selector: '.tutorial-pagination', rendered: /\sclass="[^"]*\btutorial-pagination\b/ },
-	{ selector: '.iot-hub-listing-link__thumb', rendered: /\sclass="[^"]*\biot-hub-listing-link\b/ },
-	{ selector: '.iot-hub-gallery__viewport', rendered: /\sclass="[^"]*\biot-hub-gallery\b/ },
-	{ selector: '.iot-hub-rule-nodes__list', rendered: /\sclass="[^"]*\biot-hub-rule-nodes\b/ },
+/**
+ * Per where-rendered sheet (a `.scss?inline` import of ours): a selector of its styles, and the component's
+ * markup. `uses` has a selector for each component sheet it `@use`s.
+ */
+const WHERE_RENDERED: { sheet: string; selector: string; rendered: RegExp; uses?: Record<string, string> }[] = [
+	{
+		sheet: 'src/components/starlight/DocHero.scss',
+		selector: '.hero[data-has-activity]',
+		rendered: /<div\s[^>]*\sdata-grid-variant=/,
+		uses: { './Hero/HeroImage': '.hero-image:where(' },
+	},
+	{
+		sheet: 'src/components/tutorial/TutorialNav.scss',
+		selector: '.tutorial-nav',
+		rendered: /\sclass="[^"]*\btutorial-nav\b/,
+		uses: { './UnitProgressIcon': 'unit-progress-icon', './Progress': ':where(check-mark' },
+	},
+	{
+		sheet: 'src/components/starlight/TutorialPagination.scss',
+		selector: '.tutorial-pagination',
+		rendered: /\sclass="[^"]*\btutorial-pagination\b/,
+	},
+	{
+		sheet: 'src/components/IotHub/IotHubListingLink.scss',
+		selector: '.iot-hub-listing-link__thumb',
+		rendered: /\sclass="[^"]*\biot-hub-listing-link\b/,
+	},
+	{
+		sheet: 'src/components/IotHub/DetailGallery.scss',
+		selector: '.iot-hub-gallery__viewport',
+		rendered: /\sclass="[^"]*\biot-hub-gallery\b/,
+	},
+	{
+		sheet: 'src/components/IotHub/DetailRuleNodes.scss',
+		selector: '.iot-hub-rule-nodes__list',
+		rendered: /\sclass="[^"]*\biot-hub-rule-nodes\b/,
+	},
 ];
+
+/** `.scss?inline` imports that are not where-rendered sheets: on every docs page, and on every page. */
+const OTHER_INLINE_SHEETS = [DOCS_ONLY_SHEET, 'src/components/site-search-dialog.scss'];
+
+/** The `paths` of tsconfig.json a sheet can be imported through. */
+const ALIASES: [string, string][] = [
+	['@components/', 'src/components/'],
+	['@layouts/', 'src/layouts/'],
+	['@styles/', 'src/styles/'],
+	['@includes/', 'src/content/_includes/'],
+	['@root/', 'src/'],
+	['~/', 'src/'],
+];
+
+const INLINE_SHEET = /(?:from\s+|import\s*\(\s*)['"]([^'"]+\.scss)\?inline['"]/g;
+const isComment = (line: string): boolean => /^\s*(\/\/|\*|\/\*|\{\/\*)/.test(line);
+
+function inlineSheets(dir: string): string[] {
+	const sheets: string[] = [];
+	for (const entry of readdirSync(dir, { withFileTypes: true })) {
+		const fullPath = join(dir, entry.name);
+		if (entry.isDirectory()) sheets.push(...inlineSheets(fullPath));
+		else if (/\.(astro|mdx|[cm]?[jt]sx?)$/.test(entry.name)) {
+			const code = readFileSync(fullPath, 'utf-8')
+				.split('\n')
+				.filter((line) => !isComment(line))
+				.join('\n');
+			for (const [, spec] of code.matchAll(INLINE_SHEET)) {
+				const alias = ALIASES.find(([prefix]) => spec.startsWith(prefix));
+				if (!alias && !spec.startsWith('.')) {
+					console.error(`${fullPath} imports ${spec}?inline through a path ALIASES in this script does not know.`);
+					process.exit(1);
+				}
+				const resolved = alias ? alias[1] + spec.slice(alias[0].length) : join(dir, spec);
+				sheets.push(resolved.split(sep).join('/'));
+			}
+		}
+	}
+	return sheets;
+}
+
+/** The component sheets a sheet `@use`s; shared partials under `src/styles/` are not components. */
+const componentUses = (sheet: string): string[] =>
+	[...readFileSync(sheet, 'utf-8').matchAll(/^@use '([^']+)'/gm)]
+		.map((m) => m[1])
+		.filter((u) => !u.includes('/styles/'));
 
 function walkHtml(dir: string): string[] {
 	const files: string[] = [];
@@ -70,7 +150,7 @@ function walkHtml(dir: string): string[] {
 	return files;
 }
 
-const sheetUses = [...readFileSync(DOCS_ONLY_SHEET, 'utf-8').matchAll(/^@use '([^']+)'/gm)].map((m) => m[1]);
+const sheetUses = componentUses(DOCS_ONLY_SHEET);
 const listed = DOCS_ONLY.map((d) => d.use);
 const unlisted = sheetUses.filter((u) => !listed.includes(u));
 const stale = listed.filter((u) => !sheetUses.includes(u));
@@ -85,6 +165,42 @@ if (unlisted.length > 0 || stale.length > 0) {
 				.join('; ')
 	);
 	process.exit(1);
+}
+
+const imported = inlineSheets('src').filter((sheet) => !OTHER_INLINE_SHEETS.includes(sheet));
+const known = WHERE_RENDERED.map((w) => w.sheet);
+const unknownSheets = [...new Set(imported.filter((sheet) => !known.includes(sheet)))];
+const staleSheets = known.filter((sheet) => !imported.includes(sheet));
+if (unknownSheets.length > 0 || staleSheets.length > 0) {
+	console.error(
+		`WHERE_RENDERED in scripts/lint-css-weight.ts is out of step with the \`.scss?inline\` imports under src/: ` +
+			[
+				unknownSheets.length > 0 && `not listed: ${unknownSheets.join(', ')}`,
+				staleSheets.length > 0 && `imported nowhere: ${staleSheets.join(', ')}`,
+			]
+				.filter(Boolean)
+				.join('; ')
+	);
+	process.exit(1);
+}
+
+for (const { sheet, uses = {} } of WHERE_RENDERED) {
+	const inSheet = componentUses(sheet);
+	const inList = Object.keys(uses);
+	const missing = inSheet.filter((u) => !inList.includes(u));
+	const gone = inList.filter((u) => !inSheet.includes(u));
+	if (missing.length > 0 || gone.length > 0) {
+		console.error(
+			`\`uses\` of ${sheet} in WHERE_RENDERED is out of step with its @use lines: ` +
+				[
+					missing.length > 0 && `not listed: ${missing.join(', ')}`,
+					gone.length > 0 && `not in the sheet: ${gone.join(', ')}`,
+				]
+					.filter(Boolean)
+					.join('; ')
+		);
+		process.exit(1);
+	}
 }
 
 try {
@@ -132,11 +248,14 @@ for (const file of walkHtml(ROOT)) {
 		if (styled && !docsShell) leaks.set(selector, [...(leaks.get(selector) ?? []), `/${page}`]);
 		if (!styled && rendered.test(markup)) unstyled.set(selector, [...(unstyled.get(selector) ?? []), `/${page}`]);
 	}
-	for (const { selector, rendered } of WHERE_RENDERED) {
+	for (const { selector, rendered, uses = {} } of WHERE_RENDERED) {
 		const styled = css.includes(selector);
 		const onPage = rendered.test(markup);
 		if (styled && !onPage) leaks.set(selector, [...(leaks.get(selector) ?? []), `/${page}`]);
 		if (!styled && onPage) unstyled.set(selector, [...(unstyled.get(selector) ?? []), `/${page}`]);
+		for (const used of Object.values(uses)) {
+			if (styled && !css.includes(used)) unstyled.set(used, [...(unstyled.get(used) ?? []), `/${page}`]);
+		}
 	}
 }
 
@@ -172,19 +291,27 @@ for (const { selector } of DOCS_ONLY) {
 		);
 	}
 }
-for (const { selector } of WHERE_RENDERED) {
+for (const { sheet, selector, uses = {} } of WHERE_RENDERED) {
+	for (const [use, used] of Object.entries(uses)) {
+		const bare = unstyled.get(used);
+		if (!bare) continue;
+		hasErrors = true;
+		console.error(
+			`${bare.length} page(s) carry ${sheet} without the styles of its @use '${use}' (${used}), e.g. ${bare.slice(0, 5).join(', ')}`
+		);
+	}
 	const leaked = leaks.get(selector);
 	if (leaked) {
 		hasErrors = true;
 		console.error(
-			`${selector} is in the CSS of ${leaked.length} page(s) that do not render its component, e.g. ${leaked.slice(0, 5).join(', ')}`
+			`${sheet} (${selector}) is in the CSS of ${leaked.length} page(s) that do not render its component, e.g. ${leaked.slice(0, 5).join(', ')}`
 		);
 	}
 	const bare = unstyled.get(selector);
 	if (bare) {
 		hasErrors = true;
 		console.error(
-			`${bare.length} page(s) render the component styled by ${selector} without its styles, e.g. ${bare.slice(0, 5).join(', ')}. ` +
+			`${bare.length} page(s) render the component styled by ${sheet} (${selector}) without its styles, e.g. ${bare.slice(0, 5).join(', ')}. ` +
 				`Its sheet comes from a condition in starlight/Head.astro or from the component's own <style is:inline>.`
 		);
 	}
