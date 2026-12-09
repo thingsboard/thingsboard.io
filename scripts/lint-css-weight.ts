@@ -134,11 +134,11 @@ function inlineSheets(dir: string): string[] {
 	return sheets;
 }
 
-/** The component sheets a sheet `@use`s; shared partials under `src/styles/` are not components. */
+/** The component sheets a sheet `@use`s; Sass modules and shared partials under `src/styles/` are not components. */
 const componentUses = (sheet: string): string[] =>
-	[...readFileSync(sheet, 'utf-8').matchAll(/^@use '([^']+)'/gm)]
+	[...readFileSync(sheet, 'utf-8').matchAll(/^@use ['"]([^'"]+)['"]/gm)]
 		.map((m) => m[1])
-		.filter((u) => !u.includes('/styles/'));
+		.filter((u) => !u.startsWith('sass:') && !u.includes('/styles/'));
 
 function walkHtml(dir: string): string[] {
 	const files: string[] = [];
