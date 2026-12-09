@@ -1,5 +1,6 @@
 import { z } from 'astro/zod';
 import { SOURCE_AVAILABLE_FROM_VER } from '@data/versions';
+import { fetchWithRetry } from '@util/fetch-utils';
 
 // `IOT_HUB_API_URL` resolution differs by context:
 //
@@ -358,6 +359,12 @@ export const IOT_HUB_STRINGS = {
 		/** Appended to the supported-version chip in the detail hero's meta row. */
 		label: 'Built-in',
 	},
+	versionHistory: {
+		title: 'Version history',
+		latest: 'Latest',
+		noChangelog: 'No changelog provided for this version.',
+		showMore: 'Show more',
+	},
 	peOnly: {
 		/** From 4.4 CE and PE merge into one edition, so `peOnly` items run on either. */
 		label: `PE or ${SOURCE_AVAILABLE_FROM_VER}+`,
@@ -694,6 +701,31 @@ export const iotHubCategorySchema = z.object({
 	items: z.array(listingDetailSchema),
 	filterInfo: itemTypeFilterInfoSchema,
 });
+
+// One version in a listing's history — `GET /api/listings/public/by-slug/{slug}/changelog`,
+// newest first.
+export const changelogEntrySchema = z.object({
+	version: z.string(),
+	changes: z.string().nullable().default(null),
+});
+
+export type ChangelogEntry = z.infer<typeof changelogEntrySchema>;
+
+// The page shows no history when the Hub can't give one: an older Hub answers 404
+// here, and a failed fetch must not fail the build.
+export const fetchListingChangelog = async (slug: string): Promise<ChangelogEntry[]> => {
+	try {
+		const res = await fetchWithRetry(
+			`${IOT_HUB_API_URL}/api/listings/public/by-slug/${encodeURIComponent(slug)}/changelog`
+		);
+		return z.array(changelogEntrySchema).parse(await res.json());
+	} catch (e) {
+		// A Hub older than the version history answers 401 (an unknown path needs a sign-in) or 404:
+		// the page then simply has none
+		if (!/ → (401|404) /.test(String(e))) console.warn(`No version history for ${slug}: ${e}`);
+		return [];
+	}
+};
 
 export type ListingView = z.infer<typeof listingViewSchema>;
 export type ListingDetail = z.infer<typeof listingDetailSchema>;
