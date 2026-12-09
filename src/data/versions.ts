@@ -84,6 +84,9 @@ export const PE_RELEASE_URL = `https://github.com/thingsboard/thingsboard/releas
  */
 export const PE_BRANCH = 'release-4.4';
 
+/** `thingsboard-docker-compose` branch: that repo branches per release, not per minor. */
+export const PE_COMPOSE_BRANCH = `release-${PE_PKG_VER}`;
+
 /** Trendz Analytics */
 export const TRENDZ_VER = '1.16.1.3';
 
