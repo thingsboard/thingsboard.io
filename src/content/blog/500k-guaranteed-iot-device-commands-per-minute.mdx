@@ -9,16 +9,17 @@ featuredImageAlt: '500,000 guaranteed IoT device commands per minute delivered t
 ---
 import BlogCallout from '@components/Blog/BlogCallout.astro';
 import BlogCTA from '@components/Blog/BlogCTA.astro';
+import BlogDiagram from '@components/Blog/BlogDiagram.astro';
 import BlogFigure from '@components/Blog/BlogFigure.astro';
 import BlogGrid from '@components/Blog/BlogGrid.astro';
 import BlogShot from '@components/Blog/BlogShot.astro';
 import FaqSection from '@components/Pricing/FaqSection.astro';
 import { guaranteedCommandsFaq } from '@data/blog/faq/500k-guaranteed-iot-device-commands-per-minute';
-import clusterSvg from '@root/assets/images/blog/500k-guaranteed-iot-device-commands-per-minute/cluster.svg?raw';
-import rpcTwoWayQos1Svg from '@root/assets/images/blog/500k-guaranteed-iot-device-commands-per-minute/rpc-two-way-qos1.svg?raw';
-import rpcTwoWayQos0Svg from '@root/assets/images/blog/500k-guaranteed-iot-device-commands-per-minute/rpc-two-way-qos0.svg?raw';
-import rpcOneWayQos1Svg from '@root/assets/images/blog/500k-guaranteed-iot-device-commands-per-minute/rpc-one-way-qos1.svg?raw';
-import rpcOneWayQos0Svg from '@root/assets/images/blog/500k-guaranteed-iot-device-commands-per-minute/rpc-one-way-qos0.svg?raw';
+import clusterSvg from '@root/assets/images/blog/500k-guaranteed-iot-device-commands-per-minute/cluster.svg';
+import rpcTwoWayQos1Svg from '@root/assets/images/blog/500k-guaranteed-iot-device-commands-per-minute/rpc-two-way-qos1.svg';
+import rpcTwoWayQos0Svg from '@root/assets/images/blog/500k-guaranteed-iot-device-commands-per-minute/rpc-two-way-qos0.svg';
+import rpcOneWayQos1Svg from '@root/assets/images/blog/500k-guaranteed-iot-device-commands-per-minute/rpc-one-way-qos1.svg';
+import rpcOneWayQos0Svg from '@root/assets/images/blog/500k-guaranteed-iot-device-commands-per-minute/rpc-one-way-qos0.svg';
 import dbWriteThroughput from '@root/assets/images/blog/500k-guaranteed-iot-device-commands-per-minute/db-write-throughput.webp';
 import dbWriteIops from '@root/assets/images/blog/500k-guaranteed-iot-device-commands-per-minute/db-write-iops.webp';
 import dbWriteLatency from '@root/assets/images/blog/500k-guaranteed-iot-device-commands-per-minute/db-write-latency.webp';
@@ -90,7 +91,7 @@ The partner set the fleet and both command rates, so what the cluster had to car
 | Per device, per cycle | 1 telemetry message and 1 two-way command |
 | Telemetry delivery | MQTT QoS 0, 21 metric keys per message |
 | Command delivery | MQTT QoS 1, persistent RPC |
-| Duration | 1 hour at each rate |
+| Duration | 1 hour at each rate, 55 minutes of it at full rate |
 
 </BlogCallout>
 
@@ -128,7 +129,7 @@ The count that matters is not the connections. Every device behind a gateway is 
 
 That is also why the monolith had to come apart. In a monolith node the core and the rule engine share one process and one set of resources, so growing one grows the other whether it needs it or not. Here only the core needed it, and it went from three instances to six. The rule engine was comfortable at three and stayed there. The result is the cluster below, two nodes in each of three zones, with the core and the rule engine running as separate services.
 
-<div style={{maxWidth: '760px', margin: '32px auto', overflowX: 'auto'}} tabIndex={0} role="region" aria-label="Cluster layout across three availability zones"><div style={{minWidth: '720px'}}><Fragment set:html={clusterSvg} /></div></div>
+<BlogDiagram src={clusterSvg} alt="Benchmark cluster across three availability zones. 100,000 MQTT gateway connections reach a Network Load Balancer in front of a VPC with three availability zones. Each zone has two r8g.xlarge nodes, each running one MQTT transport, one core and one Valkey pod, plus one rule engine and one Kafka broker per zone. A Multi-AZ RDS PostgreSQL instance sits behind the cluster." maxWidth={760} />
 
 Splitting them bought more than the right instance counts. Each service is now scaled, restarted and sized on its own, neither one competes with the other for CPU or heap, and taking one side down for a rolling update leaves the other serving traffic. Every tier is spread across three availability zones as well, so losing a zone costs a share of capacity rather than the cluster, and that cross-zone cost sits inside the latency figures above.
 
@@ -136,7 +137,7 @@ Splitting them bought more than the right instance counts. Each service is now s
 
 Persistent RPC (remote procedure call) is what stands behind the guarantee. A command is a row in the database before it is sent anywhere, and every step of its lifecycle is written down too. A command delivered to a gateway at MQTT QoS 1 moves through QUEUED, SENT, DELIVERED and SUCCESSFUL, which is one insert and three updates. At half a million commands a minute that is **two million row writes a minute**.
 
-<div style={{margin: '32px 0', overflowX: 'auto'}} tabIndex={0} role="region" aria-label="Persistent RPC lifecycle: two-way call at MQTT QoS 1"><div style={{minWidth: '720px'}}><Fragment set:html={rpcTwoWayQos1Svg} /></div></div>
+<BlogDiagram src={rpcTwoWayQos1Svg} alt="Persistent RPC lifecycle, two-way call at MQTT QoS 1. A command is QUEUED, then SENT on publish, DELIVERED on the QoS 1 acknowledgement, and SUCCESSFUL when the device replies without an error. A delivery timeout either re-sends the command while retries remain or ends in FAILED. A reply that carries an error also ends in FAILED. EXPIRED is reached from any non-terminal state when expirationTime elapses." />
 
 One improvement in the platform had to be in place before a run at this scale was possible. A separate synchronous write per state was fine while commands were occasional, a firmware trigger or a setpoint change, which is what persistent RPC was built for. At this rate it is not, because every write was committed on the core service's device-actor thread, and that thread waits for the commit instead of doing the rest of the work those devices need.
 
@@ -148,15 +149,15 @@ The benchmark used the longest lifecycle of the four that persistent RPC support
 
 **Two-way call at QoS 0.** There is no acknowledgement and there are no retries, so SENT is never recorded. The device reply is the only confirmation that the device received the command.
 
-<div style={{margin: '32px 0', overflowX: 'auto'}} tabIndex={0} role="region" aria-label="Persistent RPC lifecycle: two-way call at MQTT QoS 0"><div style={{minWidth: '720px'}}><Fragment set:html={rpcTwoWayQos0Svg} /></div></div>
+<BlogDiagram src={rpcTwoWayQos0Svg} alt="Persistent RPC lifecycle, two-way call at MQTT QoS 0. A command is QUEUED, then DELIVERED once the write completes, and SUCCESSFUL when the device replies without an error. SENT and TIMEOUT do not occur at QoS 0. A reply that carries an error ends in FAILED, and EXPIRED is reached when expirationTime elapses." />
 
 **One-way delivery at QoS 1.** No reply is expected, so DELIVERED is the terminal state, and it means the device, or the gateway that serves it, acknowledged the publish.
 
-<div style={{margin: '32px 0', overflowX: 'auto'}} tabIndex={0} role="region" aria-label="Persistent RPC lifecycle: one-way delivery at MQTT QoS 1"><div style={{minWidth: '720px'}}><Fragment set:html={rpcOneWayQos1Svg} /></div></div>
+<BlogDiagram src={rpcOneWayQos1Svg} alt="Persistent RPC lifecycle, one-way delivery at MQTT QoS 1. A command is QUEUED, then SENT on publish, and DELIVERED on the QoS 1 acknowledgement, which is terminal. A delivery timeout either re-sends the command while retries remain or ends in FAILED. EXPIRED is reached when expirationTime elapses." />
 
 **One-way delivery at QoS 0.** The shortest lifecycle. DELIVERED means the platform finished writing to the socket, not that the device has the command.
 
-<div style={{margin: '32px 0', overflowX: 'auto'}} tabIndex={0} role="region" aria-label="Persistent RPC lifecycle: one-way delivery at MQTT QoS 0"><div style={{minWidth: '720px'}}><Fragment set:html={rpcOneWayQos0Svg} /></div></div>
+<BlogDiagram src={rpcOneWayQos0Svg} alt="Persistent RPC lifecycle, one-way delivery at MQTT QoS 0. A command is QUEUED, then DELIVERED once the platform finishes writing to the socket, which is terminal. SENT and TIMEOUT do not occur at QoS 0. A failed write ends in FAILED, and EXPIRED is reached when expirationTime elapses." />
 
 ## What happened inside the two runs?
 
