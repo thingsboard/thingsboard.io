@@ -2,9 +2,13 @@ import {
 	BLOCK_ID_ATTR,
 	BUTTON_ID_ATTR,
 	BUTTON_ID_PATTERN,
+	BUTTON_SELECTOR,
+	HIDDEN_TEXT_SELECTOR,
 	MAX_BUTTON_ID,
+	REGION_DIALOG_ATTR,
 	buttonId,
 	formId,
+	kindOf as kindFrom,
 	type SourceKind,
 } from '@util/button-id';
 import { hasMarketingConsent } from '@util/consent';
@@ -15,11 +19,7 @@ export type ClickSource = Record<(typeof SOURCE_KEYS)[number], string>;
 
 const CARRIES_SOURCE: SourceKind[] = ['cloud_signup', 'cloud_signin', 'license', 'contact'];
 
-const CANDIDATES =
-	'a[href], area[href], [data-cloud-auth], [data-contact-modal-open], [data-tb-contact], .plan-card-cta[data-plan-id]';
-const REGION_DIALOG = 'dialog[data-cloud-dialog]';
-const HIDDEN_TEXT = '.ui-sr, .sr-only, .visually-hidden, [aria-hidden="true"]';
-const CONTACT_PATH = /^\/contact-us\/?$/;
+const REGION_DIALOG = `dialog[${REGION_DIALOG_ATTR}]`;
 const MAX_PAGE = 200;
 
 let lastClicked: ClickSource | null = null;
@@ -47,26 +47,22 @@ function readArrival(): ClickSource | null {
 	return source;
 }
 
-function kindOf(el: HTMLElement): SourceKind | null {
-	if (el.matches('[data-cloud-auth]'))
-		return el.dataset.cloudAuth === 'signin' ? 'cloud_signin_open' : 'cloud_signup_open';
-	if (el.matches('[data-contact-modal-open], [data-tb-contact]')) return 'contact';
-	if (el.matches('.plan-card-cta[data-plan-id]')) return 'license';
-	if (!(el instanceof HTMLAnchorElement || el instanceof HTMLAreaElement)) return null;
-	if (isSignUpLink(el)) {
-		if (el.hostname.startsWith('license.')) return 'license';
-		return el.pathname.startsWith('/login') ? 'cloud_signin' : 'cloud_signup';
-	}
-	if (el.getAttribute('href')?.startsWith('#') || CONTACT_PATH.test(window.location.pathname)) return null;
-	return el.origin === window.location.origin && CONTACT_PATH.test(el.pathname) ? 'contact' : null;
-}
+const kindOf = (el: HTMLElement): SourceKind | null =>
+	kindFrom(
+		{
+			attr: (name) => el.getAttribute(name),
+			hasClass: (name) => el.classList.contains(name),
+			link: el instanceof HTMLAnchorElement || el instanceof HTMLAreaElement ? el : null,
+		},
+		window.location
+	);
 
 const blockOf = (el: Element) => el.closest(`[${BLOCK_ID_ATTR}]`)?.getAttribute(BLOCK_ID_ATTR) || undefined;
 
 function textOf(el: HTMLElement): string {
 	if (el instanceof HTMLInputElement) return el.value;
 	const copy = el.cloneNode(true) as HTMLElement;
-	copy.querySelectorAll(HIDDEN_TEXT).forEach((node) => node.remove());
+	copy.querySelectorAll(HIDDEN_TEXT_SELECTOR).forEach((node) => node.remove());
 	return copy.textContent?.trim() || el.getAttribute('aria-label') || '';
 }
 
@@ -87,7 +83,9 @@ function withoutSource(href: string, add = ''): string {
 	const hashAt = href.indexOf('#');
 	const path = hashAt < 0 ? href : href.slice(0, hashAt);
 	const hash = hashAt < 0 ? '' : href.slice(hashAt);
-	const [base, query = ''] = path.split('?', 2);
+	const queryAt = path.indexOf('?');
+	const base = queryAt < 0 ? path : path.slice(0, queryAt);
+	const query = queryAt < 0 ? '' : path.slice(queryAt + 1);
 	const kept = query.split('&').filter((part) => part && !/^tb_(page|button)(=|$)/.test(part));
 	if (add) kept.push(add);
 	return base + (kept.length > 0 ? `?${kept.join('&')}` : '') + hash;
@@ -97,7 +95,7 @@ const withSource = (href: string, source: ClickSource) => withoutSource(href, to
 
 function onClick(event: Event) {
 	if (event.type === 'auxclick' && (event as MouseEvent).button !== 1) return;
-	const el = event.target instanceof Element ? event.target.closest<HTMLElement>(CANDIDATES) : null;
+	const el = event.target instanceof Element ? event.target.closest<HTMLElement>(BUTTON_SELECTOR) : null;
 	const kind = el && kindOf(el);
 	if (!el || !kind) return;
 

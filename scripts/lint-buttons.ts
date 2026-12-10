@@ -34,11 +34,14 @@ import {
 	BLOCK_ID_ATTR,
 	BUTTON_ID_ATTR,
 	BUTTON_ID_PATTERN,
+	REGION_DIALOG_ATTR,
 	buttonId,
 	formId,
+	isHiddenText,
+	kindOf as kindFrom,
+	type ElementFacts,
 	type SourceKind,
 } from '../src/util/button-id.ts';
-import { isSignUpLink } from '../src/util/sign-up-links.ts';
 
 const rootArg = process.argv.indexOf('--root');
 const ROOT = rootArg > 0 ? process.argv[rootArg + 1] : 'dist';
@@ -47,7 +50,6 @@ if (!ROOT) {
 	process.exit(2);
 }
 const ORIGIN = 'https://thingsboard.io';
-const CONTACT_PATH = /^\/contact-us\/?$/;
 // Matches the built script name and the dev server's.
 const UTM_SCRIPT = /UtmTracker\.astro[_?]/;
 const INLINE_WRAPPERS = new Set(['strong', 'em', 'b', 'i', 'u', 'span', 'code', 'mark', 'small']);
@@ -80,33 +82,23 @@ function closest(node: Node, test: (candidate: Node) => boolean): Node | null {
 	return null;
 }
 
-const hiddenFromSight = (node: Node) =>
-	classes(node).some((name) => ['ui-sr', 'sr-only', 'visually-hidden'].includes(name)) ||
-	node.attribs?.['aria-hidden'] === 'true';
+const facts = (node: Node): ElementFacts => ({
+	attr: (name) => node.attribs?.[name],
+	hasClass: (name) => classes(node).includes(name),
+});
 
 function textOf(node: Node): string {
 	if (node.type === 'text') return node.data ?? '';
 	return (node.children ?? [])
-		.filter((child) => !(isTag(child) && hiddenFromSight(child)))
+		.filter((child) => !(isTag(child) && isHiddenText(facts(child))))
 		.map(textOf)
 		.join('');
 }
 
 function kindOf(el: Node, page: string): SourceKind | null {
-	const attrs = el.attribs ?? {};
-	if ('data-cloud-auth' in attrs)
-		return attrs['data-cloud-auth'] === 'signin' ? 'cloud_signin_open' : 'cloud_signup_open';
-	if ('data-contact-modal-open' in attrs || 'data-tb-contact' in attrs) return 'contact';
-	if (classes(el).includes('plan-card-cta') && 'data-plan-id' in attrs) return 'license';
-	if ((el.name !== 'a' && el.name !== 'area') || !attrs.href) return null;
-	if (!URL.canParse(attrs.href, ORIGIN + page)) return null;
-	const url = new URL(attrs.href, ORIGIN + page);
-	if (isSignUpLink(url)) {
-		if (url.hostname.startsWith('license.')) return 'license';
-		return url.pathname.startsWith('/login') ? 'cloud_signin' : 'cloud_signup';
-	}
-	if (attrs.href.startsWith('#') || CONTACT_PATH.test(page)) return null;
-	return url.origin === ORIGIN && CONTACT_PATH.test(url.pathname) ? 'contact' : null;
+	const href = el.name === 'a' || el.name === 'area' ? el.attribs?.href : undefined;
+	const link = href && URL.canParse(href, ORIGIN + page) ? new URL(href, ORIGIN + page) : null;
+	return kindFrom({ ...facts(el), link }, { origin: ORIGIN, pathname: page });
 }
 
 const LOOKS_LIKE_BUTTON = /(^|[-_])(btn|button|cta)([-_]|$)/;
@@ -169,7 +161,7 @@ for (const file of walkHtml(ROOT)) {
 		}
 		if (isTag(node)) {
 			const kind = kindOf(node, page);
-			const inRegionDialog = closest(node, (el) => el.name === 'dialog' && 'data-cloud-dialog' in (el.attribs ?? {}));
+			const inRegionDialog = closest(node, (el) => el.name === 'dialog' && REGION_DIALOG_ATTR in (el.attribs ?? {}));
 			// Inside the region dialog a link reports the button that opened the dialog, so it needs no ID.
 			if (kind && !(inRegionDialog && kind.startsWith('cloud_'))) {
 				const attrs = node.attribs ?? {};
