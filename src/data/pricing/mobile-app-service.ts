@@ -55,6 +55,25 @@ export const MOBILE_APP_SERVICE_WITHOUT_SUBSCRIPTION =
 	'ThingsBoard version and store requirements and publish it once to both stores. ' +
 	'To keep it working after that, add the monthly subscription.';
 
+/* Short copy for the /products/mobile/ section. The FAQ keeps the full wording above. */
+
+/** "$1 000 setup + $99 /month", for the two-path band and the section's price pill. */
+export const MOBILE_APP_SERVICE_PRICE_SHORT = `${usd(s.setupFeeUsd)} setup + ${usd(s.monthlyUsd)} /month`;
+
+export const MOBILE_APP_SERVICE_STEPS = [
+	{ title: 'You send', text: 'your branding and access to your store accounts' },
+	{ title: 'We build and publish', text: 'first release in 2–3 weeks' },
+	{ title: 'We keep it current', text: 'with every ThingsBoard release, store requirement and security fix' },
+];
+
+export const MOBILE_APP_SERVICE_WITHOUT_SUBSCRIPTION_SHORT = `The installed app keeps working, but we stop publishing new builds, so it can fall behind ThingsBoard and store updates. A one-off update costs ${usd(s.setupFeeUsd)}.`;
+
+export const MOBILE_APP_SERVICE_REQUIREMENTS = [
+	`ThingsBoard ${s.minTbVersion} or later, with the mobile app configured in Mobile Center`,
+	'On ThingsBoard Cloud, a plan that includes white-labeling: Pilot or higher',
+	'Your own Apple Developer and Google Play developer accounts',
+];
+
 export const MOBILE_APP_SERVICE_PAGE = '/products/mobile/#white-labeled-app-service';
 
 type FaqProduct = 'cloud' | 'self-managed' | 'private-cloud';
