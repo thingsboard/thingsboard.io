@@ -60,10 +60,15 @@ function decodeEntity(entity: string): string {
 function toPlainText(html: string): string {
 	return html
 		// Tags become spaces, not nothing — '</p><p>' must not fuse adjacent
-		// words; the whitespace collapse below normalizes the spacing.
+		// words; the whitespace collapse below normalizes the spacing, and the
+		// two replaces after it drop the space a tag leaves next to punctuation
+		// ('</a>.' → 'link .', '(<a>' → '( link'). Punctuation must end a word
+		// there, so ' .env' or ' .NET' keep their space.
 		.replace(/<[^>]+>/g, ' ')
 		.replace(/&#?[a-z0-9]+;/gi, decodeEntity)
 		.replace(/\s+/g, ' ')
+		.replace(/ ([,.;:!?)])(?=[\s,.;:!?)]|$)/g, '$1')
+		.replace(/\( /g, '(')
 		.trim();
 }
 
