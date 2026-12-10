@@ -1,4 +1,4 @@
-import { mobileAppServiceFaqCategory } from '@data/pricing/mobile-app-service';
+import { MOBILE_APP_SERVICE, MOBILE_APP_SERVICE_NAME, mobileAppServiceFaqCategory, usd } from '@data/pricing/mobile-app-service';
 import type { FaqCategory } from '../types';
 
 export const tbPrivateCloudFaq: FaqCategory[] = [
@@ -201,7 +201,7 @@ export const tbPrivateCloudFaq: FaqCategory[] = [
                                 <li>Optional add-ons:
                                     <ul>
                                         <li>Dev/Test environment - $299/month</li>
-                                        <li>Mobile App as a Service - $99/month + one-time $1&nbsp;000 setup fee</li>
+                                        <li>${MOBILE_APP_SERVICE_NAME} - ${usd(MOBILE_APP_SERVICE.monthlyUsd)}/month + one-time ${usd(MOBILE_APP_SERVICE.setupFeeUsd)} setup fee</li>
                                     </ul>
                                 </li>
                             </ul>

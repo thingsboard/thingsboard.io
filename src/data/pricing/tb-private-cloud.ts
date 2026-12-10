@@ -1,5 +1,5 @@
 import type { PrivateCloudData, AddOnItem } from './types';
-import { MOBILE_APP_SERVICE_NAME } from './mobile-app-service';
+import { MOBILE_APP_SERVICE, MOBILE_APP_SERVICE_NAME, mobileAppServiceFaqId } from './mobile-app-service';
 
 import edgeIcon from '../../assets/pricing/edge-add-on-icon.svg?raw';
 import trendzIcon from '../../assets/pricing/trendz-add-on-icon.svg?raw';
@@ -198,11 +198,11 @@ export const tbPrivateCloudAddOns: AddOnItem[] = [
 		name: MOBILE_APP_SERVICE_NAME,
 		description: 'Native app maintained by the ThingsBoard team for you',
 		icon: mobileIcon,
-		priceUsd: 99,
+		priceUsd: MOBILE_APP_SERVICE.monthlyUsd,
 		period: '/month',
-		setupFee: 1000,
+		setupFee: MOBILE_APP_SERVICE.setupFeeUsd,
 		unit: 'app',
-		faqId: 'tb-private-cloud-what-is-included-in-the-white-labeled-mobile-app-add-on',
+		faqId: mobileAppServiceFaqId('private-cloud', 'included'),
 		faqTooltip:
 			'Launch a client-ready mobile app under your brand \u2014 your name, logo, colors, and a fully polished look & feel \u2014 so customers experience your product, not a third-party app.',
 	},

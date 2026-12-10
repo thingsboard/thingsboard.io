@@ -439,7 +439,7 @@ export function initTbPaygCalc() {
 			msg += `\nAdd-ons:\n`;
 			if (edgeCost > 0) msg += `- Edge Computing: ${fmt(edgeCost)} (${fmtN(state.addons.edge.count)} instances)\n`;
 			if (trendzCost > 0) msg += `- Trendz Analytics: ${fmt(trendzCost)}\n`;
-			if (mobileCost > 0) msg += `- ${MOBILE_NAME}: ${fmt(mobileCost)} (${fmtN(state.addons.mobile.count)} apps, plus ${fmt(SM_PLANS.mobileAppSetup)} one-time setup per app)\n`;
+			if (mobileCost > 0) msg += `- ${MOBILE_NAME}: ${fmt(mobileCost)} (${fmtN(state.addons.mobile.count)} ${state.addons.mobile.count === 1 ? 'app' : 'apps'}, plus ${fmt(SM_PLANS.mobileAppSetup)} one-time setup per app)\n`;
 		}
 		msg += `\nTotal Monthly Cost: ${fmt(total)}`;
 		return msg;

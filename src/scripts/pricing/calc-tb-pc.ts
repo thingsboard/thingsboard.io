@@ -10,7 +10,7 @@ import {
 	type CalculatorType,
 } from '@root/scripts/pricing/calc-analytics';
 import { createRenderScheduler } from '@root/scripts/pricing/render-scheduler';
-import { MOBILE_APP_SERVICE_NAME as MOBILE_NAME } from '@data/pricing/mobile-app-service';
+import { MOBILE_APP_SERVICE, MOBILE_APP_SERVICE_NAME as MOBILE_NAME } from '@data/pricing/mobile-app-service';
 import { bindModalDialog } from '@util/modal-dialog';
 
 declare function sliderProgress(slider: HTMLInputElement): void;
@@ -24,8 +24,8 @@ declare function initAllSliders(root?: HTMLElement | Document): void;
 const PLANS_DATA = {
 	enterpriseBytesPerDataPoint: 36,
 	extraStorageCostPerGB: 0.5,
-	mobileApp: 99,
-	mobileAppSetup: 1000,
+	mobileApp: MOBILE_APP_SERVICE.monthlyUsd,
+	mobileAppSetup: MOBILE_APP_SERVICE.setupFeeUsd,
 	plans: [
 		{ name: 'Launch', price: 1499, includedDevices: 5000, maxMsgPerMin: 50000, storage: 512, extraDevicePrice: 0.1, database: 'NoSQL', replicationFactor: 3, bytesPerDataPoint: 30, devQaExtraInstancePrice: 300, edgeMonthPrice: 249, edgeInstancesIncluded: 10, extraEdgePrice: 39, trendzMonthPrice: 449, trendzExtraDevicePrice: 0.03 },
 		{ name: 'Growth', price: 2199, includedDevices: 25000, maxMsgPerMin: 100000, storage: 1024, extraDevicePrice: 0.09, database: 'NoSQL', replicationFactor: 3, bytesPerDataPoint: 30, devQaExtraInstancePrice: 300, edgeMonthPrice: 379, edgeInstancesIncluded: 20, extraEdgePrice: 39, trendzMonthPrice: 659, trendzExtraDevicePrice: 0.03 },
