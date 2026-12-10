@@ -17,6 +17,12 @@ export const CE_FULL_VER = '4.3.1.9';
 export const SOURCE_AVAILABLE_FROM_VER = '4.4';
 
 /**
+ * Last Community Edition release line. It and every earlier release stay under Apache 2.0.
+ * A policy boundary, not a release pointer — it does not move with each release.
+ */
+export const CE_LAST_VER = '4.3';
+
+/**
  * First Community Edition release that can register a deployment for the Community Grant Program.
  * A policy boundary, not a release pointer — it does not move with each release.
  */
