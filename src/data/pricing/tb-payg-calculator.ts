@@ -1,3 +1,5 @@
+import { MOBILE_APP_SERVICE } from './mobile-app-service';
+
 // Plan data for the On-premises subscription (PAYG) calculator. The modal's markup
 // (`TbPaygCalculator.astro`) renders the slider from it at build time, and the lazy
 // calculator script (`calc-tb-payg.ts`) prices from it, so the two can't drift apart.
@@ -8,7 +10,7 @@
 // free plan's add-on/instance policy is undefined — every recommendation
 // stays purchasable through the license portal CTA.
 export const SM_PLANS = {
-	mobileApp: 99, mobileAppSetup: 1000,
+	mobileApp: MOBILE_APP_SERVICE.monthlyUsd, mobileAppSetup: MOBILE_APP_SERVICE.setupFeeUsd,
 	plans: [
 		{ name: 'Pilot', price: 99, includedDevices: 100, includedProdInstances: 1, extraProdInstancePrice: 100, edgeMonthPrice: 19, edgeInstancesIncluded: 1, extraEdgePrice: 39, trendzMonthPrice: 29, wl: true, productId: 'b5a35ce0-f5ea-11f0-8e58-abbac8d0a38a', planId: '87f3b1e0-f5eb-11f0-8e58-abbac8d0a38a' },
 		{ name: 'Startup', price: 299, includedDevices: 500, includedProdInstances: 2, extraProdInstancePrice: 100, edgeMonthPrice: 49, edgeInstancesIncluded: 2, extraEdgePrice: 39, trendzMonthPrice: 89, wl: true, productId: 'b5a35ce0-f5ea-11f0-8e58-abbac8d0a38a', planId: 'b8ad2500-f5eb-11f0-8e58-abbac8d0a38a' },

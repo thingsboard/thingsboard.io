@@ -1,4 +1,11 @@
 import type { AddOnItem, PlanCard, PromoHeroData, SelfManagedData } from './types';
+import {
+	MOBILE_APP_SERVICE,
+	MOBILE_APP_SERVICE_CARD_DESCRIPTION,
+	MOBILE_APP_SERVICE_CARD_TOOLTIP,
+	MOBILE_APP_SERVICE_NAME,
+	mobileAppServiceFaqId,
+} from './mobile-app-service';
 
 import edgeIcon from '../../assets/pricing/edge-add-on-icon.svg?raw';
 import trendzIcon from '../../assets/pricing/trendz-add-on-icon.svg?raw';
@@ -225,15 +232,15 @@ export const tbSelfManagedAddOns: AddOnItem[] = [
 	},
 	{
 		id: 'sm-mobile',
-		name: 'White-labeled Mobile App',
-		description: 'Customizable mobile application',
+		name: MOBILE_APP_SERVICE_NAME,
+		description: MOBILE_APP_SERVICE_CARD_DESCRIPTION,
 		icon: mobileIcon,
-		priceUsd: 99,
+		priceUsd: MOBILE_APP_SERVICE.monthlyUsd,
 		period: '/month',
-		setupFee: 1000,
-		faqId: 'pe-pay-as-you-go-what-is-included-in-the-white-labeled-mobile-app-add-on',
-		faqTooltip:
-			'Launch a client-ready mobile app under your brand \u2014 your name, logo, colors, and a fully polished look & feel \u2014 so customers experience your product, not a third-party app.',
+		setupFee: MOBILE_APP_SERVICE.setupFeeUsd,
+		unit: 'app',
+		faqId: mobileAppServiceFaqId('self-managed', 'included'),
+		faqTooltip: MOBILE_APP_SERVICE_CARD_TOOLTIP,
 	},
 ];
 
