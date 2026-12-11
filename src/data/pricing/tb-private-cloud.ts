@@ -2,8 +2,8 @@ import type { PrivateCloudData, AddOnItem } from './types';
 import {
 	MOBILE_APP_SERVICE,
 	MOBILE_APP_SERVICE_CARD_DESCRIPTION,
-	MOBILE_APP_SERVICE_NAME,
 	MOBILE_APP_SERVICE_CARD_TOOLTIP,
+	MOBILE_APP_SERVICE_NAME,
 	mobileAppServiceFaqId,
 } from './mobile-app-service';
 

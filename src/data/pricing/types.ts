@@ -121,7 +121,7 @@ export interface AddOnItem {
 	/** One-time fee, shown before the monthly price: "$1 000 setup + $99 /month". */
 	setupFee?: number;
 	setupFeeCurrency?: string;
-	/** What the price is counted in, e.g. 'app': "per app" on a line under the price. */
+	/** What the price is counted in, e.g. 'app': "per app" after the price. */
 	unit?: string;
 	period?: string;
 	description?: string;
