@@ -68,8 +68,8 @@ const guideItems = (prefix: string, { isPE = false } = {}) => {
 			`${prefix}/multi-tenancy`,
 			`${prefix}/customers`,
 			`${prefix}/users`,
-			`${prefix}/roles`,
 			...(isPE ? [`${prefix}/groups`] : []),
+			`${prefix}/roles`,
 			`${prefix}/tenant-profiles`,
 		],
 	},
@@ -298,9 +298,6 @@ const guideItems = (prefix: string, { isPE = false } = {}) => {
 					{ label: 'Security Settings', slug: `${prefix}/security` },
 					`${prefix}/security/audit-log`,
 					`${prefix}/security/secrets-storage`,
-					// SBOMs are published from 4.4.1. The docs under pe/ describe 4.4, the unified product;
-					// the docs outside pe/ describe 4.3, which has no SBOMs.
-					...(isPE ? [`${prefix}/security/sbom`] : []),
 				],
 			},
 			...(isPE ? [{
@@ -356,6 +353,9 @@ const guideItems = (prefix: string, { isPE = false } = {}) => {
 				label: 'Release Table',
 				slug: `${prefix.replace('/user-guide', '/releases')}/releases-table`,
 			},
+			// SBOMs are published from 4.4.1. The docs under pe/ describe 4.4, the unified product;
+			// the docs outside pe/ describe 4.3, which has no SBOMs.
+			...(isPE ? [`${prefix.replace('/user-guide', '/releases')}/sbom`] : []),
 			`${prefix.replace('/user-guide', '/releases')}/roadmap`,
 		],
 	},
@@ -434,6 +434,15 @@ const installationItems = (prefix: string) => {
 						`${prefix}/installation/azure-microservices`,
 					],
 				},
+				...(isPE
+					? [
+							{
+								label: 'Oracle Cloud',
+								collapsed: true,
+								items: [`${prefix}/installation/oci-microservices`],
+							},
+						]
+					: []),
 				`${prefix}/installation/digital-ocean`,
 			],
 		},
@@ -501,6 +510,7 @@ const apisAndSdksItems = (prefix: string) => [
 		label: 'Device APIs',
 		collapsed: true,
 		items: [
+			`${prefix}/reference/payload-data-types`,
 			{
 				label: 'MQTT API',
 				collapsed: true,
@@ -1961,8 +1971,8 @@ export const paasSidebar: SidebarConfig = [
 					'docs/paas/user-guide/multi-tenancy',
 					'docs/paas/user-guide/customers',
 					'docs/paas/user-guide/users',
-					'docs/paas/user-guide/roles',
 					'docs/paas/user-guide/groups',
+					'docs/paas/user-guide/roles',
 				],
 			},
 			{
@@ -2364,8 +2374,8 @@ export const paasEuSidebar: SidebarConfig = [
 					'docs/paas/eu/user-guide/multi-tenancy',
 					'docs/paas/eu/user-guide/customers',
 					'docs/paas/eu/user-guide/users',
-					'docs/paas/eu/user-guide/roles',
 					'docs/paas/eu/user-guide/groups',
+					'docs/paas/eu/user-guide/roles',
 				],
 			},
 			{
@@ -3992,6 +4002,7 @@ export const licenseSidebar: SidebarConfig = [
 		items: [
 			'docs/license-server/subscription',
 			'docs/license-server/perpetual',
+			'docs/license-server/legacy-licenses',
 			'docs/license-server/instance',
 		],
 	},
@@ -4012,7 +4023,15 @@ export const cliSidebar: SidebarConfig = [
 		label: 'Guides',
 		items: [
 			'docs/cli/guides/start-from-payload',
-			'docs/cli/guides/connect-real-device',
+			{
+				label: 'Connect devices',
+				items: [
+					'docs/cli/guides/connect-devices',
+					'docs/cli/guides/connect-real-device',
+					'docs/cli/guides/connect-through-gateway',
+					'docs/cli/guides/connect-lorawan-lpwan',
+				],
+			},
 			'docs/cli/guides/alarms',
 			'docs/cli/guides/deliver-to-customer',
 			'docs/cli/guides/import-existing-solution',

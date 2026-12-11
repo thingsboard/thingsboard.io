@@ -1,26 +1,22 @@
 import { Steps, Aside } from '@astrojs/starlight/components';
 import DocLink from '@components/DocLink.astro';
-import ImageGallery from '~/components/ImageGallery.astro';
+import ImageGallery from '@components/ImageGallery.astro';
+import ShowFor from '@components/ShowFor.astro';
+import { Products } from '@models/site.models';
 
-A **Role** in ThingsBoard defines a set of permissions — which resources a user can access and which operations they can perform. Roles are never assigned directly to users; they flow through three building blocks:
-
-| Object | What it is |
-|--------|-----------|
-| **Role** | Defines *what* is allowed: resource type + operations |
-| **User Group** | Defines *who* receives the permissions |
-| **Group Permission Entity (GPE)** | The link between a User Group and a Role — ThingsBoard creates it automatically when you assign a role to a user group |
+A **role** defines what a user can do: which resources they can access and which operations they can perform on them. Users never receive roles directly. You assign a role to a **user group**, and every user in that group gets its permissions.
 
 ## Access Control Model
 
-Users do not receive permissions directly. Instead:
-
 <ImageGallery images={[{ src: '/src/assets/schemas/access-control-model.svg', alt: 'Access control model: User belongs to a User Group; the Group Permission Entity (GPE) links it to a Role, and for Group roles also to an Entity Group.', caption: 'A User is a member of a User Group. A Group Permission Entity (GPE) connects the group to a Role — and, for Group roles only, to an Entity Group.' }]} />
 
-Depending on the role type:
-- **Generic role** — applies recursively to all entities within a Tenant or Customer scope.
-- **Group role** — applies strictly to a specific Entity Group.
+| Object | What it is |
+|--------|-----------|
+| **Role** | Defines *what* is allowed: resources and operations |
+| **User Group** | Defines *who* receives the permissions |
+| **Group Permission Entity (GPE)** | Links a user group to a role and, for a Group role, to an entity group. ThingsBoard creates it when you assign a role to a user group |
 
-**Access is denied by default.** A user can only do what an explicitly assigned role permits. There are no deny rules — permissions are purely additive. If a user belongs to multiple user groups, all permissions are combined.
+**Access is denied by default.** A user can only do what their roles allow. If a user belongs to multiple user groups, the permissions of all their roles are combined.
 
 <Aside type="tip">
   A user in both "Read-only Analysts" (Generic — Read on All resources) and "Device Operators" (Group — Write on device group "Floor 1") can read all tenant entities *and* write to devices in "Floor 1". The two permission sets stack.
@@ -31,12 +27,12 @@ Depending on the role type:
 **Authority** defines a user's position in the system hierarchy and determines the maximum capabilities available to that user.
 
 <Aside type="caution">
-Do not confuse **roles** with **authority**. 
-While Roles can define specific set of granted permissions, they cannot apply permissions outside of the user's Authority scope
+Do not confuse **roles** with **authority**. A role defines a set of granted permissions, but it can't grant permissions outside the user's authority.
 </Aside>
 
 ### Levels
 
+<ShowFor product={props.product} show={[Products.PE]}>
 The platform supports three authority levels:
 
 | Authority level  | Description                                      |
@@ -44,157 +40,155 @@ The platform supports three authority levels:
 | SYS_ADMIN        | Assigned to System Administrator users           |
 | TENANT_ADMIN     | Assigned to users on the Tenant level            |
 | CUSTOMER_USER    | Assigned to users on the Customer level          |
+</ShowFor>
+
+<ShowFor product={props.product} show={[Products.PAAS, Products.PAAS_EU]}>
+The platform supports two authority levels for your users:
+
+| Authority level  | Description                                      |
+|------------------|--------------------------------------------------|
+| TENANT_ADMIN     | Assigned to users on the Tenant level            |
+| CUSTOMER_USER    | Assigned to users on the Customer level          |
+</ShowFor>
 
 ### General Behavior
 
 - A user’s authority level is determined at creation time based on where in the hierarchy the user is created.
-- This authority level can be changed by changing Customer level on the Tenant's one and vice versa.
-- You cannot change the authority level for the sysadmin user and neither tenant nor customer user can be elevated to the level of SYS_ADMIN authority.
+- Changing a user's owner with **Change owner** changes their authority: a user moved to a customer becomes `CUSTOMER_USER`, and a user moved to the tenant becomes `TENANT_ADMIN`.
+
+<ShowFor product={props.product} show={[Products.PE]}>
+The System Administrator's authority can't be changed, and no tenant or customer user can be raised to `SYS_ADMIN`.
+</ShowFor>
 
 <Aside type="tip">
-If a user is created at the Customer level, they are assigned with the `CUSTOMER_USER` authority.  
-Even if this user is assigned a role with extended permissions, they will still be restricted by their authority level.
-So, they won't be able to use Rule Chain, Calculated Fields, etc.
+A user created at the Customer level gets the `CUSTOMER_USER` authority. Even with a role that grants extended permissions, they are still limited by that authority: for example, they can't use rule chains or calculated fields.
 </Aside>
 
 ## Role Types
 
 ThingsBoard supports two role types:
 
-| Role type | Scope model                            | Use case                      |
-| --------- | -------------------------------------- | ----------------------------- |
-| Generic   | Recursive within Tenant/Customer scope | Broad administrative access   |
-| Group     | Specific entity group only             | Segmented and isolated access |
+| Role type | Scope                                                        | Use case                      |
+| --------- | ------------------------------------------------------------ | ----------------------------- |
+| Generic   | All entities of the user group's owner and its sub-customers | Broad administrative access   |
+| Group     | The entities of one entity group                             | Segmented and isolated access |
+
+Both the tenant and its customers create roles in **Customers & users &#8702; Roles**. A customer's roles can use fewer resources than the tenant's: see the **Customer roles** column in the [Permissions Reference](#permissions-reference).
 
 ### Generic Role
 
-A **Generic role** defines a set of permissions that applies recursively to all entities within a selected scope: **Tenant**, **Customer**, or **Sub-customer** (including all descendants).
+A **Generic role** applies to all entities within the scope of the user group it is assigned to. The scope is set by the owner of the user group, not by the role:
 
-The scope is **not a property of the role itself** — it is determined by where the role is assigned. The same role assigned to a user group at Tenant level grants tenant-wide access; assigned at Customer level it grants access only within that customer and its sub-customers.
+- assigned to a tenant user group, the role applies to all entities of the tenant;
+- assigned to a customer user group, it applies to the entities of that customer and its sub-customers.
 
-A Generic role is assigned to a user group via a **Group Permission Entity (GPE)**, which records the user group, the role, and the scope level.
+The same role can be assigned to user groups of different owners, and it then grants different access to each. Generic roles don't need entity groups.
 
 <ImageGallery images={[{ src: '/src/assets/schemas/generic-role.svg', alt: 'Generic role scope: Bob (Tenant Admin) sees Device A plus the Customer scope with Devices B and C; Alice (Customer Admin) only sees Devices B and C inside that Customer.', caption: 'The same Generic role behaves differently depending on assignment level. At Tenant level it grants tenant-wide access; at Customer level it is limited to that customer and its sub-customers.' }]} />
-
-**Key characteristics**
-- Scope depends on the assignment level (Tenant or Customer).
-- Does not require entity groups.
-- Applies to all entities within the defined scope.
-- Supports hierarchical customer structures.
 
 #### Create Generic Role
 
 <Steps>
-  1. Navigate to **Customers & users &#8702; Roles**.
-  2. Click **+ Add role**.
-  3. Fill in the **Name** — unique role name
-  4. **Role type** — select **Generic**
-  5. Configure **Permissions**: **Resource** and **Operations**  
-  (At least one permission entry must be specified).
-  6. Click **Add**.
-</Steps>
-
-You can find a description of all available resource types in the <DocLink product={props.product} path='user-guide/roles/#permissions-reference'>permissions table</DocLink>.
-
-#### Assignee Generic Role
-
-To apply a Generic role:
-
-<Steps>
-1. **Tenant level**: Open **Customers & users &#8702; Users &#8702; Groups**  
-or  
-**Customer level**: Open **Customers & users &#8702; Customers &#8702; Manage customer users** item for the desired customer **&#8702; Groups**.
-2. Open group details.
-3. Navigate to **Roles** tab.
-4. Click **Add**.
-5. Select:  
-  &#8226;&#8194;**Role type**: *Generic*  
-  &#8226;&#8194;Choose the created role
+1. Navigate to **Customers & users &#8702; Roles**.
+2. Click **+ Add role**.
+3. Enter a unique **Name** and, optionally, a **Description**.
+4. Set **Role type** to **Generic**.
+5. Under **Permissions**, add an entry for each **Resource** and select its **Allowed** and **Denied** operations.
 6. Click **Add**.
 </Steps>
 
-The role now applies recursively within the group’s scope.
+A Generic role can also deny operations. Its **Denied** operations remove operations that the same role allows, for example **All** operations on **All** resources except **Delete** on **Device**. A denied operation takes effect only within that role: if another role of the user allows the operation, including a Group role (for the entities of its group), access is granted.
+
+The form checks that:
+
+- Each resource can appear in only one entry.
+- Each entry needs at least one allowed or denied operation.
+- An entry's **Allowed** and **Denied** lists can't contain the same operation. **All** in **Allowed** with specific **Denied** operations is fine; **All** in **Denied** can't be combined with any **Allowed** operation.
+- The role needs at least one allowed operation.
+
+See the [Operations Reference](#operations-reference) and the [Permissions Reference](#permissions-reference) for the available operations and resources.
+
+#### Assign Generic Role
+
+<Steps>
+1. Open the user groups:
+   - for your own user groups (the tenant's, or your customer's if you are a customer administrator), **Customers & users &#8702; Users &#8702; Groups**;
+   - for the user groups of a customer you manage, **Customers & users &#8702; Customers**, then the customer's **Manage customer users** item &#8702; **Groups**.
+2. Open the group details.
+3. Go to the **Roles** tab.
+4. Click **Add**.
+5. Set **Role type** to **Generic** and select the role.
+6. Click **Add**.
+</Steps>
+
+The role now applies to all entities in the scope of the group's owner.
 
 ### Group Role
 
-A **Group role** defines permissions for a specific **user group** over a specific **entity group**.
-
-Unlike Generic roles, which apply recursively within a scope, Group roles restrict access strictly to explicitly selected entity groups.
-
-Sharing a group does not transfer ownership. **Create** and **Delete** granted through a Group role only work on groups owned by the user's own customer or its sub-customers, so customer users cannot create or delete entities in a group shared by the tenant. See [Create and Delete require ownership](#create-and-delete-require-ownership).
-
-Assignment is implemented via a **Group Permission Entity (GPE)** that links:
-- User Group
-- Entity Group
-- Group Role (permissions)
-
-This model enables precise, group-level access control without extending permissions beyond the targeted entities.
+A **Group role** grants operations on the entities of one **entity group** to one **user group**. The GPE links the user group, the entity group, and the role, so the permissions don't reach beyond that entity group. Group roles suit controlled access within the same tenant.
 
 <ImageGallery images={[{ src: '/src/assets/schemas/group-role.svg', alt: 'Group role isolation: Building A Admins (Alice) reach only Device A1; Building B Admins (Bob) reach only Device B1. Each User Group is linked through a GPE to its own Device Group.', caption: 'A Group role attaches a User Group to a specific Entity Group via a GPE. Permissions stop at that entity group — Alice cannot reach Building B and Bob cannot reach Building A.' }]} />
 
-**Key characteristics**
-- Requires an entity group.
-- Applies only to selected entities.
-- Enables strong segmentation and isolation.
-- Suitable for controlled access within the same tenant.
-
-#### Quick Share
-
-Every entity group list (Devices, Dashboards, Assets, etc.) has a **Share** icon on each row that opens a one-step sharing dialog — no separate role creation needed for common permission levels:
-
-<Steps>
-1. Navigate to the entity group list (e.g., **Monitor &#8702; Dashboards &#8702; Groups**).
-2. Click the **Share** icon on the desired group row.
-3. Select the **Customer** to share with.
-4. Either enable **All users** or select a specific **user group** within that customer.
-5. Select the **Permission** level:  
-  &#8226;&#8194;**Read** — read-only access (no pre-created role required)  
-  &#8226;&#8194;**Write** — read and write access (no pre-created role required)  
-  &#8226;&#8194;**Other** — select one or more named Group roles you have already created
-6. Click **Share**.
-</Steps>
-
-ThingsBoard creates the GPE automatically. The shared group becomes visible to the selected users with the specified permission level.
-
-| Approach | When to use |
-|----------|------------|
-| **Quick share** (Read / Write) | Sharing a group in one step with no pre-created role |
-| **Quick share** (Other) | Applying a named Group role via the share dialog |
-| **Full role assignment** (via Permissions tab) | Reusable roles shared across multiple groups or complex multi-group setups |
+Sharing a group does not transfer ownership. **Create** and **Delete** granted through a Group role only work on groups owned by the user's own customer or its sub-customers, so customer users cannot create or delete entities in a group shared by the tenant. See [Create and Delete Require Ownership](#create-and-delete-require-ownership).
 
 #### Create Group Role
 
 <Steps>
-  1. Navigate to **Customers & users &#8702; Roles**.
-  2. Click **+ Add role**.
-  3. Fill in the **Name** — unique role name
-  4. **Role type** — select **Group**
-  5. Under **Permissions**, specify required **operations**.
-  (At least one permission entry must be specified).
-  6. Click **Add**.
+1. Navigate to **Customers & users &#8702; Roles**.
+2. Click **+ Add role**.
+3. Enter a unique **Name** and, optionally, a **Description**.
+4. Set **Role type** to **Group**.
+5. Under **Permissions**, select the **Operations** (at least one).
+6. Click **Add**.
 </Steps>
 
-The Group role is now available for assignment to entity groups.
+A Group role has no **Resource**: it applies to the entity type of the group it's assigned to. It can use any operation except **Add to Group**, **Remove from Group**, **Change owner**, **Claim devices**, **Impersonate**, **Assign to Tenant**, and **Invoke**, and it has no **Denied** operations.
 
-#### Assignee Group Role
+#### Assign Group Role
 
 <Steps>
 1. Navigate to the relevant entity type (e.g., **Devices & assets &#8702; Devices &#8702; Groups**).
 2. Open the target entity group details.
 3. Go to the **Permissions** tab.
 4. Click **Add**.
-5. Select:  
-  &#8226;&#8194;The created Group role  
-  &#8226;&#8194;Owner  
-  &#8226;&#8194;Target user group
+5. Select:
+   - **Role** — the Group role;
+   - **User group owner** — the tenant or customer that owns the user group;
+   - **User group** — the target user group.
 6. Click **Add**.
 </Steps>
 
-The role now applies only to that entity group.
+The role now applies only to that entity group. You can also assign it from the user group's **Roles** tab: set **Role type** to **Group**, then select the role, the **Group owner**, and the entity group.
+
+#### Quick Share
+
+Customer, device, asset, entity view, dashboard, edge, and agent group lists have a **Share** icon on each row that opens a one-step sharing dialog — no separate role creation needed for common permission levels. The icon is shown to users with **Create** on **Group Permission** and is active for groups where they have **Share Group**. Don't confuse it with the **Make public** icon, which makes the group public: hover over the row icons to check their tooltips.
+
+<Steps>
+1. Navigate to the entity group list (e.g., **Monitor &#8702; Dashboards &#8702; Groups**).
+2. Click the **Share** icon on the desired group row.
+3. Select the **Customer** to share with. For tenant users, the list also includes the tenant; customer users see their own customer and its sub-customers.
+4. Keep **All users** (default), or clear it and select a **User group** of that customer.
+5. Under **Permissions**, select:  
+  &#8226;&#8194;**Read** (default) — assigns the **Entity Group Read-only User** role (see [Other Built-in Roles](#other-built-in-roles))  
+  &#8226;&#8194;**Write** — assigns the **Entity Group Write User** role: All operations. Shown only if you can edit the group's entities  
+  &#8226;&#8194;**Other** — select one or more named Group roles you have already created
+6. Click **Share**.
+</Steps>
+
+ThingsBoard creates the GPE automatically. The shared group becomes visible to the selected users with the specified permission level.
+
+You can only grant operations you hold on the group: **Write** requires **All**, and **Read** requires every operation of the **Entity Group Read-only User** role. The user group must belong to your own tenant or customer, or to one of its sub-customers.
+
+| Approach | When to use |
+|----------|------------|
+| **Quick Share** (Read / Write) | Sharing a group in one step with no pre-created role |
+| **Quick Share** (Other) | Applying a named Group role via the share dialog |
+| **Full role assignment** (via Permissions tab) | Reusable roles shared across multiple groups or complex multi-group setups |
 
 ## Default User Groups and Roles
 
-ThingsBoard automatically creates two user groups with associated Generic roles when a **Tenant** or **Customer** is created. These defaults give you a working permission structure out of the box.
+When a **Tenant** or **Customer** is created, ThingsBoard creates two user groups with Generic roles. These defaults give you a working permission structure out of the box.
 
 ### Tenant Defaults
 
@@ -210,19 +204,30 @@ ThingsBoard automatically creates two user groups with associated Generic roles 
 | **Customer Administrators** | Customer Administrator (Generic) | All resources — All operations |
 | **Customer Users** | Customer User (Generic) | **Profile** — All operations; **All** resources — Read, RPC Call, Read Credentials, Read Attributes, Read Telemetry |
 
-You can modify these default roles or use them as a starting point when building custom permission structures.
+The **Tenant Administrator** and **Tenant User** roles are system roles shared by all tenants: they don't appear in **Customers & users &#8702; Roles** and can't be edited. To give tenant users different permissions, assign your own roles to these groups or to new user groups.
 
----
+The **Customer Administrator** and **Customer User** roles are shared too. The tenant's pair serves every top-level customer, and each customer owns the pair its sub-customers use. Editing one of them changes the permissions of that user group in every customer that uses it. To change access for one customer only, assign a custom role to its user groups instead.
 
-## Examples
+Each owner also has an **All** user group that contains every user it owns. It has no role of its own.
 
-| Recipe | Role types | What it demonstrates |
-|--------|-----------|---------------------|
-| <DocLink product={props.product} path="recipes/rbac-read-only-analyst" target="_blank">Read-only analyst</DocLink> | Generic | Read-only access to all tenant entities and telemetry |
-| <DocLink product={props.product} path="recipes/rbac-customer-scoped-access" target="_blank">Customer scoped access</DocLink> | Generic | Restrict users to their own customer's data without entity groups |
-| <DocLink product={props.product} path="recipes/rbac-generic-role-scope" target="_blank">Generic role scope</DocLink> | Generic | How the same role grants different access at Tenant vs. Customer level |
-| <DocLink product={props.product} path="recipes/rbac-isolated-device-groups" target="_blank">Isolated device groups</DocLink> | Group | Per-group device access with no cross-access between user groups |
-| <DocLink product={props.product} path="recipes/rbac-smart-buildings" target="_blank">Multi-facility access control</DocLink> | Generic + Group | Supervisors, facility managers, and end users across multiple buildings |
+### Other Built-in Roles
+
+ThingsBoard creates these roles the first time it needs them:
+
+| Role | Type | Created when | Permissions |
+|------|------|--------------|-------------|
+| **Entity Group Read-only User** | Group | A group is shared with **Read** | Read, RPC Call, Read Credentials, Read Attributes, Read Telemetry |
+| **Entity Group Write User** | Group | A group is shared with **Write** | All |
+| **Public User** | Generic | An owner first makes a group <DocLink product={props.product} path='user-guide/groups#make-group-public-or-private'>public</DocLink> | Read on **Dashboard**, **Widgets Bundle**, **Widget Type**, and **Alarm** |
+| **Entity Group Public User** | Group | An owner first makes a group public | Read, RPC Call, Read Attributes, Read Telemetry |
+
+Both public roles belong to the public customer of the group's owner: the tenant's **Public** customer, or a *[Customer] Public* sub-customer for groups a customer makes public. The public customer's **Public Users** group represents anyone who opens a public link.
+
+## Manage Roles
+
+To edit a role, open it in **Customers & users &#8702; Roles**. The changes apply to every user group the role is assigned to. You can't change a role's **Role type** after you create it.
+
+A role that is assigned to any user group can't be deleted. First remove each assignment from the user group's **Roles** tab or the entity group's **Permissions** tab. Assignments of the public roles can't be removed there; make the group private instead.
 
 ## Operations Reference
 
@@ -242,299 +247,373 @@ Each permission entry in a role specifies a resource type and one or more operat
 | **Write Attributes** | Create or update attributes |
 | **Read Telemetry** | Read time-series telemetry data |
 | **Write Telemetry** | Write time-series telemetry data |
-| **Claim Devices** | Claim an unassigned device under the current tenant or customer |
+| **Claim devices** | Claim a tenant-owned device for the user's customer (or a sub-customer) using the device's claiming data, such as its secret key. Only customer users can claim. Reclaiming a device (returning it to the tenant) needs the same operation |
 | **Impersonate** | Log in as another user (applies to the User resource) |
-| **Change Owner** | Transfer an entity's ownership between the tenant and its customers |
+| **Change owner** | Move an entity to another owner: the tenant, a customer, or a sub-customer |
 | **Add to Group** | Add entities to an entity group |
 | **Remove from Group** | Remove entities from an entity group |
 | **Share Group** | Share an entity group with another customer or user group |
 | **Assign to Tenant** | Assign a device to another tenant (applies to the Device resource) |
 | **Read Calculated Field and Alarm Rules** | View calculated fields and alarm rules defined on the entity |
 | **Write Calculated Field and Alarm Rules** | Create or modify calculated fields and alarm rules on the entity |
+| **Invoke** | Send requests to an AI model through the REST API (applies to the AI Model resource). Customer users can invoke only models with **Customer access** enabled |
 
-Permissions are evaluated per resource type — you can grant **Read** on **Device** and **Write** on **Dashboard** as separate entries within the same role.
+Permissions are evaluated per resource type — you can grant **Read** on **Device** and **Write** on **Dashboard** as separate entries within the same role. For each resource, the **Allowed** and **Denied** lists offer only the operations that apply to it: for example, **Profile** offers only **All** and **Write**.
 
-### Create and Delete require ownership
+### Create and Delete Require Ownership
 
 Through a Group role, **Create** and **Delete** apply only when the entity group is owned by the user's own customer or by one of its sub-customers. In every other case, such as a tenant-owned group shared with a customer, or a parent customer's group shared with a sub-customer, users cannot create or delete the group's entities, even when the role grants **All**. No role setting changes this.
 
 **Write**, **Write Attributes**, and **Write Telemetry** have no such restriction and work on the entities of any group shared with the user.
 
-To let customer users create and delete entities, the entities must belong to their customer: keep them in an entity group owned by that customer instead of sharing a tenant-owned group. Existing entities can be moved with the **Change Owner** operation. See <DocLink product={props.product} path="user-guide/customers">Customers</DocLink> for how customer ownership and sub-customers work.
-
----
+To let customer users create and delete entities, the entities must belong to their customer: keep them in an entity group owned by that customer instead of sharing a tenant-owned group. Existing entities can be moved with the **Change owner** operation. See <DocLink product={props.product} path="user-guide/customers">Customers</DocLink> for how customer ownership and sub-customers work.
 
 ## Permissions Reference
 
-The table below lists all available resource types that can be secured using RBAC in ThingsBoard.
+The table below lists all available resource types that can be secured using RBAC in ThingsBoard. The **Customer roles** column shows which resources a customer's roles can use. Resources marked **No** grant customer users nothing, even in a tenant role assigned to a customer user group. Tenant roles can use all of them.
 
 Each resource represents a platform entity or system component that supports permission-based access control. Permissions are configured within roles and determine what operations users are allowed to perform on these resources.
 
-Some actions require permission on more than one resource before they succeed — see [Cross-resource dependencies](#cross-resource-dependencies) below.
+Some actions require permission on more than one resource before they succeed — see [Cross-Resource Dependencies](#cross-resource-dependencies) below.
 
 <table>
   <thead>
   <tr>
     <th>Resource</th>
     <th>Description</th>
+    <th>Customer roles</th>
   </tr>
   </thead>
   <tbody>
 
   <tr>
+    <td><strong>Agent</strong></td>
+    <td>Manage agents (see <DocLink product={props.product} path='user-guide/agents'>Remote Agent</DocLink>). Their applications have no resource of their own and follow the permissions of the agent.</td>
+    <td>No</td>
+  </tr>
+
+  <tr>
+    <td><strong>Agent Application Profile</strong></td>
+    <td>Manage application profiles: reusable application configurations deployed by agents.</td>
+    <td>No</td>
+  </tr>
+
+  <tr>
+    <td><strong>Agent Group</strong></td>
+    <td>Manage groups of agents.</td>
+    <td>No</td>
+  </tr>
+
+  <tr>
+    <td><strong>Agent Profile</strong></td>
+    <td>Manage agent profiles: how a fleet of agents is provisioned and which applications they run.</td>
+    <td>No</td>
+  </tr>
+
+  <tr>
     <td><strong>AI</strong></td>
-    <td>Use configured AI models in platform features, such as the AI rule node.</td>
+    <td>Use the AI Assistant (including creating solutions) and AI dashboard generation. The only operation is <strong>All</strong>.</td>
+    <td>No</td>
   </tr>
 
   <tr>
     <td><strong>AI Model</strong></td>
-    <td>Configure connections to AI providers and their models.</td>
-  </tr>
-
-  <tr>
-    <td><strong>All</strong></td>
-    <td>Grants selected operations across all resources within the assigned scope.</td>
-  </tr>
-
-  <tr>
-    <td><strong>API Key</strong></td>
-    <td>Create and manage personal access tokens for the REST API.<br /><em>Also needs User (Write) — each key is stored on a user account.</em></td>
-  </tr>
-
-  <tr>
-    <td><strong>API Usage State</strong></td>
-    <td>Access API usage statistics and telemetry metrics.</td>
+    <td>Configure connections to AI providers and their models.<br /><em>The <strong>Invoke</strong> operation allows sending requests to a model; customer users get only Invoke, for models with <strong>Customer access</strong> enabled.</em></td>
+    <td>Yes</td>
   </tr>
 
   <tr>
     <td><strong>Alarm</strong></td>
     <td>View and manage platform alarms.<br /><em>Creating an alarm needs Read on its originator entity; setting an assignee needs Read on User.</em></td>
+    <td>Yes</td>
+  </tr>
+
+  <tr>
+    <td><strong>All</strong></td>
+    <td>Grants selected operations across all resources within the assigned scope.</td>
+    <td>Yes</td>
+  </tr>
+
+  <tr>
+    <td><strong>API Key</strong></td>
+    <td>Create and manage personal access tokens for the REST API.<br /><em>Also needs User (Write) — each key is stored on a user account.</em></td>
+    <td>Yes</td>
+  </tr>
+
+  <tr>
+    <td><strong>API Usage State</strong></td>
+    <td>Access API usage statistics and telemetry metrics.</td>
+    <td>No</td>
   </tr>
 
   <tr>
     <td><strong>Asset</strong></td>
     <td>Manage logical IoT entities such as facilities, vehicles, or fields.</td>
+    <td>Yes</td>
   </tr>
 
   <tr>
     <td><strong>Asset Group</strong></td>
     <td>Manage groups of assets for structured access control.</td>
+    <td>Yes</td>
   </tr>
 
   <tr>
     <td><strong>Asset Profile</strong></td>
     <td>Configure shared settings for multiple assets.</td>
+    <td>Yes</td>
   </tr>
 
   <tr>
     <td><strong>Audit Log</strong></td>
     <td>View system activity and user action history.<br /><em>Viewing the log of a specific entity, customer, or user also needs Read on that target.</em></td>
+    <td>Yes</td>
   </tr>
 
   <tr>
     <td><strong>Blob Entity</strong></td>
     <td>Manage stored binary objects used for reporting and dashboard snapshots.</td>
+    <td>Yes</td>
   </tr>
 
   <tr>
     <td><strong>Converter</strong></td>
     <td>Manage uplink and downlink data converters in integrations.</td>
+    <td>No</td>
   </tr>
 
   <tr>
     <td><strong>Customer</strong></td>
     <td>Manage customer entities within the tenant hierarchy.<br /><em>Customer-level white labeling also needs Read on the Customer.</em></td>
+    <td>Yes</td>
   </tr>
 
   <tr>
     <td><strong>Customer Group</strong></td>
     <td>Manage logical groupings of customers.</td>
+    <td>Yes</td>
   </tr>
 
   <tr>
     <td><strong>Dashboard</strong></td>
     <td>Create and manage dashboards and visualizations.</td>
+    <td>Yes</td>
   </tr>
 
   <tr>
     <td><strong>Dashboard Group</strong></td>
     <td>Manage dashboard collections.</td>
+    <td>Yes</td>
   </tr>
 
   <tr>
     <td><strong>Device</strong></td>
     <td>Manage IoT devices, telemetry, attributes, credentials, and RPC interactions.</td>
+    <td>Yes</td>
   </tr>
 
   <tr>
     <td><strong>Device Group</strong></td>
     <td>Manage groups of devices for structured segmentation.</td>
+    <td>Yes</td>
   </tr>
 
   <tr>
     <td><strong>Device Profile</strong></td>
     <td>Configure shared device behavior and settings.</td>
+    <td>Yes</td>
   </tr>
 
   <tr>
     <td><strong>Domain</strong></td>
     <td>Manage the domains used for OAuth 2.0 logins and mobile apps.<br /><em>Linking OAuth 2.0 clients also needs Read on each client.</em></td>
+    <td>Yes</td>
   </tr>
 
   <tr>
     <td><strong>Edge</strong></td>
     <td>Manage ThingsBoard Edge instances.<br /><em>Assigning a rule chain, integration, scheduler event, or entity group to an edge needs Edge (Write) plus Read on the assigned resource.</em></td>
+    <td>Yes</td>
   </tr>
 
   <tr>
     <td><strong>Edge Group</strong></td>
     <td>Manage groups of Edge instances.</td>
+    <td>Yes</td>
   </tr>
 
   <tr>
     <td><strong>Entity View</strong></td>
     <td>Provide limited exposure of device or asset data to customers.</td>
+    <td>Yes</td>
   </tr>
 
   <tr>
     <td><strong>Entity View Group</strong></td>
     <td>Manage grouped entity views.</td>
+    <td>Yes</td>
   </tr>
 
   <tr>
     <td><strong>Group Permission</strong></td>
     <td>Manage RBAC mappings between user groups, roles, and entity groups.<br /><em>Also needs Read on the Role and Write on the user group (and entity group, for group roles).</em></td>
+    <td>Yes</td>
   </tr>
 
   <tr>
     <td><strong>Integration</strong></td>
     <td>Manage external system integrations.</td>
+    <td>No</td>
   </tr>
 
   <tr>
     <td><strong>Mobile App</strong></td>
     <td>Manage mobile application configurations.</td>
+    <td>No</td>
   </tr>
 
   <tr>
     <td><strong>Mobile Bundle</strong></td>
     <td>Manage bundles of mobile applications.<br /><em>Linking OAuth 2.0 clients also needs Read on each client.</em></td>
+    <td>No</td>
   </tr>
 
   <tr>
     <td><strong>Notification</strong></td>
     <td>Manage platform notifications and delivery channels.<br /><em>Targeting specific users or groups also needs Read on User (and the target customer, group, or role).</em></td>
+    <td>No</td>
   </tr>
 
   <tr>
     <td><strong>OAuth 2.0 Client</strong></td>
     <td>Manage OAuth 2.0 client registrations used for login.</td>
+    <td>Yes</td>
   </tr>
 
   <tr>
     <td><strong>OTA Package</strong></td>
     <td>Manage firmware and software update packages for devices.</td>
+    <td>No</td>
   </tr>
 
   <tr>
     <td><strong>Profile</strong></td>
-    <td>Manage personal user profile settings.<br /><em>Write also governs a user's own two-factor authentication setup — without it, 2FA cannot be configured.</em></td>
+    <td>Manage personal user profile settings.<br /><em>Setting up your own two-factor authentication also needs Write.</em></td>
+    <td>Yes</td>
   </tr>
 
   <tr>
     <td><strong>QR Code Widget Setting</strong></td>
     <td>Configure the mobile QR code shown by the related widget.<br /><em>Pointing it at a bundle also needs Read on the Mobile Bundle.</em></td>
+    <td>Yes</td>
   </tr>
 
   <tr>
     <td><strong>Queue</strong></td>
     <td>Manage rule engine processing queues.</td>
+    <td>No</td>
   </tr>
 
   <tr>
     <td><strong>Queue Stats</strong></td>
     <td>View rule engine queue statistics.</td>
+    <td>No</td>
   </tr>
 
   <tr>
     <td><strong>Report</strong></td>
     <td>Generate and manage scheduled reports.<br /><em>Generating a report needs Read on its source dashboard; output is stored as Blob Entities.</em></td>
+    <td>Yes</td>
   </tr>
 
   <tr>
     <td><strong>Report Template</strong></td>
     <td>Manage reusable report configurations.</td>
+    <td>Yes</td>
   </tr>
 
   <tr>
     <td><strong>Resource</strong></td>
     <td>Manage shared resource library files.</td>
+    <td>No</td>
   </tr>
 
   <tr>
     <td><strong>Role</strong></td>
     <td>Manage RBAC roles and permission definitions.<br /><em>A role takes effect once assigned through Group Permission.</em></td>
+    <td>Yes</td>
   </tr>
 
   <tr>
     <td><strong>Rule Chain</strong></td>
     <td>Configure data processing and automation logic.</td>
+    <td>No</td>
   </tr>
 
   <tr>
     <td><strong>Scheduler Event</strong></td>
     <td>Manage scheduled automation events.</td>
+    <td>Yes</td>
   </tr>
 
   <tr>
     <td><strong>Secret</strong></td>
     <td>Manage stored secrets — credentials and tokens referenced by other configurations.</td>
+    <td>No</td>
   </tr>
 
   <tr>
     <td><strong>Task</strong></td>
     <td>View and manage long-running background jobs and bulk operations.</td>
+    <td>Yes</td>
   </tr>
 
   <tr>
     <td><strong>Tenant</strong></td>
     <td>Manage tenant-level configuration and hierarchy.</td>
+    <td>No</td>
   </tr>
 
   <tr>
     <td><strong>User</strong></td>
     <td>Manage user accounts and access settings.</td>
+    <td>Yes</td>
   </tr>
 
   <tr>
     <td><strong>User Group</strong></td>
     <td>Manage user groups for RBAC assignments.</td>
+    <td>Yes</td>
   </tr>
 
   <tr>
     <td><strong>Version Control</strong></td>
     <td>Export and restore ThingsBoard entities using Git-based version control.<br /><em>Acting on the entities also needs their own resource permissions (Read to export, Create/Write to import).</em></td>
+    <td>No</td>
   </tr>
 
   <tr>
     <td><strong>White Labeling</strong></td>
     <td>Configure platform branding and UI customization.<br /><em>Customer-level branding needs Read on the Customer; login branding for a domain needs Read on the Domain.</em></td>
+    <td>Yes</td>
   </tr>
 
   <tr>
     <td><strong>Widget Type</strong></td>
     <td>Manage individual widget definitions in the UI library.</td>
+    <td>Yes</td>
   </tr>
 
   <tr>
-    <td><strong>Widget Bundle</strong></td>
+    <td><strong>Widgets Bundle</strong></td>
     <td>Manage collections of widget types.</td>
+    <td>Yes</td>
   </tr>
 
   </tbody>
 </table>
 
-## Cross-resource dependencies
+## Cross-Resource Dependencies
 
 A single action often touches more than one resource, so a restricted role usually needs more than the one permission it appears to require.
 
@@ -545,7 +624,7 @@ A user whose role grants **All** operations on **All** resources — including t
 A few recurring patterns explain most of them:
 
 - **Entity groups** — to add or remove entities in a group you need the group permission (**Add to Group** / **Remove from Group**) *and* **Read** on each entity.
-- **Ownership** — changing an entity's owner needs the **Change Owner** operation on that entity.
+- **Ownership** — changing an entity's owner needs the **Change owner** operation on that entity.
 - **Referenced entities** — when one object points at another, the role also needs **Read** on what it points to.
 - **Group-based access** — linking a user group to a role (**Group Permission**) also needs **Read** on the **Role** and **Write** on the user group.
 - **Account-attached objects** — objects stored on a user account, such as API keys, also need **Write** on the **User**.
@@ -555,7 +634,6 @@ The table below lists some example actions where ThingsBoard checks a **second**
 | To perform this action | You also need |
 |------------------------|---------------|
 | Create or manage a user's **API Key** | **Write** on **User** |
-| Set up your own **two-factor authentication**, including the enforced setup at sign-in | **Write** on **Profile** |
 | Create or assign an **Alarm** | **Read** on the alarm's originator entity; **Read** on **User** when setting an assignee |
 | Create a **relation** between two entities | **Write** on **both** entities |
 | Create a **calculated field** or **alarm rule** | **Read** on every **Customer**, **Asset**, or **Device** it references |
@@ -567,14 +645,24 @@ The table below lists some example actions where ThingsBoard checks a **second**
 | Configure a **Mobile Bundle** with OAuth 2.0 Clients | **Read** on each **OAuth 2.0 Client** |
 | Configure **login white labeling** for a **Domain** | **Read** on the **Domain** |
 | Configure the **QR code widget** for a **Mobile Bundle** | **Read** on the **Mobile Bundle** |
-| Generate an **AI device dashboard** | **Read**, **Read Attributes**, and **Read Telemetry** on the **Device**, plus **Create** on **Dashboard** |
+| Generate an **AI device dashboard** | **All** on **AI** (tenant users only); **Read**, **Read Attributes**, and **Read Telemetry** on the **Device**; and **Create** on **Dashboard** |
 | Assign a **Role** to a **User Group** (**Group Permission**) | **Read** on the **Role** and **Write** on the **User Group** (and **Entity Group**, for group roles) |
-| **Share** an **Entity Group** | **Write** on the **Entity Group**, **Write** on the target **User Group**, and **Read** on the **Role** |
+| **Share** an **Entity Group** | **Share Group** on the entity group and **Create** on **Group Permission**; with **Other**, **Read** on each role. You can only grant operations you hold on that group (**Write** needs **All**), and only to user groups of your own tenant or customer or its sub-customers |
 | **Add** or **remove** entities in an **Entity Group** | **Add to Group** / **Remove from Group** on the **Entity Group**, and **Read** on each entity |
 | Create a **Device**, **Asset**, **Entity View**, **Customer**, **User**, or **Edge** directly into an **Entity Group** | **Read** on that **Entity Group** |
-| Change an entity's **owner** | **Change Owner** on the entity; assigning it into target groups also needs **Add to Group** |
+| Change an entity's **owner** | **Change owner** on the entity; assigning it into target groups also needs **Add to Group** |
 | Assign a **Rule Chain**, **Integration**, **Scheduler Event**, or **Entity Group** **to an Edge** | **Write** on the **Edge** and **Read** on the assigned resource |
 | View an **Audit Log** for a specific entity, **Customer**, or **User** | **Read** on that entity, **Customer**, or **User** |
 | Manage **White Labeling** at the customer level | **Read** on the **Customer** |
 | Configure **self-registration** with a notification recipient | **Read** on the **Notification** target |
 | **Export** or **import** entities through **Version Control** | **Read** (export) or **Create** / **Write** (import) on each entity's own resource |
+
+## Examples
+
+| Recipe | Role types | What it demonstrates |
+|--------|-----------|---------------------|
+| <DocLink product={props.product} path="recipes/rbac-read-only-analyst" target="_blank">Read-only analyst</DocLink> | Generic | Read-only access to all tenant entities and telemetry |
+| <DocLink product={props.product} path="recipes/rbac-customer-scoped-access" target="_blank">Customer scoped access</DocLink> | Generic | Restrict users to their own customer's data without entity groups |
+| <DocLink product={props.product} path="recipes/rbac-generic-role-scope" target="_blank">Generic role scope</DocLink> | Generic | How the same role grants different access at Tenant vs. Customer level |
+| <DocLink product={props.product} path="recipes/rbac-isolated-device-groups" target="_blank">Isolated device groups</DocLink> | Group | Per-group device access with no cross-access between user groups |
+| <DocLink product={props.product} path="recipes/rbac-smart-buildings" target="_blank">Multi-facility access control</DocLink> | Generic + Group | Supervisors, facility managers, and end users across multiple buildings |
