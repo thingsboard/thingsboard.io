@@ -3,7 +3,7 @@ import {
 	MOBILE_APP_SERVICE,
 	MOBILE_APP_SERVICE_CARD_DESCRIPTION,
 	MOBILE_APP_SERVICE_NAME,
-	MOBILE_APP_SERVICE_TOOLTIP,
+	MOBILE_APP_SERVICE_CARD_TOOLTIP,
 	mobileAppServiceFaqId,
 } from './mobile-app-service';
 
@@ -209,6 +209,6 @@ export const tbPrivateCloudAddOns: AddOnItem[] = [
 		setupFee: MOBILE_APP_SERVICE.setupFeeUsd,
 		unit: 'app',
 		faqId: mobileAppServiceFaqId('private-cloud', 'included'),
-		faqTooltip: MOBILE_APP_SERVICE_TOOLTIP,
+		faqTooltip: MOBILE_APP_SERVICE_CARD_TOOLTIP,
 	},
 ];

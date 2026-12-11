@@ -31,10 +31,11 @@ const s = MOBILE_APP_SERVICE;
 export const usd = (amount: number) => `$${amount.toLocaleString('en-US').replace(/,/g, '\u00A0')}`;
 export const eur = (amount: number) => `\u20AC${amount.toLocaleString('en-US').replace(/,/g, '\u00A0')}`;
 
-/** The add-on card on the pricing page: a short line under the name, and the (i) tooltip. */
 export const MOBILE_APP_SERVICE_CARD_DESCRIPTION = 'Native app built and maintained for you';
-export const MOBILE_APP_SERVICE_TOOLTIP =
+export const MOBILE_APP_SERVICE_CARD_TOOLTIP =
 	'The ThingsBoard team launches a client-ready mobile app under your brand \u2014 your name, logo, colors, and a fully polished look & feel \u2014 so customers experience your product, not a third-party app.';
+export const MOBILE_APP_SERVICE_CALC_TOOLTIP =
+	'Native app maintained by the ThingsBoard team for you. Published under your App Store and Google Play accounts and updated for each ThingsBoard release.';
 
 export const MOBILE_APP_SERVICE_PRICE = `${usd(s.monthlyUsd)} per month plus a one-time ${usd(s.setupFeeUsd)} setup fee`;
 
