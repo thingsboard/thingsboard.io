@@ -1,16 +1,15 @@
 ---
 /**
  * BlogHotspots — a screenshot with numbered dots, each explained in the list below. `x`, `y` and
- * `area`, the part the chosen dot frames, are in percent of the image. `hint` tells readers to click.
+ * `area`, the part the chosen dot frames, are in percent of the image. `hint` is the line above the screenshot.
  */
 import type { ImageMetadata } from 'astro';
 import BlogShot from '@components/Blog/BlogShot.astro';
-import { renderId } from '@util/render-id';
 
 interface Point {
 	x: number;
 	y: number;
-	area?: { left: number; top: number; width: number; height: number };
+	area: { left: number; top: number; width: number; height: number };
 	title: string;
 	text: string;
 }
@@ -31,20 +30,17 @@ const MAX_POINTS = 8;
 if (!points.length || points.length > MAX_POINTS) {
 	throw new Error(`BlogHotspots "${label}": \`points\` needs 1 to ${MAX_POINTS} entries, got ${points.length}`);
 }
-
-const baseId = renderId(Astro.locals, 'hotspots');
 ---
 
-<section class="blog-hotspots" aria-label={label}>
-	{hint && <p class="hint print:hidden">{hint}</p>}
+<div class="blog-hotspots" role="group" aria-label={label}>
+	{hint && <p class="hint">{hint}</p>}
 	<div class="stage">
 		<BlogShot src={src} alt={alt} lightbox={false} />
 		{points.map(({ area }, i) => (
 			<span
 				class="area"
-				style={area && `left:${area.left}%;top:${area.top}%;width:${area.width}%;height:${area.height}%`}
+				style={`left:${area.left}%;top:${area.top}%;width:${area.width}%;height:${area.height}%`}
 				data-current={i === 0 ? '' : undefined}
-				hidden={!area}
 			/>
 		))}
 		{/* a shortcut for the mouse only: the number buttons below do the same for everyone */}
@@ -59,38 +55,41 @@ const baseId = renderId(Astro.locals, 'hotspots');
 			</span>
 		))}
 	</div>
+	{/* explicit roles: Safari drops list semantics with list-style: none and display: contents */}
 	<ol class="list" role="list" style={`--count:${points.length}`}>
 		{points.map((point, i) => (
 			<li class="item" role="listitem" data-current={i === 0 ? '' : undefined}>
-				<button type="button" class="entry" aria-controls={`${baseId}-panel-${i + 1}`}>
+				{/* out of the way until the script runs: a button that does nothing should not take focus or be read */}
+				<button type="button" class="entry" disabled aria-hidden="true">
 					<span class="number">{i + 1}</span>
 					<span class="sr-only">{point.title}</span>
 				</button>
 				{/* the script hides this one with hidden="until-found", so the box styles sit on the child */}
-				<div class="detail" id={`${baseId}-panel-${i + 1}`}>
+				<div class="detail">
 					<div class="detail-box">
-						<span class="item-title" aria-hidden="true">
-							{point.title}
-						</span>
+						<span class="item-title">{point.title}</span>
 						<span class="item-text">{point.text}</span>
 					</div>
 				</div>
 			</li>
 		))}
 	</ol>
-</section>
+</div>
 
 <script>
-	for (const root of document.querySelectorAll<HTMLElement>('.blog-hotspots')) {
+	// the styles for choosing a part are behind the same query, so without it the plain list stays
+	const roots = matchMedia('(scripting: enabled)').matches
+		? document.querySelectorAll<HTMLElement>('.blog-hotspots')
+		: [];
+	for (const root of roots) {
 		const list = root.querySelector<HTMLElement>('.list');
+		const stage = root.querySelector<HTMLElement>('.stage');
 		const dots = Array.from(root.querySelectorAll<HTMLElement>('.dot'));
 		const items = Array.from(root.querySelectorAll<HTMLElement>('.item'));
 		const entries = Array.from(root.querySelectorAll<HTMLButtonElement>('.entry'));
 		const details = Array.from(root.querySelectorAll<HTMLElement>('.detail'));
 		const areas = Array.from(root.querySelectorAll<HTMLElement>('.area'));
-		if (!list || !dots.length || [items, entries, details, areas].some((group) => group.length !== dots.length)) {
-			continue;
-		}
+		if (!list || !stage || !dots.length) continue;
 
 		// "until-found" keeps a closed entry findable with find-in-page; without it the styles hide the text
 		const findable = 'onbeforematch' in root;
@@ -116,6 +115,12 @@ const baseId = renderId(Astro.locals, 'hotspots');
 
 		dots.forEach((dot, index) => dot.addEventListener('click', () => show(index)));
 		entries.forEach((entry, index) => entry.addEventListener('click', () => show(index)));
+		entries.forEach((entry) => {
+			entry.disabled = false;
+			entry.removeAttribute('aria-hidden');
+		});
+		// the button names the entry from here on
+		root.querySelectorAll('.item-title').forEach((title) => title.setAttribute('aria-hidden', 'true'));
 		root.dataset.ready = '';
 		show(0);
 
@@ -124,19 +129,19 @@ const baseId = renderId(Astro.locals, 'hotspots');
 			details.forEach((detail, index) => detail.addEventListener('beforematch', () => show(index)));
 
 			// a closed entry takes no room, so the tallest one is measured to keep one height
-			let measured = '';
+			let measured = 0;
 			const measure = () => {
-				const layout = `${list.offsetWidth} ${getComputedStyle(list).display}`;
-				if (layout === measured) return;
-				measured = layout;
+				const width = list.offsetWidth;
+				if (width === measured) return;
+				measured = width;
 				list.style.removeProperty('--detail-height');
 				details.forEach((detail) => detail.removeAttribute('hidden'));
 				const height = Math.max(...details.map((detail) => detail.offsetHeight));
 				list.style.setProperty('--detail-height', `${height}px`);
 				show(current);
 			};
-			measure();
-			window.addEventListener('resize', measure);
+			// the stage, not the list: measuring changes the list's own height
+			new ResizeObserver(measure).observe(stage);
 		}
 	}
 </script>
@@ -154,6 +159,9 @@ const baseId = renderId(Astro.locals, 'hotspots');
 		position: relative;
 	}
 
+	$row-from: 640px;
+	$dot-shade: rgba(0, 0, 0, 0.35);
+
 	/* fixed colours: the dot sits on a screenshot, which looks the same in both themes */
 	.dot {
 		@include text-xs;
@@ -162,14 +170,13 @@ const baseId = renderId(Astro.locals, 'hotspots');
 		place-items: center;
 		width: 22px;
 		height: 22px;
-		padding: 0;
 		border: 1.5px solid kit.$overlay-light;
 		border-radius: 50%;
 		background: kit.$overlay-dark;
-		box-shadow: 0 2px 8px rgba(0, 0, 0, 0.35);
+		box-shadow: 0 2px 8px $dot-shade;
 		color: kit.$overlay-light;
 		font-weight: $font-weight-bold;
-		transform: translate(-50%, -50%);
+		translate: -50% -50%;
 		cursor: pointer;
 		user-select: none;
 
@@ -182,11 +189,15 @@ const baseId = renderId(Astro.locals, 'hotspots');
 	}
 
 	/* nothing to choose until the script runs: a plain list of cards, as in print */
-	.blog-hotspots:not([data-ready]) :is(.dot, .entry) {
+	.blog-hotspots:not([data-ready]) .dot {
 		pointer-events: none;
 	}
 
 	:global(.blog-content) .list {
+		--number: #{kit.$step-number-size};
+		--item-gap: 12px;
+		--pad: 13px;
+		--edge: 1px;
 		display: grid;
 		grid-template-columns: repeat(2, minmax(0, 1fr));
 		gap: 10px;
@@ -202,32 +213,28 @@ const baseId = renderId(Astro.locals, 'hotspots');
 	:global(.blog-content) .item {
 		position: relative;
 		display: grid;
-		grid-template-columns: 26px 1fr;
-		gap: 12px;
-		box-sizing: border-box;
+		grid-template-columns: var(--number) 1fr;
+		gap: var(--item-gap);
 		margin: 0;
-		padding: 12px 13px;
-		border: 1px solid var(--color-border);
+		padding: 12px var(--pad);
+		border: var(--edge) solid var(--color-border);
 		border-radius: var(--radius-lg);
 		background: var(--color-bg-surface);
 	}
 
 	.entry {
-		width: 26px;
-		height: 26px;
+		width: var(--number);
+		height: var(--number);
 		padding: 0;
 		border: 0;
 		border-radius: 50%;
 		background: none;
 		font: inherit;
-		cursor: pointer;
 	}
 
-	/* the whole card is the button */
-	.entry::after {
-		content: '';
-		position: absolute;
-		inset: 0;
+	/* the open entry cannot be collapsed, so it does not look clickable */
+	.entry:where(:not(:disabled, [aria-disabled='true'])) {
+		cursor: pointer;
 	}
 
 	.entry:focus-visible {
@@ -243,7 +250,6 @@ const baseId = renderId(Astro.locals, 'hotspots');
 		display: grid;
 		gap: 2px;
 		align-content: start;
-		color: var(--color-text);
 	}
 
 	.item-title {
@@ -264,167 +270,159 @@ const baseId = renderId(Astro.locals, 'hotspots');
 		display: none;
 	}
 
-	@mixin interactive {
-		.hint {
-			display: block;
-		}
-
-		/* the frame around the part of the screenshot the chosen dot stands for */
-		.area[data-current]:not([hidden]) {
-			@include kit.ring;
-			position: absolute;
-			display: block;
-			box-sizing: border-box;
-			pointer-events: none;
-		}
-
-		.dot[data-current] {
-			border-color: kit.$overlay-dark;
-			background: kit.$overlay-light;
-			color: kit.$overlay-dark;
-			box-shadow:
-				0 0 0 3px rgba(kit.$overlay-light, 0.75),
-				0 2px 8px 3px rgba(0, 0, 0, 0.35);
-		}
-
-		/* contrast themes drop the shadows and recolour the borders that mark the chosen one */
-		@media (forced-colors: active) {
-			.dot[data-current],
-			.item[data-current] {
-				outline: 2px solid Highlight;
-			}
-		}
-
-		/* the chosen entry is marked by shape too, not colour alone: a filled number, a thicker border */
-		.item:not([data-current]) .number {
-			@include kit.step-number-outline;
-		}
-
-		.detail {
-			box-sizing: border-box;
-			min-height: var(--detail-height, 0);
-		}
-
-		/* room for a row: the chosen entry is open and the rest show their number only */
-		@container (min-width: 640px) {
-			.list {
-				--closed: 54px;
-				--gap: 8px;
-				display: flex;
-				gap: var(--gap);
+	/* on from the first paint, before the script has run */
+	@media screen and (scripting: enabled) {
+		:global(.blog-content) .blog-hotspots {
+			.hint {
+				display: block;
 			}
 
-			/* the text column has the open width in every entry, so it never rewraps and the row keeps one height */
-			.item {
-				flex: 0 0 var(--closed);
-				grid-template-columns: 26px calc(100cqi - (var(--count) - 1) * (var(--closed) + var(--gap)) - 66px);
-				min-width: 0;
-				/* clip, not hidden: a page search must not scroll the card sideways */
-				overflow: clip;
+			/* the whole card is the button */
+			.entry::after {
+				content: '';
+				position: absolute;
+				inset: 0;
 			}
 
-			.item[data-current] {
-				@include chosen;
-				flex-grow: 1;
-			}
-
-			.item:hover {
-				border-color: var(--color-primary);
-			}
-
-			.item:not([data-current]) .detail {
-				opacity: 0;
-			}
-
-			&:not([data-find]) .item:not([data-current]) .detail {
-				visibility: hidden;
-			}
-
-			/* the open entry's text stays selectable */
-			.item[data-current] .entry::after {
-				display: none;
-			}
-
-			@media (prefers-reduced-motion: no-preference) {
-				.item {
-					transition: flex-grow 0.3s ease;
-				}
-			}
-		}
-
-		/* narrower: a row of number buttons, and the chosen entry under it */
-		@container (max-width: 639.98px) {
-			.list {
-				grid-template-columns: repeat(var(--count), minmax(0, 1fr));
-				gap: 8px 6px;
-			}
-
-			.item {
-				display: contents;
-			}
-
-			.entry {
-				position: relative;
-				display: grid;
-				grid-row: 1;
-				place-items: center;
-				width: auto;
-				height: 44px;
-				border: 1px solid var(--color-border);
-				border-radius: var(--radius-lg);
-				background: var(--color-bg-surface);
-			}
-
-			.entry:hover {
-				border-color: var(--color-primary);
-			}
-
-			.item[data-current] .entry {
-				@include chosen;
-			}
-
-			/* all entries share one cell */
-			.detail {
-				grid-area: 2 / 1 / 3 / -1;
-			}
-
-			.detail-box {
-				@include chosen;
-				box-sizing: border-box;
-				height: 100%;
-				padding: 12px 14px;
-				border: 1px solid var(--color-primary);
-				border-radius: var(--radius-lg);
-				background: var(--color-bg-surface);
-			}
-
-			.item:not([data-current]) .detail {
-				opacity: 0;
+			/* the frame around the part of the screenshot the chosen dot stands for */
+			.area[data-current] {
+				@include kit.ring;
+				position: absolute;
+				display: block;
 				pointer-events: none;
 			}
 
-			&:not([data-find]) .item:not([data-current]) .detail {
-				visibility: hidden;
+			.dot[data-current] {
+				border-color: kit.$overlay-dark;
+				background: kit.$overlay-light;
+				color: kit.$overlay-dark;
+				box-shadow:
+					0 0 0 3px rgba(kit.$overlay-light, 0.75),
+					0 2px 8px 3px $dot-shade;
 			}
 
-			/* the entry has no box of its own here, so its button carries the mark */
+			/* contrast themes drop the shadows and recolour the borders that mark the chosen one */
 			@media (forced-colors: active) {
-				.item[data-current] .entry {
+				.dot[data-current],
+				.item[data-current] {
 					outline: 2px solid Highlight;
 				}
 			}
-		}
-	}
 
-	/* on from the first paint where the browser can tell that scripts run, elsewhere once the script has run */
-	@media screen {
-		:global(.blog-content) [data-ready] {
-			@include interactive;
-		}
+			/* the chosen entry is marked by shape too, not colour alone: a filled number, a thicker border */
+			.item:not([data-current]) .number {
+				@include kit.step-number-outline;
+			}
 
-		@media (scripting: enabled) {
-			:global(.blog-content) .blog-hotspots {
-				@include interactive;
+			.detail {
+				min-height: var(--detail-height, 0);
+			}
+
+			/* room for a row: the chosen entry is open and the rest show their number only */
+			@container (min-width: #{$row-from}) {
+				.list {
+					--closed: calc(var(--number) + 2 * (var(--pad) + var(--edge)));
+					--gap: 8px;
+					display: flex;
+					gap: var(--gap);
+				}
+
+				/* the text column has the open width in every entry, so it never rewraps and the row keeps one height */
+				.item {
+					flex: 0 0 var(--closed);
+					grid-template-columns:
+						var(--number)
+						calc(100cqi - (var(--count) - 1) * (var(--closed) + var(--gap)) - var(--closed) - var(--item-gap));
+					min-width: 0;
+					/* clip, not hidden: a page search must not scroll the card sideways */
+					overflow: clip;
+				}
+
+				.item[data-current] {
+					@include chosen;
+					flex-grow: 1;
+				}
+
+				.item:hover {
+					border-color: var(--color-primary);
+				}
+
+				&:not([data-find]) .item:not([data-current]) .detail {
+					visibility: hidden;
+				}
+
+				/* the open entry's text stays selectable */
+				.item[data-current] .entry::after {
+					display: none;
+				}
+
+				@media (prefers-reduced-motion: no-preference) {
+					.item {
+						transition: flex-grow 0.3s ease;
+					}
+				}
+			}
+
+			/* narrower: a row of number buttons, and the chosen entry under it */
+			@container not (min-width: #{$row-from}) {
+				.list {
+					grid-template-columns: repeat(var(--count), minmax(0, 1fr));
+					gap: 8px 6px;
+				}
+
+				.item {
+					display: contents;
+				}
+
+				.entry {
+					position: relative;
+					display: grid;
+					grid-row: 1;
+					place-items: center;
+					width: auto;
+					height: 44px;
+					border: var(--edge) solid var(--color-border);
+					border-radius: var(--radius-lg);
+					background: var(--color-bg-surface);
+				}
+
+				.entry:hover {
+					border-color: var(--color-primary);
+				}
+
+				.item[data-current] .entry {
+					@include chosen;
+				}
+
+				/* all entries share one cell */
+				.detail {
+					grid-area: 2 / 1 / 3 / -1;
+				}
+
+				.detail-box {
+					@include chosen;
+					height: 100%;
+					padding: 12px 14px;
+					border-width: var(--edge);
+					border-style: solid;
+					border-radius: var(--radius-lg);
+					background: var(--color-bg-surface);
+				}
+
+				.item:not([data-current]) .detail {
+					pointer-events: none;
+				}
+
+				&:not([data-find]) .item:not([data-current]) .detail {
+					visibility: hidden;
+				}
+
+				/* the entry has no box of its own here, so its button carries the mark */
+				@media (forced-colors: active) {
+					.item[data-current] .entry {
+						outline: 2px solid Highlight;
+					}
+				}
 			}
 		}
 	}
