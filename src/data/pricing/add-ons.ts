@@ -1,4 +1,5 @@
 import type { AddOnItem } from './types';
+import { MOBILE_APP_SERVICE, MOBILE_APP_SERVICE_NAME, eur, mobileAppServiceFaqId } from './mobile-app-service';
 
 import edgeIcon from '../../assets/pricing/edge-add-on-icon.svg?raw';
 import trendzIcon from '../../assets/pricing/trendz-add-on-icon.svg?raw';
@@ -37,13 +38,14 @@ export const cloudAddOns: { na: AddOnItem[]; eu: AddOnItem[] } = {
 		},
 		{
 			id: 'cloud-mobile',
-			name: 'White-labeled Mobile App',
-			description: 'Customizable mobile application',
+			name: MOBILE_APP_SERVICE_NAME,
+			description: 'Native app maintained by the ThingsBoard team for you',
 			icon: mobileIcon,
-			priceUsd: 99,
+			priceUsd: MOBILE_APP_SERVICE.monthlyUsd,
 			period: '/month',
-			setupFee: 1000,
-			faqId: 'tb-cloud-what-is-included-in-the-white-labeled-mobile-app-add-on',
+			setupFee: MOBILE_APP_SERVICE.setupFeeUsd,
+			unit: 'app',
+			faqId: mobileAppServiceFaqId('cloud', 'included'),
 			faqTooltip: MOBILE_TOOLTIP,
 		},
 	],
@@ -72,14 +74,15 @@ export const cloudAddOns: { na: AddOnItem[]; eu: AddOnItem[] } = {
 		},
 		{
 			id: 'cloud-mobile-eu',
-			name: 'White-labeled Mobile App',
-			description: 'Customizable mobile application',
+			name: MOBILE_APP_SERVICE_NAME,
+			description: 'Native app maintained by the ThingsBoard team for you',
 			icon: mobileIcon,
-			priceUsd: '\u20AC95',
+			priceUsd: eur(MOBILE_APP_SERVICE.monthlyEur),
 			period: '/month',
-			setupFee: 969,
+			setupFee: MOBILE_APP_SERVICE.setupFeeEur,
 			setupFeeCurrency: '€',
-			faqId: 'tb-cloud-what-is-included-in-the-white-labeled-mobile-app-add-on',
+			unit: 'app',
+			faqId: mobileAppServiceFaqId('cloud', 'included'),
 			faqTooltip: MOBILE_TOOLTIP,
 		},
 	],
