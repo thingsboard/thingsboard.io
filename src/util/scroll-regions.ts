@@ -13,6 +13,7 @@
  * and never any other role — one placed here would be stripped on the first layout
  * where the region fits.
  */
+// Several components on a page call this; each region is set up once.
 const handled = new WeakSet<HTMLElement>();
 
 export function initScrollRegions(): void {
@@ -39,13 +40,17 @@ export function initScrollRegions(): void {
 		const target = event.target as HTMLElement;
 		const pinnedWidth = parseFloat(region.style.scrollPaddingInlineStart);
 		if (target === region || !pinnedWidth || !target.matches(':focus-visible')) return;
+		// A link inside the pinned column never needs moving.
 		const cell = target.closest('th, td');
 		if (cell && getComputedStyle(cell).position === 'sticky') return;
-		// Moves only this region: scrollIntoView would scroll every ancestor too.
+		// Own maths: without `container: 'nearest'` support scrollIntoView scrolls ancestors too.
 		const box = region.getBoundingClientRect();
 		const link = target.getBoundingClientRect();
-		const start = box.left + region.clientLeft + pinnedWidth;
-		const end = box.left + region.clientLeft + region.clientWidth;
+		const { outlineWidth, outlineOffset } = getComputedStyle(target);
+		// Room for the focus ring plus 1px, so the pinned column and the region's edge do not cut it.
+		const ring = parseFloat(outlineWidth) + Math.max(0, parseFloat(outlineOffset)) + 1;
+		const start = box.left + region.clientLeft + pinnedWidth + ring;
+		const end = box.left + region.clientLeft + region.clientWidth - ring;
 		// A link too wide to fit shows its start, not its end.
 		if (link.left < start) region.scrollLeft += link.left - start;
 		else if (link.right > end && link.width <= end - start) region.scrollLeft += link.right - end;
