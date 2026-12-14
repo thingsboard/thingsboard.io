@@ -6,16 +6,24 @@
  * clutters the landmark list. Watches both the region and its content, since a
  * font swap can change scrollWidth without moving the region's own box.
  *
+ * Also keeps a keyboard-focused link clear of a pinned (sticky) first column.
+ *
  * The `role` of a `[data-scroll-region]` element belongs to this function: it sets
  * `region` and removes it again, so a consumer ships `role="region"` in the markup
  * and never any other role — one placed here would be stripped on the first layout
  * where the region fits.
  */
+const handled = new WeakSet<HTMLElement>();
+
 export function initScrollRegions(): void {
 	const regions = document.querySelectorAll<HTMLElement>('[data-scroll-region]');
 	if (regions.length === 0) return;
 
 	const sync = (el: HTMLElement): void => {
+		const pinned = el.querySelector<HTMLElement>('thead th:first-child');
+		const sticky = pinned && getComputedStyle(pinned).position === 'sticky';
+		el.style.scrollPaddingInlineStart = sticky ? `${pinned.offsetWidth}px` : '';
+
 		if (el.scrollWidth > el.clientWidth) {
 			el.setAttribute('tabindex', '0');
 			el.setAttribute('role', 'region');
@@ -23,6 +31,19 @@ export function initScrollRegions(): void {
 			el.removeAttribute('tabindex');
 			el.removeAttribute('role');
 		}
+	};
+
+	// Focus alone leaves a link that sits under the pinned column where it is.
+	const revealFocused = (event: FocusEvent): void => {
+		const region = event.currentTarget as HTMLElement;
+		const target = event.target as HTMLElement;
+		const pinnedWidth = parseFloat(region.style.scrollPaddingInlineStart);
+		if (target === region || !pinnedWidth || !target.matches(':focus-visible')) return;
+		const cell = target.closest('th, td');
+		if (cell && getComputedStyle(cell).position === 'sticky') return;
+		// A link too wide to fit shows its start, not its end.
+		const fits = target.offsetWidth <= region.clientWidth - pinnedWidth;
+		target.scrollIntoView({ block: 'nearest', inline: fits ? 'nearest' : 'start' });
 	};
 
 	const observer = new ResizeObserver((entries) => {
@@ -33,8 +54,11 @@ export function initScrollRegions(): void {
 	});
 
 	for (const el of regions) {
+		if (handled.has(el)) continue;
+		handled.add(el);
 		sync(el);
 		observer.observe(el);
 		if (el.firstElementChild) observer.observe(el.firstElementChild);
+		el.addEventListener('focusin', revealFocused);
 	}
 }
