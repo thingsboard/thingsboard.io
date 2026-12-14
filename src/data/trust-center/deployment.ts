@@ -213,7 +213,7 @@ export const PER_PRODUCT_NOTE = `ThingsBoard Edge, IoT Gateway, TBMQ, Trendz and
 
 // ── Commitment and responsibility ─────────────────────────────────────────────
 
-export const COMMITMENTS_LEDE = 'What we commit to, and what ThingsBoard handles in each deployment model.';
+export const COMMITMENTS_LEDE = 'What ThingsBoard handles in each deployment model, and what we commit to.';
 
 export const COMMITMENT_ROWS: CatalogRow[] = [
 	{ title: 'Documents under NDA', html: `Within <b>${NDA_TURNAROUND}</b> after we sign a mutual NDA.` },

@@ -2,146 +2,208 @@ import DocLink from '@components/DocLink.astro';
 import ShowFor from '@components/ShowFor.astro';
 import { Products } from '@models/site.models';
 import { Steps, Aside } from '@astrojs/starlight/components';
-import MultiProductImageGallery from '~/components/MultiProductImageGallery.astro';
 
-The ThingsBoard Version control service lets you export and restore entities using Git.
-As a tenant administrator, configure access to a Git repository through the UI or REST API.
-As a platform user, export one or more entities, browse version history, and restore entities to a specific version.
+Version control saves ThingsBoard entities to a Git repository and restores them from it. Use it to keep a history of changes to <DocLink product={props.product} path="user-guide/rule-engine/#rule-chain">rule chains</DocLink> and <DocLink product={props.product} path="user-guide/dashboards">dashboards</DocLink>, roll back a change, move a solution between tenants or ThingsBoard instances, and build CI/CD pipelines around a Git repository.
 
-This feature improves collaboration when multiple engineers work on the same <DocLink product={props.product} path="user-guide/rule-engine/#rule-chain" target="_blank">Rule chain</DocLink> or <DocLink product={props.product} path="user-guide/dashboards" target="_blank">Dashboard</DocLink> and simplifies CI/CD.
-It also lets you clone solutions between tenants or platform instances.
+Version control is available to tenant administrators whose role has the **Version control** resource. Each tenant connects its own repository. Customer users have no access to it.
 
-Available since ThingsBoard **3.4**.
+## Set Up the Repository
 
-## Architecture
+Until the repository is set up, **Platform &#8702; Version control** and the **Version control** tab in entity details show the **Repository settings** form instead of versions, so you can start from either.
 
-### Entity External ID
+<Steps>
+1. Go to **Platform &#8702; Settings** and open the **Repository** tab.
+2. Enter the **Repository URL** and the **Default branch name** (`main` by default).
+3. In **Authentication method**, select one of the following:
+   - **Password / access token**: enter the **Username** and the **Password / access token**. GitHub accepts only an access token with write access to the repository.
+   - **Private key**: add the private key file and, if the key has one, enter the **Passphrase**.
 
-Every ThingsBoard entity has an `id` field — the unique identifier of the entity within a particular ThingsBoard environment.
-Every exportable entity also has an `externalId` field, used to identify the same entity when importing and exporting across multiple environments.
-Both fields are **[UUIDs](https://en.wikipedia.org/wiki/Universally_unique_identifier)**.
+   To keep the password, token, key, or passphrase out of the settings, click **Use secret** next to the field (for a private key, **Use Secret storage**) and select a secret from <DocLink product={props.product} path="user-guide/security/secrets-storage">Secrets storage</DocLink>.
+4. Click **Check access** to test the connection, then click **Save**.
+</Steps>
 
-The `externalId` is also used to automatically substitute entity IDs in rule chains (rule nodes) and dashboards (aliases and widget actions).
-If you import a rule chain that references specific devices or assets, make sure you have exported and imported the corresponding devices or assets as well.
-
-### Exportable entities
-
-<p>Supported entities: Device, Asset, Entity View, Customer, Dashboard, Widget Bundle, Rule Chain, Entity Group, Role, Converter, and Integration.</p>
+<ShowFor product={props.product} show={[Products.PE]}>
 
 <Aside type="note">
-  The User entity is intentionally excluded — user emails are unique across the platform instance, and exporting credentials to Git would be a security concern.
+  **Save** clones the repository before it stores the settings, so the request lasts as long as the clone. **Check access** doesn't clone and can succeed even when **Save** times out.
+  ThingsBoard waits up to 180 seconds for the clone by default (`TB_QUEUE_VC_REQUEST_TIMEOUT`, in milliseconds). For a large repository, increase this value as described in the <DocLink product={props.product} path="reference/configuration/how-to-change-config">Configuration guide</DocLink>.
+  If a reverse proxy or load balancer sits in front of ThingsBoard, set its request timeout to at least the same value. Otherwise, **Save** fails with `504 Gateway Timeout` while the clone is still running.
+  The settings are still saved if the clone finishes within the ThingsBoard timeout, so reload the page before retrying. Each **Save** starts a new clone.
 </Aside>
 
-When exporting an entity, the system stores its JSON representation in Git. You can also export entity attributes, relations, and credentials (devices only).
+</ShowFor>
 
-### Repository structure
+The **Repository** tab also has these options:
 
-When you first export an entity, the entity `id` is used to name the file inside the Git repository.
-When you import entities from Git back to ThingsBoard, the `id` from the file name becomes the `externalId` of the entity.
-The `externalId` is unique within a tenant, so you can import and export between tenants of the same instance or between different instances.
-Every subsequent export or import uses the `externalId` to find the right entity to update.
+- **Read-only**: ThingsBoard doesn't write to the repository. You can browse and restore versions, but **Create version** and **Create entities version** are disabled and auto-commit stops.
+- **Show merge commits**: includes merge commits in the version history.
 
-**Example:** export a dashboard named "Dashboard 1" with id `4864b750-da7d-11ec-a496-97fa2815d2fe` from a development instance. The repository will contain:
+To disconnect the repository, click **Delete**. This removes only the settings in ThingsBoard; the repository itself doesn't change.
 
-```bash
+## Export Entities
+
+Each export that changes the repository creates a commit, with the name and email of the user who made it as the author.
+
+### Export One Entity
+
+<Steps>
+1. Open the entity details and go to the **Version control** tab. In the rule chain editor, you can click **Version control** instead; in the dashboard editor, this button appears in edit mode and reads **Versions** on wide screens.
+2. Click **Create version**.
+3. Select the **Branch** and edit the **Version name**; by default, it's the entity name followed by `update`.
+4. Select the data to export (see [Export Options](#export-options)).
+5. Click **Create**. The result shows how many entities were added, modified, and removed, or *No changes to commit*.
+</Steps>
+
+The **Version control** tab is in the details of assets, devices, entity views, customers, dashboards, rule chains, device and asset profiles, widgets, widgets bundles, data converters, integrations, report templates, roles, resources, OTA packages, and entity groups. Scheduler events have a **Version control** button in their row in the scheduler list. Notification templates, recipients and rules, and AI models have no **Version control** tab; export them through [Export Several Entities](#export-several-entities).
+
+### Export Several Entities
+
+<Steps>
+1. Go to **Platform &#8702; Version control** and click **Create entities version**.
+2. Select the **Branch** and enter the **Version name**.
+3. Select the **Default sync strategy** (see [Sync Strategy](#sync-strategy)).
+4. Under **Entities to export**, click **Add entity type** for each type you want to export. For each type:
+   - Optionally, override the **Sync strategy**.
+   - Keep **All entities** on, or turn it off and select the entities. For customers, devices, assets, dashboards, entity views, and user groups, you select entity groups instead.
+   - Select the data to export (see [Export Options](#export-options)).
+5. Click **Create**.
+</Steps>
+
+The **Versions** list on the same page shows all commits of the selected branch, with the **Created time**, **Version ID**, **Version name**, and **Author**.
+
+### Export Options
+
+The **Create entity version** and **Create entities version** dialogs show only the options that apply to the entity type. Time series and client attributes are never exported.
+
+| Option | What it adds to the entity's file | Entity types |
+|---|---|---|
+| **Export attributes** | Server attributes; for devices, also shared attributes. | All types except report templates, resources, OTA packages, scheduler events, notification templates, recipients and rules, and AI models |
+| **Export relations** | The entity's relations. Off by default when you export one entity. | Same as attributes |
+| **Export credentials** | The device credentials. | Devices; device groups when you export one group |
+| **Export calculated fields and alarm rules** | The calculated fields and alarm rules. For a customer, the **Create entity version** and **Create entities version** dialogs call it **Export alarm rules**. | Devices, assets, device and asset profiles, customers |
+| **Export roles** | The user group's role assignments. To export the roles themselves, export the **Role** type. | User groups |
+| **Export group entities** | The entities of the group and the list of its members. Available when you export one entity group. | Entity groups, except user groups |
+
+Users aren't exported.
+
+### Sync Strategy
+
+| Strategy | What happens in the repository |
+|---|---|
+| **Merge** (default) | Creates or updates the selected entities. Other files aren't changed. |
+| **Overwrite** | Creates or updates the selected entities and deletes all other files of the same entity type, including entities and groups that belong to customers. Use it to make the repository match the instance for that type. |
+
+## Auto-commit
+
+Auto-commit creates a version each time an entity of a selected type is created or saved, in the UI or through the REST API. The commit runs in the background, and its name is `auto-commit at` followed by the UTC time, for example `auto-commit at 2026-12-04T10:15:30Z`.
+
+<Steps>
+1. Go to **Platform &#8702; Settings** and open the **Auto-commit** tab.
+2. Click **Add entity type** and select the entity type.
+3. Optionally, select a **Branch**. If you leave **Default**, the commit goes to the repository's default branch.
+4. Select the data to export (see [Export Options](#export-options)). **Export relations** is off by default.
+5. Click **Save**.
+</Steps>
+
+Auto-commit doesn't run in these cases:
+
+- the repository is **Read-only**;
+- you change only the entity's attributes, relations, or calculated fields;
+- you change the entity owner or add the entity to a group or remove it from one;
+- you delete the entity (its file stays in the repository);
+- the entity is a user, resource, OTA package, scheduler event, or notification template, recipient, or rule.
+
+To save such changes, create a version yourself (see [Export Entities](#export-entities)).
+
+## Restore Entities
+
+### Restore One Entity
+
+<Steps>
+1. Open the entity details and go to the **Version control** tab.
+2. Optionally, click **Compare with current** in the row of a version to see the differences between that version and the entity.
+3. Click **Restore version** in the row of the version.
+4. Select the data to restore (see [Restore Options](#restore-options)). The dialog shows only the data that the version contains.
+5. Click **Restore**.
+</Steps>
+
+The list shows only the versions saved while the entity had its current owner. After you change the owner, versions saved under the previous owner don't appear and can't be restored.
+
+### Restore Several Entities
+
+<Steps>
+1. Go to **Platform &#8702; Version control** and click **Restore version** in the row of the version.
+2. Under **Entities to restore**, the dialog lists every entity type. Remove the types you don't want to restore, or click **Remove all** and add the ones you need with **Add entity type**.
+3. For each type, select the [Restore Options](#restore-options).
+4. Keep **Rollback on error** on to undo all changes if any entity fails to restore. For a large number of entities, turning it off makes the restore faster, but entities restored before an error stay as they are.
+5. Click **Restore**. The result shows how many entities and groups were created, updated, and deleted.
+</Steps>
+
+### Restore Options
+
+| Option | Description | Default |
+|---|---|---|
+| **Load attributes**, **Load relations**, **Load credentials**, **Load calculated fields and alarm rules**, **Load roles** | Restore the data of the same name, if the version has it. For a customer, the option is **Load alarm rules**. | On |
+| **Load group entities** | Restores the entities of the group. Available when you restore one entity group. | On |
+| **Remove other entities** | Deletes all entities and entity groups of this type that aren't in the version, except the **All** group. You confirm it by typing `remove other entities`. Available when you restore several entities. | Off |
+| **Find existing entity by name** | Updates an entity with the same name if none matches by ID (see [Entity IDs](#entity-ids)). Available when you restore several entities. | On |
+| **Auto-generate integration key** | Generates a new integration key for an integration that the restore creates; an existing integration keeps its key. When it's off, the key from the version is used. When you restore one integration, it always keeps its current key. | Off |
+
+## How It Works
+
+### Entity IDs
+
+Every entity has an `id`, unique within one ThingsBoard instance. An exportable entity also has an `externalId`, which links it to its file in the repository.
+
+On the first export, the file is named after the entity's `id`. When you restore the file to another tenant or instance, ThingsBoard creates the entity with a new `id` and stores the file name in its `externalId`. Later exports and restores use the `externalId` to find the same entity.
+
+When restoring, ThingsBoard looks for the entity in this order:
+
+1. by `externalId`;
+2. by `id`, so a restore to the same tenant updates the original entity;
+3. by name, if **Find existing entity by name** is on;
+4. for the default device profile, asset profile, or root rule chain, the tenant's default one, which the restore then overwrites.
+
+If no entity matches, ThingsBoard creates one.
+
+ThingsBoard also replaces entity IDs inside rule chains (rule nodes) and dashboards (entity aliases and widget actions). If a referenced entity is neither in the version nor in ThingsBoard, the ID stays as it was and points to nothing, so export and restore the referenced entities too. A missing required reference, such as a device's profile, an integration's converter, an entity view's target, or a relation's other end, stops the restore (see [Troubleshooting](#troubleshooting)).
+
+### Repository Structure
+
+Each entity is a JSON file in a folder named after its type. The file also holds the exported attributes, relations, credentials, calculated fields, and roles. Entities and groups that belong to a customer are in the `hierarchy` folder, under the customer's ID; nested customers add one more level each. For example:
+
+```text
 dashboard/4864b750-da7d-11ec-a496-97fa2815d2fe.json
+device/e66f1510-efd8-11f1-82f0-2b12e6f31678.json
+customer/e6914310-efd8-11f1-82f0-2b12e6f31678.json
+groups/device/e6b286b0-efd8-11f1-82f0-2b12e6f31678.json
+groups/device/e6b286b0-efd8-11f1-82f0-2b12e6f31678_entities.json
+hierarchy/e6914310-efd8-11f1-82f0-2b12e6f31678/device/e69b5530-efd8-11f1-82f0-2b12e6f31678.json
+hierarchy/e6914310-efd8-11f1-82f0-2b12e6f31678/groups/device/e6947760-efd8-11f1-82f0-2b12e6f31678.json
 ```
 
-Import this dashboard into a production instance — it will receive a new `id`, but its `externalId` will be set to `4864b750-da7d-11ec-a496-97fa2815d2fe`.
+A group is stored as `<id>.json`, and the list of its members as `<id>_entities.json`. The **All** group has no member list, because it always contains all entities of its type.
 
-<Aside type="note">
-    Customer hierarchy is stored in the <code>hierarchy</code> folder (recursive, mirroring the Customer hierarchy page in the UI).
-    Entity groups are stored in the <code>groups</code> folder. Each group has an <code>id.json</code> file for the group entity and an <code>id_entities.json</code> file listing entity IDs in the group.
-    The reserved "All" group does not contain <code>id_entities.json</code> because it includes all entities automatically.
-  </Aside>
+### Commits and Performance
 
-<MultiProductImageGallery product={props.product} images={[
-  { src: '/src/assets/images/user-guide/version-control/version-control-4.png', alt: 'Git repository structure' },
-]} />
+A tenant can run one commit at a time. If a new commit starts while another is in progress, ThingsBoard cancels the earlier one. Auto-commits count too: saving an entity of an auto-commit type during a long export cancels that export. The canceled commit writes nothing to the repository.
 
-### Sync strategy
+<ShowFor product={props.product} show={[Products.PE]}>
 
-The platform supports two sync strategies for export:
+The version control service runs inside ThingsBoard or as a separate microservice. In a cluster, one service instance handles all requests of a tenant.
 
-| Strategy | Description |
-|----------|-------------|
-| **Merge** (default) | Appends selected entities to the repository without removing other files. Use when adding or updating specific entities without affecting others. |
-| **Overwrite** | Completely rewrites the corresponding repository files. Use when you want to fully synchronize a set of entities (e.g., all Dashboards) between your instance and Git. Entities previously saved but no longer present in your instance will be deleted from Git in the corresponding commit. |
+In the tenant profile, the system administrator can limit how many entities a tenant exports and restores per time interval, with the **Entity version creation** and **Entity version load** rate limits.
 
-### Scalability
+</ShowFor>
 
-The Version Control service runs as part of a monolithic ThingsBoard instance or as a separate microservice for horizontal scalability.
-Each service instance handles synchronization for specific tenant partition(s) in the cluster.
+## Troubleshooting
 
-Each "commit" API call may take some time. Concurrent commits within the same tenant are not supported — if a new commit request arrives while one is already in progress, the system cancels the in-progress call.
-
-## Usage
-
-### Git Settings
-
-<Steps>
-  1. Navigate to **Platform &#8702; Settings** and open the **Repository settings** tab.
-  2. Enter the **Repository URL** and the **Default branch name**.
-  3. Optionally enable **Read-only** mode or **Show merge commits**.
-  4. Under **Authentication settings**, choose the authentication method (Password / access token, or SSH key) and enter your credentials.
-  5. Click **Check access** to verify the connection, then click **Save**.
-
-     <ShowFor product={props.product} show={[Products.PE]}>
-       <Aside type="note">
-         **Save** clones the repository before it stores the settings, so the request lasts as long as the clone. **Check access** does not clone and can succeed even when **Save** times out.
-         ThingsBoard waits up to 180 seconds for the clone by default (`TB_QUEUE_VC_REQUEST_TIMEOUT`, in milliseconds). For a large repository, increase this value as described in the <DocLink product={props.product} path="reference/configuration/how-to-change-config" target="_blank">Configuration guide</DocLink>.
-         If a reverse proxy or load balancer sits in front of ThingsBoard, set its request timeout to at least the same value. Otherwise, **Save** fails with `504 Gateway Timeout` while the clone is still running.
-         The settings are still saved if the clone finishes within the ThingsBoard timeout, so reload the page before retrying. Each **Save** starts a new clone.
-       </Aside>
-     </ShowFor>
-</Steps>
-
-### Export to Git
-
-#### Single Entity Export
-
-To export a single entity, open the entity details and switch to the **Version control** tab. Click **Create version**, specify the branch and version name, select what data to include (credentials, attributes, relations), and click **Create**.
-
-The **Version control** tab also shows previously committed versions. You can compare any version with the current state of the entity (side-by-side JSON diff) or restore the entity to a previous version.
-
-This works for devices, assets, entity views, rule chains, dashboards, and other exportable entities. Rule chains and dashboards also have a dedicated **Version control** icon in their respective editors for quick access.
-
-#### Multiple Entity Export
-
-<Steps>
-  1. Navigate to **Platform &#8702; Version control**. Click **Create entities version**.
-  2. Specify the **branch** and **version name**.
-  3. Choose the **sync strategy** — Merge (default) or Overwrite.
-  4. Under **Entities to export**, expand each entity type to configure export settings individually. For each type you can set the sync strategy, select **All entities** or specific ones, and check which data to include (credentials, attributes, relations).
-  5. Use **Add entity type** to include additional types, or **Remove all** to clear the list.
-  6. Click **Create**.
-</Steps>
-
-The version control page also shows the history of all committed versions with their timestamps, version IDs, names, and authors.
-
-#### Auto-Commit
-
-Auto-commit saves dashboards and rule chains to Git whenever you save the entity through the UI or REST API.
-The commit happens asynchronously to keep the UI responsive.
-
-<Steps>
-  1. Navigate to **Platform &#8702; Settings** and open the **Auto-commit settings** tab.
-  2. Click **Add entity type** and select the entity type (e.g., Device).
-  3. Choose the **branch** and configure which data to export (credentials, attributes, relations).
-  4. Click **Save**.
-</Steps>
-
-<Aside type="note">
-  Auto-commit does not trigger when you assign an entity to a customer (change entity owner).
-  In that case, commit all entities of the specific type using the **Overwrite** sync strategy.
-</Aside>
-
-### Restore from Git
-
-<Steps>
-  1. Navigate to **Platform &#8702; Version control**. Select a commit from the version history list.
-  2. In the **Restore entities** dialog, review the entity types to restore. Remove any types you do not want to restore by clicking the **Remove** button next to them.
-  3. Optionally use **Add entity type** to include additional types, or **Remove all** to clear the list.
-  4. Enable **Rollback on error** if you want the system to revert all changes if any entity fails to restore.
-  5. Click **Restore**.
-</Steps>
+| Problem | Cause and fix |
+|---|---|
+| *Failed to load the device with external id … due to the same credentials are already present in the database for another device* | Another device already has these credentials. Turn off **Load credentials** and restore again. |
+| *Failed to load the integration with external id … due to the same integration key is already present in the database for another integration* | Another integration already has this key. Turn on **Auto-generate integration key** and restore again. |
+| *Failed to load the … with external id … because it references missing …* | The restored entity requires another entity, such as its profile or converter, that is neither in the version nor in ThingsBoard. Export the referenced entity too, or restore it first. |
+| *Rate limit for entities export is exceeded* or *Rate limit for entities import is exceeded* | The tenant exported or restored too many entities within the rate limit period. Wait and try again, or export or restore fewer entities at a time. |
+| *No changes to commit* | The repository already has the same data. |
+| **Create version** and **Create entities version** are disabled | The repository is **Read-only** (see [Set Up the Repository](#set-up-the-repository)). |
+| An entity's older versions don't appear | The entity's owner has changed since then (see [Restore One Entity](#restore-one-entity)). |

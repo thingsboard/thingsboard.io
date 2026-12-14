@@ -4,7 +4,7 @@ import { Aside } from '@astrojs/starlight/components';
 import ImageGallery from '@components/ImageGallery.astro';
 import { Products } from '@models/site.models';
 
-ThingsBoard OTA (Over-the-Air) updates let you push firmware and software packages to devices remotely. You upload a package once, assign it to a device profile or individual device, and ThingsBoard notifies all affected devices and tracks each one's update progress.
+ThingsBoard OTA (Over-the-Air) updates let you push firmware and software packages to devices remotely. You upload a package once, assign it to a device profile, a device group, or an individual device, and ThingsBoard notifies all affected devices and tracks each one's update progress.
 
 ## Firmware vs. Software
 
@@ -12,37 +12,62 @@ ThingsBoard supports two package types — **Firmware** (FOTA) and **Software** 
 
 ## Uploading a Package
 
-Navigate to **Devices & assets &#8702; OTA updates** and click **+ Add package**.  
-Required fields:
+Navigate to **Devices & assets &#8702; OTA updates** and click **+ Add package**.
 
 | Field | Description |
 |-------|-------------|
-| **Title** | Package name. Title + version must be unique per tenant. |
-| **Version** | Package version string. |
-| **Device Profile** | Limits this package to compatible devices only. |
-| **Type** | Firmware or Software. |
-| **Checksum** | Optional. Defaults to SHA-256 if omitted. |
+| **Title** | Required. Package name. Title + version must be unique per tenant. |
+| **Version** | Required. Package version string. |
+| **Version tag** | Optional. Pre-filled with the title and version, for example `My firmware 1.0`. Set it to the version string your device reports. |
+| **Device profile** | Required. The package is available only to devices with this profile. |
+| **Package type** | Required. **Firmware** or **Software**. |
+| **Upload binary file** / **Use external URL** | Required. Choose one: upload a **Package file**, or enter a **Direct URL** that devices download the package from. |
+| **Auto-generate checksum** | On by default (SHA-256). Clear it to choose the **Checksum algorithm** (MD5, SHA-256, SHA-384, SHA-512, CRC-32, MURMUR3-32, MURMUR3-128) and enter a **Checksum**. If you leave **Checksum** empty, ThingsBoard generates it with the chosen algorithm. Not available with an external URL. |
+| **Description** | Optional. |
+
+After the package is added, only its **Description** can be changed. To change anything else, add a new package.
 
 <Aside type="caution">
-  A package cannot be deleted while it is assigned to any device or device profile.
+  A package cannot be deleted while it is assigned to a device or device profile. A package assigned to a device group can be deleted, and its group assignment is removed with it, but the group's devices aren't updated: they keep the deleted package's `fw_*` / `sw_*` attributes and don't fall back to the profile's package. The same happens when you delete a device group that has a package. Clear the group's package before you delete the package or the group.
 </Aside>
 
 ## Assigning Updates
 
-### To a Device Profile
+You can assign a package to a device profile, a device group, or a single device. A device uses the first package it finds, in this order:
+
+1. The package assigned to the device itself.
+2. The package assigned to a device group the device belongs to, if the package is for the device's profile. If several of its groups have one, the most recently assigned package is used.
+3. The package assigned to the device's profile.
+
+When you change the package of a device profile or device group, ThingsBoard asks you to confirm and shows how many devices the change may update. It doesn't ask when no device is affected, or when you change a single device's package.
 
 <ShowFor product={props.product} show={[Products.PE]}>By default, ThingsBoard sends 100 device notifications per 60 seconds, controlled by `TB_QUEUE_CORE_OTA_PACK_SIZE` and `TB_QUEUE_CORE_OTA_PACK_INTERVAL_MS`. Total rollout time is `(device count / pack size) × pack interval`. With the default settings, a rollout to 1,000 devices takes about (1,000 / 100) × 60 s, or 10 minutes.</ShowFor>
 
 <ShowFor product={props.product} show={[Products.PAAS, Products.PAAS_EU]}>ThingsBoard paces notifications at a fixed rate. For fleets of 1,000 devices or more, a rollout can take several minutes to complete.</ShowFor>
 
+To assign a package at a set time, use a <DocLink product={props.product} path='user-guide/scheduler'>Scheduler</DocLink> **Update Firmware** or **Update Software** event.
+
+### To a Device Profile
+
+Open the <DocLink product={props.product} path='user-guide/device-profiles'>device profile</DocLink>, click **Toggle edit mode** (pencil icon) in its details, and select **Assigned firmware** or **Assigned software**. ThingsBoard notifies every device of the profile that has no package assigned directly or through a group.
+
+### To a Device Group
+
+Open the <DocLink product={props.product} path='user-guide/groups'>device group</DocLink>'s details, click **Toggle edit mode** (pencil icon), and select **Assigned firmware** or **Assigned software**.
+
+- The list shows only packages of that type whose device profile matches at least one device in the group.
+- The package applies only to the group's devices with the package's device profile.
+- The **All** group can't have a package.
+- When you add a device to the group or remove a device from it, the device switches to the package that now applies to it.
+
 ### To an Individual Device
 
-A per-device assignment overrides the profile assignment for that device only.
+Open the device, click **Toggle edit mode** (pencil icon) in its details, and select **Assigned firmware** or **Assigned software**. A per-device assignment overrides the group and profile assignments for that device only.
 
-<ImageGallery images={[{ src: '/src/assets/schemas/assigning-to-device.svg', alt: 'Assigning firmware to an individual device', caption: 'A per-device firmware assignment overrides the profile-level assignment. When the profile is updated later, the device with a direct assignment keeps its own firmware version.' }]} />
+<ImageGallery images={[{ src: '/src/assets/schemas/assigning-to-device.svg', alt: 'Assigning firmware to an individual device', caption: "Device D1's own firmware (F2) overrides the profile's. When the profile's package changes to F3, D1 stays on F2. Devices that get a package from a device group (not shown) also keep it." }]} />
 
 <Aside type="note">
-  Customers can select available firmware for their devices but cannot upload or manage packages.
+  Customer users whose role allows editing a device or device group can assign available packages to it. They cannot add, edit, download, or delete packages.
 </Aside>
 
 ## Update Flow
@@ -85,7 +110,7 @@ Devices receive the update notification via shared attribute subscription and do
 
 <ShowFor product={props.product} show={[Products.PE]}>
 
-- **Upload size** — a single package upload is limited to **16 MB** by default. System administrators can change this limit using the `HTTP_MAX_PAYLOAD_SIZE_LIMIT_CONFIGURATION` environment variable — a semicolon-separated list of `URL pattern=limit in bytes` entries. For example, `/api/otaPackage/**=209715200` allows OTA uploads up to 200 MB.
+- **Upload size** — a single package upload is limited to **16 MB** by default. System administrators can change this limit using the `HTTP_MAX_PAYLOAD_SIZE_LIMIT_CONFIGURATION` environment variable — a semicolon-separated list of `URL pattern=limit in bytes` entries. The variable replaces the whole default list, so keep the default entries. Patterns are checked in order and the first match applies, so put the OTA entry before `/api/**`. Uploads are also capped by Spring's multipart limits, `SPRING_SERVLET_MULTIPART_MAX_FILE_SIZE` and `SPRING_SERVLET_MULTIPART_MAX_REQUEST_SIZE` (50 MB by default). For example, to allow OTA uploads up to 200 MB, set `HTTP_MAX_PAYLOAD_SIZE_LIMIT_CONFIGURATION` to `/api/image*/**=52428800;/api/resource/**=52428800;/api/otaPackage/**=209715200;/api/**=16777216` and both multipart variables to `200MB`.
 - **Storage ceiling** — a single package stored in the database cannot exceed **2 GB**, regardless of the upload limit. This ceiling is not configurable.
 - **Per-tenant total** — the combined size of all OTA packages per tenant is controlled by the **Maximum sum of data size of all OTA packages** limit in the <DocLink product={props.product} path="user-guide/tenant-profiles">tenant profile</DocLink> (`0` means unlimited, which is the default).
 

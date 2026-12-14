@@ -109,6 +109,8 @@ export interface UseCaseCta {
 
 export interface UseCaseAdvantages {
 	title: string;
+	/** Paragraph under the heading, above the cards. */
+	intro?: string;
 	cards: AdvantageCard[];
 }
 

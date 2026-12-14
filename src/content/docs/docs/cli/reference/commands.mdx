@@ -195,7 +195,7 @@ tb emulator run <name> --duration 5m                                            
 - `tb push --run-tasks` writes the demo history one time. The charts then show data when you open the dashboard.
 - `tb emulator run` sends new values for a limited time. Use `--duration` to set the time (default: 10 minutes, maximum 24 hours). Use `--interval` to set the time between values (default: 5 seconds, minimum 1 second). Each device continues from its latest value. Press **Ctrl+C** to stop. The devices must be in ThingsBoard, so run `tb push` first. If the project has one solution with emulators, you can omit the solution name.
 
-## Connect a device
+## Connect devices directly
 
 To send real data to a device, send a test value as the device, show the settings and commands, and wait for the first value from the device:
 
@@ -217,7 +217,69 @@ tb device status <name>                 # activity and latest telemetry
 - `--wait` waits up to five minutes. Use `--timeout <seconds>` to change the time. Data that the device sent just before the wait, or after the last test value, counts too. The test value and telemetry from `tb emulator run` do not count. `--wait` works for LwM2M, SNMP, Sparkplug, and Protobuf devices too.
 - `--format json` shows the settings and commands as JSON, for scripts and AI agents.
 
-For details, see <DocLink product={Products.CLI} path="guides/connect-real-device">Connect your real device</DocLink>.
+For details, see <DocLink product={Products.CLI} path="guides/connect-real-device" target="_blank">Connect devices directly</DocLink>.
+
+## Connect devices through IoT Gateway
+
+To read devices through ThingsBoard IoT Gateway, for now Modbus TCP and Modbus RTU devices, create a gateway with a Modbus connector, write the files that run the gateway, and check that the values arrive:
+
+```bash maxLines=10 collapsible
+tb gateway create --name <gateway>                        # create a gateway device
+tb gateway connector set <gateway> --file modbus.json     # check the Modbus config and deliver it to the gateway
+tb gateway launch <gateway> --way docker                  # write a Docker Compose file, or --way pip for Python
+tb gateway check <gateway> --wait                         # wait until the values arrive
+tb gateway logs <gateway>                                 # collect the gateway's log lines for 30 seconds
+tb gateway agent provision-command --write                # write the script that starts Remote Agent
+tb gateway agent list                                     # list the agents and whether they are online
+tb gateway agent install <gateway> --agent <agent>        # install the gateway on Remote Agent
+```
+
+- `tb gateway connector set` saves nothing and exits with code 2 if the config misses a field that the gateway needs, like `byteOrder` or `pollPeriod`, or has a value out of range. For the format of the config, see <DocLink product={Products.GW} path="config/modbus" target="_blank">Modbus connector</DocLink>.
+- `tb gateway launch` writes the files to `gateway/<gateway-name>/`, where `<gateway-name>` is the name of the gateway in lowercase with dashes, like `boiler-room-gateway`. Git ignores the folder. `--serial-port /dev/ttyUSB0` gives the Docker container an RS-485 adapter. `--host` sets the address of ThingsBoard that the gateway connects to. The output hides the access token of the gateway unless you add `--show-secrets`.
+- `tb gateway check` shows the steps that pass: online, connector accepted, devices created, and data arriving. `--wait` waits up to two minutes. Use `--timeout <seconds>` to change the time.
+- The `agent` commands exit with code 3 if your ThingsBoard has no Remote Agent.
+
+For details, see <DocLink product={Products.CLI} path="guides/connect-through-gateway" target="_blank">Connect devices through IoT Gateway</DocLink>.
+
+## Connect LoRaWAN and LPWAN devices
+
+LoRaWAN devices connect through a platform integration. To take their data from The Things Stack, ChirpStack, or LORIOT, create the integration of the network server application and check that the data arrives:
+
+```bash maxLines=10 collapsible
+tb integration create things-stack --app-url <link> --key-secret <secret>   # The Things Stack Sandbox or Cloud
+tb integration model <integration> --model <brand_id>-<model_id> --device-profile <name>
+tb integration base-url                                                     # can a network server reach ThingsBoard?
+tb integration decoder-template chirpstack -o <file>                       # the default decoder, or loriot
+tb integration test-decoder --type chirpstack --decoder <file> --uplink <message file>
+tb integration create chirpstack --decoder <file> --device-profile <name>
+tb integration create loriot --server <server> --app-id <id> --login <email> --password-secret <secret> --decoder <file>
+tb integration set-decoder <integration> --decoder <file>                   # replace the decoder
+tb integration check <integration> --wait                                   # wait until the data arrives
+tb iot-hub install <package> --method INTEGRATION_TTN --secret <field>=<secret>   # an IoT Hub package
+```
+
+- `tb integration create things-stack` checks the connection before it saves anything and uses an existing integration of the same application as it is. For a self-hosted The Things Stack, use `--username` and `--address` from the MQTT page of the application instead of `--app-url`.
+- `tb integration create chirpstack` and `create loriot` create a converter that decodes one device model, and print the address that the network server sends to. `create loriot` refuses a ThingsBoard that LORIOT can't reach and adds its HTTP Push output to the LORIOT application, unless you add `--manual-output`.
+- `tb integration check` shows the steps that pass: running, devices created, and data arriving, with the latest errors of the integration. `--wait` waits up to 10 minutes.
+- `tb iot-hub install --method` takes `INTEGRATION_TTN`, `INTEGRATION_TTI`, `INTEGRATION_CHIRPSTACK`, or `INTEGRATION_LORIOT`, and creates the device profile, the converter, the integration, and the dashboard of the package.
+
+For details, see <DocLink product={Products.CLI} path="guides/connect-lorawan-lpwan" target="_blank">Connect LoRaWAN and LPWAN devices</DocLink>.
+
+## Secrets
+
+To keep keys and passwords in the secrets storage of ThingsBoard, store them by name. An integration refers to a secret by its name, like `${secret:ttn-my-app-api-key;type:TEXT}`:
+
+```bash
+tb secret set <name>                            # store a value; it asks for it without showing it
+tb secret set <name> --env-file secrets.env     # take the value from the <name>= line of the file
+tb secret list                                  # list the names of the secrets
+```
+
+- `tb secret set` stores a value or replaces it, and never prints it. Use `--stdin` to read the value from standard input.
+- With `--env-file`, a line without a value is written to the file for you to fill in, and the command exits with code 2. A new file is readable only by you and git ignores it.
+- `tb secret list` shows the names only, never the values.
+
+For details, see <DocLink product={Products.CLI} path="guides/connect-lorawan-lpwan#give-the-key-of-the-network-server" target="_blank">Give the key of the network server</DocLink>.
 
 ## Feedback
 

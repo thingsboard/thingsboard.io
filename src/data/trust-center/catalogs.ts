@@ -208,7 +208,7 @@ const CAT_APPSEC: CatalogRow[] = [
 	{
 		title: 'Software bill of materials (SBOM)',
 		html: `From version ${SBOM_FROM_VER}, every release comes with a CycloneDX SBOM for each installation package, Docker image and jar.`,
-		docs: '/docs/pe/user-guide/security/sbom/',
+		docs: '/docs/pe/releases/sbom/',
 	},
 	{
 		title: 'Change management',

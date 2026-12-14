@@ -1,5 +1,8 @@
 import DocLink from '@components/DocLink.astro';
+import ShowFor from '@components/ShowFor.astro';
+import ConditionalHeading from '@components/ConditionalHeading.astro';
 import { Aside } from '@astrojs/starlight/components';
+import { Products } from '@models/site.models';
 
 **ThingsBoard Expression Language (TBEL)** is a lightweight scripting language purpose-built for IoT data transformation.
 It is a fork of [MVEL](https://en.wikipedia.org/wiki/MVEL) with additional security constraints and built-in memory management.
@@ -46,6 +49,111 @@ TBEL delivers roughly **1 000× better performance** for typical transformation 
   JS Executors remain available for deployments that require full JavaScript capabilities.
   TBEL covers the vast majority of IoT data transformation needs with lower resource overhead.
 </Aside>
+
+## Script limits
+
+Each TBEL script call runs within limits, so that one script can't slow down or exhaust the server.
+The limits apply wherever TBEL runs: rule nodes, data converters, and calculated fields.
+
+<ShowFor product={props.product} show={[Products.PE]}>
+
+| Limit | Default | Environment variable | Error message |
+|---|---|---|---|
+| Input size | 100,000 characters | `TBEL_MAX_TOTAL_ARGS_SIZE` | `Script input arguments exceed maximum allowed total args size of 100000 symbols` |
+| Result size | 300,000 characters | `TBEL_MAX_RESULT_SIZE` | `Script invocation result exceeds maximum allowed size of 300000 symbols` |
+| Memory per call | 8 MB | `TBEL_MAX_MEMORY_LIMIT_MB` | `Script memory overflow!` |
+| Time per call | 500 ms | `TBEL_MAX_REQUEST_TIMEOUT` | `Script timeout!` |
+
+The script itself can be up to 50,000 characters long (`TBEL_MAX_SCRIPT_BODY_SIZE`).
+
+These defaults apply to the ThingsBoard server and the integration executor. A remote integration has its own defaults:
+300,000 characters for the input, 16 MB of memory, and 100,000 characters for the script.
+
+</ShowFor>
+
+<ShowFor product={props.product} show={[Products.PAAS, Products.PAAS_EU]}>
+
+| Limit | Error message |
+|---|---|
+| Input size | `Script input arguments exceed maximum allowed total args size of … symbols` |
+| Result size | `Script invocation result exceeds maximum allowed size of … symbols` |
+| Memory per call | `Script memory overflow!` |
+| Time per call | `Script timeout!` |
+
+</ShowFor>
+
+The size errors show the limit that is in effect. The result is measured as the length of its JSON form.
+
+**How the input size is counted.** The input is everything the script receives, measured as text.
+A string counts by its length, and any other value by the length of its JSON form:
+
+- **Data converter:** The payload is a byte array and counts as its Base64 text, about 4/3 of the payload size, plus the metadata as JSON.
+- **Rule node:** The input is the message, its metadata, and the message type.
+- **Calculated field:** The arguments count by their estimated size in memory.
+
+<ShowFor product={props.product} show={[Products.PE]}>
+
+With the default 100,000-character limit, a data converter accepts payloads of a little less than 75,000 bytes.
+
+</ShowFor>
+
+### Repeated failures block the script
+
+A call that exceeds the input size, result size, memory, or time limit counts as an error for that script.
+Errors in the script's own logic, like calling a method on a null value, don't count.
+
+<ShowFor product={props.product} show={[Products.PE]}>
+
+When a script reaches three errors (`TBEL_MAX_ERRORS`), each within 60 seconds (`TBEL_MAX_BLACKLIST_DURATION_SEC`)
+of the previous one, ThingsBoard blocks it. Every call then fails immediately with
+`Script invocation is blocked due to maximum error count 3, scriptId <id>!`, including calls with valid input.
+
+</ShowFor>
+
+<ShowFor product={props.product} show={[Products.PAAS, Products.PAAS_EU]}>
+
+When a script has several such errors in a short time, ThingsBoard blocks it. Every call then fails immediately with
+`Script invocation is blocked due to maximum error count …`, including calls with valid input.
+
+</ShowFor>
+
+A few oversized or slow messages therefore stop the regular ones too:
+
+- A rule node sends every message to its **Failure** connection.
+- A data converter fails every message, and its data isn't stored.
+
+<ShowFor product={props.product} show={[Products.PE]}>
+
+The block ends 60 seconds after the last counted error. Saving a change to the converter or rule node,
+or restarting the service, clears it right away. Each server keeps its own count, so in a cluster a script
+can be blocked on one server and still run on another.
+
+<ConditionalHeading level={3} id="choosing-the-limits" showFor="pe">Choosing the limits</ConditionalHeading>
+
+Set the limits on every service that runs the script, then restart it. An integration executor and a remote integration
+have their own configuration. See <DocLink product={props.product} path="reference/configuration/how-to-change-config">How to change configuration</DocLink>,
+and the TBEL parameters in the <DocLink product={props.product} path="reference/configuration/core-rule-engine-config/#tbel-parameters">Core and Rule Engine</DocLink>
+and <DocLink product={props.product} path="reference/configuration/ie-executor-config/#tbel-parameters">Integration Executor</DocLink> configuration references.
+
+- Set `TBEL_MAX_TOTAL_ARGS_SIZE` above your largest input. For a data converter, that's about 4/3 of the largest payload in bytes, plus the metadata.
+- Raise `TBEL_MAX_RESULT_SIZE`, `TBEL_MAX_MEMORY_LIMIT_MB`, and `TBEL_MAX_REQUEST_TIMEOUT` along with it.
+  The decoded result can be larger than the payload it came from, so a message that passes the input check can still fail on result size, memory, or time.
+- If oversized messages are rare but expected, raise `TBEL_MAX_ERRORS` or lower `TBEL_MAX_BLACKLIST_DURATION_SEC`.
+  Each such message then fails on its own instead of blocking the script. The same settings decide how quickly a script
+  that keeps timing out is stopped, so a slow script can hold the thread pool for longer.
+- Larger limits cost more CPU and memory per call. All TBEL scripts on a server, including rule nodes, share one thread pool
+  (`TBEL_THREAD_POOL_SIZE`), so long calls on large inputs can delay other scripts. The wait counts toward their time limit, so a delayed script can time out and be blocked too.
+- You can also split large batches into smaller messages before sending them to ThingsBoard.
+
+</ShowFor>
+
+<ShowFor product={props.product} show={[Products.PAAS, Products.PAAS_EU]}>
+
+The block ends on its own after a while. Saving a change to the converter or rule node clears it right away.
+
+To stay within the limits, split large batches into smaller messages before sending them to ThingsBoard, or return less data per message.
+
+</ShowFor>
 
 ## Date formatting changes in ThingsBoard 4.4+
 

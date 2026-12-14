@@ -26,7 +26,7 @@ export const AI_COLUMNS: { assistant: AiColumn; cli: AiColumn } = {
 		switchLabel: 'AI Assistant',
 		switchShort: 'Assistant',
 		title: 'AI assistants built into the platform',
-		body: 'Describe what you need in plain language and the platform builds it. AI Solution Creator creates your solution from scratch; the AI Assistant edits and improves it.',
+		body: 'Describe what you need in plain language and the platform builds it. The AI Assistant creates your solution from scratch, then edits and improves it.',
 		accent: '#0d7a5f',
 		accentText: '#0b6952',
 	},

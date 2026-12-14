@@ -17,6 +17,12 @@ export const CE_FULL_VER = '4.3.1.9';
 export const SOURCE_AVAILABLE_FROM_VER = '4.4';
 
 /**
+ * Last Community Edition release line. It and every earlier release stay under Apache 2.0.
+ * A policy boundary, not a release pointer — it does not move with each release.
+ */
+export const CE_LAST_VER = '4.3';
+
+/**
  * First Community Edition release that can register a deployment for the Community Grant Program.
  * A policy boundary, not a release pointer — it does not move with each release.
  */
@@ -64,7 +70,7 @@ export const CE_BRANCH = 'release-4.3';
  * names and plain version tags (no `tb-pe-` prefix, no `PE` suffix). Historical
  * upgrade steps below 4.4 build the old names themselves.
  */
-export const PE_FULL_VER = '4.4.1';
+export const PE_FULL_VER = '4.4.2';
 
 /**
  * Package filename and GitHub release-tag version — {@link PE_FULL_VER} with the
@@ -83,6 +89,14 @@ export const PE_RELEASE_URL = `https://github.com/thingsboard/thingsboard/releas
  * {@link CE_BRANCH}, so PE build instructions must not reuse the CE branch.
  */
 export const PE_BRANCH = 'release-4.4';
+
+/**
+ * `thingsboard-docker-compose` branch: that repo branches per release, not per minor, and skips
+ * some releases. Before moving {@link PE_FULL_VER}, check the branch exists; if not, pin this to
+ * the latest one that does and add the version to `PE_MISSING_MANIFEST_BRANCHES`
+ * (DockerComposeUpgradeSteps.astro).
+ */
+export const PE_COMPOSE_BRANCH = `release-${PE_PKG_VER}`;
 
 /** Trendz Analytics */
 export const TRENDZ_VER = '1.16.1.3';
