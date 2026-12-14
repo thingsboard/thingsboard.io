@@ -42,6 +42,8 @@ if (thumbs && thumbs < steps.length) {
 	);
 }
 const compact = !thumbs;
+// the widest a thumbnail gets: the card is 784px inside, with 20px between the steps
+const thumbWidth = Math.max(280, Math.ceil((784 - 20 * (steps.length - 1)) / steps.length));
 if (!compact && steps.length > MAX_THUMBS) {
 	throw new Error(
 		`BlogWalkthrough "${label}": thumbnails fit ${MAX_THUMBS} steps at most, got ${steps.length}; leave \`thumb\` out to show numbers and titles only`
@@ -50,6 +52,9 @@ if (!compact && steps.length > MAX_THUMBS) {
 
 // A mismatch would leave the script with nothing to pair, and the reader with step 1 only
 const rendered: string = (await Astro.slots.render('default')) ?? '';
+if (/class="blog-walkthrough[ "]/.test(rendered)) {
+	throw new Error(`BlogWalkthrough "${label}": a walkthrough cannot sit inside another one`);
+}
 const escapeAttr = (text: string) => text.replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;');
 // each step carries its title for print and for no JavaScript, where the step buttons are hidden
 let views = 0;
@@ -89,8 +94,8 @@ if (views !== steps.length) {
 						<Image
 							src={step.thumb}
 							alt=""
-							widths={[280, 560]}
-							sizes="280px"
+							widths={[thumbWidth, thumbWidth * 2]}
+							sizes={`${thumbWidth}px`}
 							loading="lazy"
 							decoding="async"
 							data-no-lightbox
@@ -107,14 +112,22 @@ if (views !== steps.length) {
 
 <script>
 	for (const root of document.querySelectorAll<HTMLElement>('.blog-walkthrough')) {
-		const steps = Array.from(root.querySelectorAll<HTMLButtonElement>('.step'));
-		const views = Array.from(root.querySelectorAll<HTMLElement>('.blog-walkthrough-step'));
-		const prev = root.querySelector<HTMLButtonElement>('.prev');
-		const next = root.querySelector<HTMLButtonElement>('.next');
+		// own parts only: the content of a step may use the same class names
+		const steps = Array.from(root.querySelectorAll<HTMLButtonElement>(':scope > .steps .step'));
+		const views = Array.from(root.querySelectorAll<HTMLElement>(':scope > .blog-walkthrough-step'));
+		const prev = root.querySelector<HTMLButtonElement>(':scope > .head .prev');
+		const next = root.querySelector<HTMLButtonElement>(':scope > .head .next');
 		if (!prev || !next || !steps.length || steps.length !== views.length) continue;
 		let current = 0;
 
-		const status = root.querySelector<HTMLElement>('.status');
+		const status = root.querySelector<HTMLElement>(':scope > .status');
+
+		// a lazy image in a hidden step would start loading only once the step is on screen
+		const warm = (index: number) => {
+			views[index]?.querySelectorAll<HTMLImageElement>('img[loading="lazy"]').forEach((img) => {
+				img.loading = 'eager';
+			});
+		};
 
 		const show = (index: number, announce = true) => {
 			current = Math.max(0, Math.min(steps.length - 1, index));
@@ -140,6 +153,8 @@ if (views !== steps.length) {
 				const title = steps[current].querySelector('.step-title')?.textContent?.trim() ?? '';
 				status.textContent = `Step ${current + 1} of ${steps.length}: ${title}`;
 			}
+			// not on load, where it would compete with what is on screen
+			if (announce) warm(current + 1);
 		};
 
 		steps.forEach((step, i) => step.addEventListener('click', () => show(i)));
@@ -151,6 +166,9 @@ if (views !== steps.length) {
 		next.addEventListener('click', () => {
 			if (current < steps.length - 1) show(current + 1);
 		});
+		for (const type of ['pointerenter', 'focusin']) {
+			root.addEventListener(type, () => warm(current + 1), { once: true });
+		}
 		show(0, false);
 		root.dataset.ready = '';
 	}
