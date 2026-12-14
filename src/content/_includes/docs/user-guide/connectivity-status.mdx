@@ -19,9 +19,9 @@ When a device connects, disconnects, or becomes inactive, ThingsBoard updates th
 | `inactivityAlarmTime` | ms since epoch | When the last inactivity event was fired |
 
 <ShowFor product={props.product} show={[Products.PE]}>
-By default these are stored as **server-side attributes**. Set `PERSIST_STATE_TO_TELEMETRY=true` to store them as **time-series data** instead — useful when you need historical state graphs in dashboards. When stored as time-series in Cassandra, `STATE_TELEMETRY_TTL` controls the retention period in seconds; `0` uses the Cassandra default TTL (`TS_KV_TTL`, unlimited by default), and a non-zero value is capped by `TS_KV_TTL`. With SQL time-series storage (PostgreSQL or TimescaleDB) it has no effect.
+By default these are stored as **server-side attributes**. Set `PERSIST_STATE_TO_TELEMETRY=true` to store them as **time-series data** instead — useful when you need historical state graphs in dashboards. `STATE_TELEMETRY_TTL` sets their retention in seconds with Cassandra time-series storage: `0` falls back to `TS_KV_TTL` (unlimited by default), and a set `TS_KV_TTL` also caps larger values. With PostgreSQL or TimescaleDB time-series storage it has no effect.
 
-After changing `PERSIST_STATE_TO_TELEMETRY`, re-create the device info view in the PostgreSQL database so that device lists show the right **Active** state:
+After changing `PERSIST_STATE_TO_TELEMETRY`, re-create the device info view in the PostgreSQL database so that the **State** column in device lists is right:
 
 - If you switch to time-series (`true`):
 
@@ -35,7 +35,7 @@ After changing `PERSIST_STATE_TO_TELEMETRY`, re-create the device info view in t
   CREATE OR REPLACE VIEW device_info_view AS SELECT * FROM device_info_active_attribute_view;
   ```
 
-Existing values are not copied between attributes and time-series. After the switch, a device shows as inactive in device lists until its state next changes.
+Existing values are not copied between attributes and time-series. After the switch, a device shows as inactive in device lists until its state next changes, and every device fires one **Activity** event (when it next sends data) or one **Inactivity** event (if it stays silent past its timeout). Rule chains and notifications that react to these events will see a burst.
 
 </ShowFor>
 
@@ -53,13 +53,13 @@ The Device State service fires four event types into the Rule Engine, each mappe
 
 | Event | When it fires |
 |-------|--------------|
-| **Connect** | The device opens its first session: an MQTT or LwM2M connection, or a CoAP observe subscription (attribute updates or RPC) |
+| **Connect** | The device opens its first session: an MQTT or LwM2M connection, a CoAP observe subscription (attribute updates or RPC), or a gateway connecting it |
 | **Disconnect** | The device's last session closes |
 | **Activity** | An inactive device sends any message again |
 | **Inactivity** | No activity received within the inactivity timeout |
 
 <Aside type="tip">
-  HTTP devices, and CoAP devices that don't observe attributes or RPC, never fire Connect or Disconnect — use the **Activity** and **Inactivity** events to track them.
+  HTTP and SNMP devices, and CoAP devices that don't observe attributes or RPC, never fire Connect or Disconnect — use the **Activity** and **Inactivity** events to track them, or generate these events with the <DocLink product={props.product} path='reference/rule-engine/nodes/action/device-state'>device state</DocLink> rule node.
 </Aside>
 
 ## Inactivity Detection
@@ -83,7 +83,7 @@ Time is divided into consecutive **reporting periods** of fixed length (controll
 | Strategy | What is reported |
 |----------|-----------------|
 | `ALL` | Every activity, immediately — most accurate, highest load |
-| `FIRST` | First activity of each period only, immediately |
+| `FIRST` | First activity of each period only, immediately; the last one again when the session closes |
 | `LAST` | Only the last activity, when the period ends — lowest load, slight delay |
 | `FIRST_AND_LAST` | First activity immediately + last activity at period end |
 
