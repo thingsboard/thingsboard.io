@@ -21,7 +21,7 @@ export const data: CaseStudyData = {
 		logoAlt: 'Ariot IOT Teknolojileri  logo',
 		logoWidth: 126,
 		logoHeight: 56,
-		backgroundImage: 'https://img.thingsboard.io/case-studies/ariot.webp',
+		backgroundImage: '/images/case-studies/ariot.webp',
 	},
 
 	statistics: [
