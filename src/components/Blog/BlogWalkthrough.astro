@@ -2,10 +2,11 @@
 /**
  * BlogWalkthrough — an example shown one step at a time; pass one `steps` entry per
  * `BlogWalkthroughStep` child, in order. Without JavaScript and in print every step is shown.
- * The label's id comes from `label`; pass `id` when two walkthroughs in a post share a label.
+ * The label's id comes from `label`, so two walkthroughs in a post need different labels.
  */
 import { Image } from 'astro:assets';
 import type { ImageMetadata } from 'astro';
+import BlogLiveLayout from '@components/Blog/BlogLiveLayout.astro';
 
 interface Step {
 	title: string;
@@ -16,19 +17,18 @@ interface Step {
 interface Props {
 	label: string;
 	steps: Step[];
-	id?: string;
 }
 
-const { label, steps, id } = Astro.props;
+const { label, steps } = Astro.props;
 
 const slug = label
 	.toLowerCase()
 	.replace(/[^a-z0-9]+/g, '-')
 	.replace(/^-|-$/g, '');
-if (!id && !slug) {
-	throw new Error(`BlogWalkthrough "${label}": the label has no letters or digits to build an id from, pass \`id\``);
+if (!slug) {
+	throw new Error(`BlogWalkthrough "${label}": the label has no letters or digits to build an id from`);
 }
-const labelId = id ?? `walkthrough-${slug}`;
+const labelId = `walkthrough-${slug}`;
 
 if (!steps.length) {
 	throw new Error(`BlogWalkthrough "${label}": \`steps\` is empty`);
@@ -51,7 +51,7 @@ if (!compact && steps.length > MAX_THUMBS) {
 }
 
 // A mismatch would leave the script with nothing to pair, and the reader with step 1 only
-const rendered: string = (await Astro.slots.render('default')) ?? '';
+const rendered = await Astro.slots.render('default');
 if (/class="blog-walkthrough[ "]/.test(rendered)) {
 	throw new Error(`BlogWalkthrough "${label}": a walkthrough cannot sit inside another one`);
 }
@@ -88,7 +88,7 @@ if (views !== steps.length) {
 	{/* explicit roles: Safari drops list semantics with list-style: none */}
 	<ol class:list={['steps', 'print:hidden', { compact }]} role="list">
 		{steps.map((step, i) => (
-			<li role="listitem">
+			<li>
 				<button type="button" class="step" aria-current={i === 0 ? 'step' : undefined}>
 					{step.thumb && (
 						<Image
@@ -109,23 +109,14 @@ if (views !== steps.length) {
 	<Fragment set:html={content} />
 	<p class="status sr-only" aria-live="polite"></p>
 </div>
-{/* on before the first paint where scripts run; off again if the main script never arrives */}
-<script is:inline>
-	{
-		const root = document.currentScript.previousElementSibling;
-		root.dataset.live = '';
-		setTimeout(() => {
-			if (!('ready' in root.dataset)) delete root.dataset.live;
-		}, 5000);
-	}
-</script>
+<BlogLiveLayout />
 
 <script>
 	for (const root of document.querySelectorAll<HTMLElement>('.blog-walkthrough')) {
 		// own buttons only: the content of a step may use the same class names
 		const steps = Array.from(root.querySelectorAll<HTMLButtonElement>(':scope > .steps .step'));
-		// at any depth: the steps may sit in a wrapper
-		const views = Array.from(root.querySelectorAll<HTMLElement>('.blog-walkthrough-step'));
+		// direct children, as the styles that hide all but the first step before this runs expect
+		const views = Array.from(root.querySelectorAll<HTMLElement>(':scope > .blog-walkthrough-step'));
 		const prev = root.querySelector<HTMLButtonElement>(':scope > .head .prev');
 		const next = root.querySelector<HTMLButtonElement>(':scope > .head .next');
 		if (!prev || !next || !steps.length || steps.length !== views.length) continue;
@@ -219,13 +210,11 @@ if (views !== steps.length) {
 		text-transform: uppercase;
 	}
 
-	/* The step buttons and Back / Next need the script. The longer selector outranks the display
-	   rules below. */
-	@media (scripting: none) {
-		:global(.blog-content) .blog-walkthrough .steps,
-		:global(.blog-content) .blog-walkthrough .nav {
-			display: none;
-		}
+	/* The step buttons and Back / Next need the script: without it, or when it never runs, they are
+	   left out. The longer selector outranks the display rules below. */
+	:global(.blog-content) .blog-walkthrough:not([data-live]) .steps,
+	:global(.blog-content) .blog-walkthrough:not([data-live]) .nav {
+		display: none;
 	}
 
 	:global(.blog-content) .steps {
@@ -389,8 +378,10 @@ if (views !== steps.length) {
 		cursor: pointer;
 	}
 
+	/* the label and border fade, not the whole button: the focus ring stays at full strength */
 	.nav button[aria-disabled='true'] {
-		opacity: 0.4;
+		border-color: color-mix(in srgb, var(--color-border) 40%, transparent);
+		color: color-mix(in srgb, var(--color-text) 40%, transparent);
 		cursor: default;
 	}
 
