@@ -22,7 +22,7 @@ export function initScrollRegions(): void {
 	const sync = (el: HTMLElement): void => {
 		const pinned = el.querySelector<HTMLElement>('thead th:first-child');
 		const sticky = pinned && getComputedStyle(pinned).position === 'sticky';
-		el.style.scrollPaddingInlineStart = sticky ? `${pinned.offsetWidth}px` : '';
+		el.style.scrollPaddingInlineStart = sticky ? `${Math.ceil(pinned.getBoundingClientRect().width)}px` : '';
 
 		if (el.scrollWidth > el.clientWidth) {
 			el.setAttribute('tabindex', '0');
@@ -41,9 +41,14 @@ export function initScrollRegions(): void {
 		if (target === region || !pinnedWidth || !target.matches(':focus-visible')) return;
 		const cell = target.closest('th, td');
 		if (cell && getComputedStyle(cell).position === 'sticky') return;
+		// Moves only this region: scrollIntoView would scroll every ancestor too.
+		const box = region.getBoundingClientRect();
+		const link = target.getBoundingClientRect();
+		const start = box.left + region.clientLeft + pinnedWidth;
+		const end = box.left + region.clientLeft + region.clientWidth;
 		// A link too wide to fit shows its start, not its end.
-		const fits = target.offsetWidth <= region.clientWidth - pinnedWidth;
-		target.scrollIntoView({ block: 'nearest', inline: fits ? 'nearest' : 'start' });
+		if (link.left < start) region.scrollLeft += link.left - start;
+		else if (link.right > end && link.width <= end - start) region.scrollLeft += link.right - end;
 	};
 
 	const observer = new ResizeObserver((entries) => {
