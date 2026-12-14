@@ -29,7 +29,7 @@ const arrivedWith = readArrival();
 
 function checked(page: unknown, button: unknown): ClickSource | null {
 	if (typeof page !== 'string' || typeof button !== 'string') return null;
-	if (!/^\/[\w\-./%]*$/.test(page) || page.length > MAX_PAGE) return null;
+	if (!/^\/(?!\/)[\w\-./%]*$/.test(page) || page.length > MAX_PAGE) return null;
 	if (!BUTTON_ID_PATTERN.test(button) || button.length > MAX_BUTTON_ID) return null;
 	return { tb_page: page, tb_button: button };
 }
