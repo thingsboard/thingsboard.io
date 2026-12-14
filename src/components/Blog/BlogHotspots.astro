@@ -30,6 +30,11 @@ const MAX_POINTS = 8;
 if (!points.length || points.length > MAX_POINTS) {
 	throw new Error(`BlogHotspots "${label}": \`points\` needs 1 to ${MAX_POINTS} entries, got ${points.length}`);
 }
+// props in MDX are not type-checked
+const noArea = points.findIndex((point) => !point.area);
+if (noArea !== -1) {
+	throw new Error(`BlogHotspots "${label}": point ${noArea + 1} has no \`area\``);
+}
 ---
 
 <div class="blog-hotspots" role="group" aria-label={label}>
@@ -77,8 +82,8 @@ if (!points.length || points.length > MAX_POINTS) {
 </div>
 
 <script>
-	// the styles for choosing a part are behind the same query, so without it the plain list stays
-	const roots = matchMedia('(scripting: enabled)').matches
+	// both layouts for choosing a part are container queries, so without them the plain list stays
+	const roots = CSS.supports('container-type', 'inline-size')
 		? document.querySelectorAll<HTMLElement>('.blog-hotspots')
 		: [];
 	for (const root of roots) {
@@ -129,11 +134,12 @@ if (!points.length || points.length > MAX_POINTS) {
 			details.forEach((detail, index) => detail.addEventListener('beforematch', () => show(index)));
 
 			// a closed entry takes no room, so the tallest one is measured to keep one height
-			let measured = 0;
+			let measured = '';
 			const measure = () => {
-				const width = list.offsetWidth;
-				if (width === measured) return;
-				measured = width;
+				// the layout too: it can switch between two widths that round to the same number
+				const key = `${list.offsetWidth} ${getComputedStyle(list).display}`;
+				if (key === measured) return;
+				measured = key;
 				list.style.removeProperty('--detail-height');
 				details.forEach((detail) => detail.removeAttribute('hidden'));
 				const height = Math.max(...details.map((detail) => detail.offsetHeight));
@@ -164,6 +170,19 @@ if (!points.length || points.length > MAX_POINTS) {
 		box-shadow: 0 0 0 1px var(--color-primary);
 	}
 
+	/* the block is narrow; a browser without container queries goes by the window */
+	@mixin narrow {
+		@container not (min-width: #{$wide-from}) {
+			@content;
+		}
+
+		@supports not (container-type: inline-size) {
+			@include media-down(md) {
+				@content;
+			}
+		}
+	}
+
 	.blog-hotspots {
 		margin: 0 0 var(--spacing-6);
 		container-type: inline-size;
@@ -191,7 +210,7 @@ if (!points.length || points.length > MAX_POINTS) {
 		cursor: pointer;
 		user-select: none;
 
-		@container not (min-width: #{$wide-from}) {
+		@include narrow {
 			width: 18px;
 			height: 18px;
 			border-width: 1px;
@@ -216,7 +235,7 @@ if (!points.length || points.length > MAX_POINTS) {
 		padding: 0;
 		list-style: none !important;
 
-		@container not (min-width: #{$wide-from}) {
+		@include narrow {
 			grid-template-columns: 1fr;
 		}
 	}
@@ -274,9 +293,9 @@ if (!points.length || points.length > MAX_POINTS) {
 		display: none;
 	}
 
-	/* on from the first paint, before the script has run */
-	@media screen and (scripting: enabled) {
-		:global(.blog-content) .blog-hotspots {
+	/* choosing a part needs the script, so a script that never arrives leaves the plain list; so does print */
+	@media screen {
+		:global(.blog-content) .blog-hotspots[data-ready] {
 			.hint {
 				display: block;
 			}
@@ -303,6 +322,7 @@ if (!points.length || points.length > MAX_POINTS) {
 				box-shadow:
 					0 0 0 3px rgba(kit.$overlay-light, 0.75),
 					0 2px 8px 3px $dot-shade;
+				cursor: default;
 			}
 
 			/* contrast themes drop the shadows and recolour the borders that mark the chosen one */
@@ -417,6 +437,11 @@ if (!points.length || points.length > MAX_POINTS) {
 					.item[data-current] .entry {
 						outline: 2px solid Highlight;
 					}
+
+					/* the mark above would otherwise pass for the focus ring */
+					.item[data-current] .entry:focus-visible {
+						outline-width: 4px;
+					}
 				}
 			}
 		}
@@ -425,6 +450,15 @@ if (!points.length || points.length > MAX_POINTS) {
 	@media print {
 		.detail {
 			content-visibility: visible;
+		}
+
+		:global(.blog-content) .list {
+			grid-template-columns: 1fr;
+		}
+
+		/* the post caps image height in print, which would letterbox the picture and move it off the dots */
+		:global(.blog-content) .stage :global(img) {
+			max-height: none;
 		}
 	}
 </style>
