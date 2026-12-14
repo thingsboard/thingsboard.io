@@ -24,6 +24,8 @@ const compensatedChats: { el: HTMLElement; original: string }[] = [];
 // Bars compensated by the active lock + their pre-lock inline padding, so
 // unlockScroll restores each exactly. Drained on unlock.
 const compensatedBars: { selector: string; original: string }[] = [];
+// Callbacks waiting for the page to scroll again. Drained on unlock.
+const unlockWaiters: (() => void)[] = [];
 
 // Toggle the transition off around a padding change so the compensation
 // applies instantly instead of animating.
@@ -114,4 +116,15 @@ export function unlockScroll(owner: string): void {
 		if (original) el.style.setProperty(CHAT_POSITION_VAR, original);
 		else el.style.removeProperty(CHAT_POSITION_VAR);
 	}
+
+	for (const fn of unlockWaiters.splice(0)) fn();
+}
+
+/**
+ * Runs `fn` once the page scrolls again: now if nothing holds the lock, otherwise on the last unlock.
+ * For a smooth scroll after a layer closes, which unlocking mid-scroll would cancel.
+ */
+export function whenScrollUnlocked(fn: () => void): void {
+	if (owners.size === 0) fn();
+	else unlockWaiters.push(fn);
 }

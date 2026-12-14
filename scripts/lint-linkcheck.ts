@@ -140,9 +140,6 @@ const linkChecker = new LinkChecker({
 			// The push notifications post sends Community Edition users to the CE mobile guide on purpose,
 			// next to its link to the PE guide
 			{ from: ['/blog/'], to: ['/docs/mobile/'], pages: ['/docs/mobile/getting-started/'] },
-			// Temporary: the CE vs PE comparison predates 4.4 and links its CE column to the CE docs.
-			// Drop this once the page is rewritten for the source-available release.
-			{ from: ['/ce-vs-pe-diff/'], to: ['/docs/'], pages: ['/docs/', '/docs/installation/'] },
 		],
 	},
 	checks: [

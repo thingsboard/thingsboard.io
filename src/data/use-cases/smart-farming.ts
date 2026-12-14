@@ -1,3 +1,4 @@
+import { planFacts } from '@data/pricing/plan-facts';
 import type { UseCaseData } from './types';
 
 export const data: UseCaseData = {
@@ -40,7 +41,7 @@ export const data: UseCaseData = {
 	solutionStructure: {
 		title: 'How a smart farming solution works',
 		shortText:
-			'The smart farming solution connects IoT sensors across silos, greenhouses, and fields to collect temperature, humidity, soil moisture, and crop levels. Sensors connect directly over MQTT, HTTP, or CoAP, existing equipment that uses Modbus or OPC UA connects through the IoT Gateway, and battery-powered field sensors come in from LoRaWAN or NB-IoT networks.',
+			'The smart farming solution connects IoT sensors across silos, greenhouses, and fields to collect temperature, humidity, soil moisture, and crop levels. Sensors connect directly over MQTT, HTTP, or CoAP, existing equipment that uses Modbus or OPC UA connects through the IoT Gateway, and battery-powered field sensors come in from LoRaWAN or NB-IoT networks. You can pick ready-to-connect <a href="/iot-hub/devices/?useCases=Smart+Farming">smart farming devices</a> in the IoT Hub.',
 		longText: [
 			'ThingsBoard processes incoming telemetry with rule chains that trigger alerts or control actions. Dashboards show the data on maps and charts, so your team can spot issues and respond quickly. The same setup works for a small farm and for a large agricultural enterprise.',
 		],
@@ -104,7 +105,7 @@ export const data: UseCaseData = {
 	applications: {
 		title: 'Where IoT in agriculture is used',
 		subtitle:
-			'The same approach works across farming and related sectors.',
+			'Agriculture IoT solutions on ThingsBoard work across farming and related sectors.',
 		applications: [
 			{
 				title: 'Grain & oilseed storage',
@@ -150,6 +151,8 @@ export const data: UseCaseData = {
 	},
 	advantages: {
 		title: 'Why ThingsBoard for smart farming',
+		intro:
+			'ThingsBoard is an IoT platform that can work as a smart farming platform for grain storage, greenhouses, livestock, and remote fields. It connects any farm sensor, shows every site on one dashboard, and raises alarms before crops spoil.',
 		cards: [
 			{
 				icon: 'tabler:chart-bar',
@@ -205,13 +208,13 @@ export const data: UseCaseData = {
 					id: 'how-is-iot-used-in-agriculture',
 					question: 'How is IoT used in agriculture?',
 					answer:
-						'<p>The most common uses are monitoring grain and produce in storage, controlling greenhouse climate, watering fields based on soil moisture, and tracking livestock and equipment. In each case, sensors send readings to a platform like ThingsBoard, which stores the data, raises alarms, and shows it on dashboards. For watering, see <a href="/use-cases/smart-irrigation/">smart irrigation</a>.</p>',
+						'<p>In smart agriculture, the most common uses are monitoring grain and produce in storage, controlling greenhouse climate, watering fields based on soil moisture, and tracking livestock and equipment. In each case, sensors send readings to a platform like ThingsBoard, which stores the data, raises alarms, and shows it on dashboards. For watering, see <a href="/use-cases/smart-irrigation/">smart irrigation</a>.</p>',
 				},
 				{
 					id: 'which-sensors-and-devices-can-i',
 					question: 'Which sensors and devices can I connect?',
 					answer:
-						'<p>Typical sensors measure temperature, humidity, soil moisture, and grain or liquid levels. They connect directly over MQTT, HTTP, or CoAP, through the ThingsBoard IoT Gateway for industrial protocols such as Modbus and OPC UA, from a LoRaWAN or NB-IoT network, or via a platform integration. You can pick pre-integrated devices in the <a href="/iot-hub/">IoT Hub</a> and use emulators while the hardware isn’t ready. Details are in the <a href="/docs/pe/user-guide/connectivity-guide/">connectivity guide</a>.</p>',
+						'<p>Typical sensors measure temperature, humidity, soil moisture, and grain or liquid levels. They connect directly over MQTT, HTTP, or CoAP, through the ThingsBoard IoT Gateway for industrial protocols such as Modbus and OPC UA, from a LoRaWAN or NB-IoT network, or via a platform integration. You can pick <a href="/iot-hub/devices/?useCases=Smart+Farming">pre-integrated smart farming devices</a> in the IoT Hub and use emulators while the hardware isn’t ready. Details are in the <a href="/docs/pe/user-guide/connectivity-guide/">connectivity guide</a>.</p>',
 				},
 				{
 					id: 'can-i-monitor-farms-where-there',
@@ -223,14 +226,32 @@ export const data: UseCaseData = {
 					id: 'can-your-team-build-a-smart',
 					question: 'Can your team build a smart farming solution for us?',
 					answer:
-						'<p>Yes. Our team builds custom solutions on ThingsBoard, from a proof of concept to production. Agricultural companies such as <a href="/case-studies/agrolog/">Supertech Agroline</a> and <a href="/case-studies/keners/">Keners</a> run their farming platforms on ThingsBoard. Tell us about your sites and devices through the <a href="/contact-us/?subject=Custom+Development+Service">contact form</a>.</p>',
+						'<p>Yes. Our team builds custom <a href="/services/development-services/">agriculture IoT solutions</a> on ThingsBoard, from a proof of concept to production. Agricultural companies such as <a href="/case-studies/agrolog/">Supertech Agroline</a> and <a href="/case-studies/keners/">Keners</a> run their farming platforms on ThingsBoard. Tell us about your sites and devices through the <a href="/contact-us/?subject=Custom+Development+Service">contact form</a>.</p>',
+				},
+				{
+					id: 'can-i-run-a-smart-farming',
+					question: 'Can I run a smart farming platform under my own brand?',
+					answer:
+						`<p>Yes. With white-labeling, farmers and your customers see your logo and colors, not ours. White-labeling is available from the ${planFacts.whiteLabelingPlan} plan, both in ThingsBoard Cloud and in the on-premises version.</p>`,
+				},
+				{
+					id: 'how-much-does-it-cost-to-start',
+					question: 'How much does it cost to start?',
+					answer:
+						`<p>You can start for free. ThingsBoard Cloud is free for up to ${planFacts.cloudFreeDevices} devices with no time limit, and the on-premises ${planFacts.selfManagedFreePlan} plan covers up to ${planFacts.selfManagedFreeDevices} devices. Paid Cloud plans start at ${planFacts.cloudStartPrice} per month for ${planFacts.cloudStartDevices} devices. See all plans on the <a href="/pricing/">ThingsBoard pricing page</a>.</p>`,
+				},
+				{
+					id: 'who-already-uses-thingsboard-in',
+					question: 'Who already uses ThingsBoard in agriculture?',
+					answer:
+						'<p>Agricultural companies such as <a href="/case-studies/seymour-ag-instruments/">Seymour Ag Instruments</a>, <a href="/case-studies/agrolog/">Supertech Agroline</a>, <a href="/case-studies/keners/">Keners</a>, and <a href="/case-studies/ibt-systems/">IBT Systems</a> build their solutions on ThingsBoard. For example, Seymour Ag Instruments helps growers use 20–40% less irrigation water. Read their stories in our <a href="/case-studies/">case studies</a>.</p>',
 				},
 			],
 		},
 	],
 	summary: {
 		title: 'Smart farming with ThingsBoard in short',
-		text: 'Smart farming with ThingsBoard offers a complete end-to-end IoT solution for agricultural operations. From field to storage, it unifies device connectivity, real-time analytics, control systems, and user-friendly dashboards. By adopting this solution, agri-businesses can boost productivity, ensure compliance, minimize losses, and gain full transparency over their entire value chain.',
+		text: 'ThingsBoard is an IoT platform that can work as a smart farming platform and offers a complete end-to-end IoT solution for agricultural operations. From field to storage, it unifies device connectivity, real-time analytics, control systems, and user-friendly dashboards. By adopting this solution, agri-businesses can boost productivity, ensure compliance, minimize losses, and gain full transparency over their entire value chain.',
 		icon: '/src/assets/images/usecases/health-care/summary.svg',
 		iconAlt: 'Text summary icon',
 	},
