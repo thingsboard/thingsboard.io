@@ -19,7 +19,7 @@ export const data: CaseStudyData = {
 		logoAlt: 'co.met logo',
 		logoWidth: 126,
 		logoHeight: 56,
-		backgroundImage: 'https://img.thingsboard.io/case-studies/comet.webp',
+		backgroundImage: '/images/case-studies/comet.webp',
 	},
 
 	statistics: [

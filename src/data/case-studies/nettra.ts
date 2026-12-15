@@ -21,7 +21,7 @@ export const data: CaseStudyData = {
 		logoAlt: 'Nettra logo',
 		logoWidth: 500,
 		logoHeight: 126,
-		backgroundImage: 'https://img.thingsboard.io/case-studies/nettra.webp',
+		backgroundImage: '/images/case-studies/nettra.webp',
 	},
 
 	statistics: [
