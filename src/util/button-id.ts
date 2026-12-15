@@ -1,23 +1,25 @@
+// Loaded by scripts/lint-buttons.ts in plain Node: relative imports, no `window`.
 import { isSignUpLink } from './sign-up-links.ts';
+import { SOURCE_KEYS } from './tracking-fields.ts';
 
 export const BUTTON_ID_ATTR = 'data-tb-button';
 export const BLOCK_ID_ATTR = 'data-tb-block';
-export const TEXT_ID_PREFIX = 'text.';
 export const BUTTON_ID_PATTERN = /^[\w\-.]+$/;
 export const MAX_BUTTON_ID = 80;
 export const REGION_DIALOG_ATTR = 'data-cloud-dialog';
 
+const TEXT_ID_PREFIX = 'text.';
+const GTM_CLASS = 'gtm_button';
 const CLOUD_AUTH_ATTR = 'data-cloud-auth';
-const CONTACT_OPENER_ATTRS = ['data-contact-modal-open', 'data-tb-contact'];
+const CONTACT_OPENER_ATTR = 'data-contact-modal-open';
 const PLAN_BUTTON = { className: 'plan-card-cta', attr: 'data-plan-id' };
 const HIDDEN_TEXT_CLASSES = ['ui-sr', 'sr-only', 'visually-hidden'];
 const CONTACT_PATH = /^\/contact-us\/?$/;
 
 export const BUTTON_SELECTOR = [
 	'a[href]',
-	'area[href]',
 	`[${CLOUD_AUTH_ATTR}]`,
-	...CONTACT_OPENER_ATTRS.map((name) => `[${name}]`),
+	`[${CONTACT_OPENER_ATTR}]`,
 	`.${PLAN_BUTTON.className}[${PLAN_BUTTON.attr}]`,
 ].join(', ');
 export const HIDDEN_TEXT_SELECTOR = [...HIDDEN_TEXT_CLASSES.map((name) => `.${name}`), '[aria-hidden="true"]'].join(
@@ -41,7 +43,7 @@ export interface ElementFacts {
 	hasClass: (name: string) => boolean;
 }
 
-export interface ButtonFacts extends ElementFacts {
+interface ButtonFacts extends ElementFacts {
 	link: Pick<URL, 'origin' | 'hostname' | 'pathname'> | null;
 }
 
@@ -54,7 +56,7 @@ export function kindOf(
 ): SourceKind | null {
 	const auth = attr(CLOUD_AUTH_ATTR);
 	if (auth != null) return auth === 'signin' ? 'cloud_signin_open' : 'cloud_signup_open';
-	if (CONTACT_OPENER_ATTRS.some((name) => attr(name) != null)) return 'contact';
+	if (attr(CONTACT_OPENER_ATTR) != null) return 'contact';
 	if (hasClass(PLAN_BUTTON.className) && attr(PLAN_BUTTON.attr) != null) return 'license';
 	if (!link) return null;
 	if (isSignUpLink(link)) {
@@ -65,7 +67,10 @@ export function kindOf(
 	return link.origin === page.origin && CONTACT_PATH.test(link.pathname) ? 'contact' : null;
 }
 
-export const slug = (text: string): string =>
+// Inside the region dialog these report the button that opened it.
+export const isCloudKind = (kind: SourceKind): boolean => kind.startsWith('cloud_');
+
+const slug = (text: string): string =>
 	text
 		.toLowerCase()
 		.replace(/[^a-z0-9]+/g, '-')
@@ -73,21 +78,41 @@ export const slug = (text: string): string =>
 
 const clean = (id: string) => id.replace(/[^\w\-.]+/g, '-').slice(0, MAX_BUTTON_ID);
 
-export interface ButtonMarks {
-	buttonId?: string;
-	gtmId?: string;
-	blockId?: string;
-	text: string;
-}
-
 export function buttonId(
 	kind: SourceKind,
-	{ buttonId: own, gtmId, blockId, text }: ButtonMarks
+	{ attr, hasClass }: ElementFacts,
+	blockId: string | undefined,
+	text: string
 ): { id: string; fixed: boolean } {
+	const own = attr(BUTTON_ID_ATTR);
 	if (own) return { id: clean(own), fixed: true };
-	if (gtmId) return { id: clean(gtmId), fixed: true };
+	const id = attr('id');
+	if (id && hasClass(GTM_CLASS)) return { id: clean(id), fixed: true };
 	if (blockId) return { id: clean(`${blockId}-${ACTION[kind]}`), fixed: true };
-	return { id: clean(TEXT_ID_PREFIX + (slug(text) || 'link')), fixed: false };
+	const label = text.replace(/\s+/g, ' ').trim() || attr('aria-label') || '';
+	return { id: clean(TEXT_ID_PREFIX + (slug(label) || 'link')), fixed: false };
 }
 
 export const formId = (blockId: string | undefined, id: string) => clean(`${blockId || slug(id) || 'page'}-form`);
+
+const isSourceParam = (part: string) => SOURCE_KEYS.some((key) => part === key || part.startsWith(`${key}=`));
+
+function splitHref(href: string) {
+	const hashAt = href.indexOf('#');
+	const path = hashAt < 0 ? href : href.slice(0, hashAt);
+	const queryAt = path.indexOf('?');
+	return {
+		base: queryAt < 0 ? path : path.slice(0, queryAt),
+		params: queryAt < 0 ? [] : path.slice(queryAt + 1).split('&'),
+		hash: hashAt < 0 ? '' : href.slice(hashAt),
+	};
+}
+
+export const hasSource = (href: string): boolean => splitHref(href).params.some(isSourceParam);
+
+export function withoutSource(href: string, add = ''): string {
+	const { base, params, hash } = splitHref(href);
+	const kept = params.filter((part) => part && !isSourceParam(part));
+	if (add) kept.push(add);
+	return base + (kept.length > 0 ? `?${kept.join('&')}` : '') + hash;
+}

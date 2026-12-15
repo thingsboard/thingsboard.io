@@ -1,6 +1,5 @@
 import {
 	BLOCK_ID_ATTR,
-	BUTTON_ID_ATTR,
 	BUTTON_ID_PATTERN,
 	BUTTON_SELECTOR,
 	HIDDEN_TEXT_SELECTOR,
@@ -8,19 +7,24 @@ import {
 	REGION_DIALOG_ATTR,
 	buttonId,
 	formId,
+	hasSource,
+	isCloudKind,
 	kindOf as kindFrom,
+	withoutSource,
+	type ElementFacts,
 	type SourceKind,
 } from '@util/button-id';
 import { hasMarketingConsent } from '@util/consent';
 import { isSignUpLink } from '@util/sign-up-links';
 import { SOURCE_KEYS } from '@util/tracking-fields';
 
-export type ClickSource = Record<(typeof SOURCE_KEYS)[number], string>;
+type ClickSource = Record<(typeof SOURCE_KEYS)[number], string>;
 
 const CARRIES_SOURCE: SourceKind[] = ['cloud_signup', 'cloud_signin', 'license', 'contact'];
 
 const REGION_DIALOG = `dialog[${REGION_DIALOG_ATTR}]`;
 const MAX_PAGE = 200;
+const PAGE_PATTERN = /^(\/[\w\-.]+)*\/?$/;
 
 let lastClicked: ClickSource | null = null;
 let lastContact: ClickSource | null = null;
@@ -29,7 +33,7 @@ const arrivedWith = readArrival();
 
 function checked(page: unknown, button: unknown): ClickSource | null {
 	if (typeof page !== 'string' || typeof button !== 'string') return null;
-	if (!/^\/(?!\/)[\w\-./%]*$/.test(page) || page.length > MAX_PAGE) return null;
+	if (!page || !PAGE_PATTERN.test(page) || page.length > MAX_PAGE) return null;
 	if (!BUTTON_ID_PATTERN.test(button) || button.length > MAX_BUTTON_ID) return null;
 	return { tb_page: page, tb_button: button };
 }
@@ -47,52 +51,30 @@ function readArrival(): ClickSource | null {
 	return source;
 }
 
-const kindOf = (el: HTMLElement): SourceKind | null =>
-	kindFrom(
-		{
-			attr: (name) => el.getAttribute(name),
-			hasClass: (name) => el.classList.contains(name),
-			link: el instanceof HTMLAnchorElement || el instanceof HTMLAreaElement ? el : null,
-		},
-		window.location
-	);
+const facts = (el: HTMLElement): ElementFacts => ({
+	attr: (name) => el.getAttribute(name),
+	hasClass: (name) => el.classList.contains(name),
+});
 
-const currentPage = () => window.location.pathname.replace(/^\/+/, '/').slice(0, MAX_PAGE);
+const kindOf = (el: HTMLElement): SourceKind | null =>
+	kindFrom({ ...facts(el), link: el instanceof HTMLAnchorElement ? el : null }, window.location);
+
+const currentPage = () => window.location.pathname.replace(/\/{2,}/g, '/').slice(0, MAX_PAGE);
 
 const blockOf = (el: Element) => el.closest(`[${BLOCK_ID_ATTR}]`)?.getAttribute(BLOCK_ID_ATTR) || undefined;
 
 function textOf(el: HTMLElement): string {
-	if (el instanceof HTMLInputElement) return el.value;
 	const copy = el.cloneNode(true) as HTMLElement;
 	copy.querySelectorAll(HIDDEN_TEXT_SELECTOR).forEach((node) => node.remove());
-	return copy.textContent?.trim() || el.getAttribute('aria-label') || '';
+	return copy.textContent ?? '';
 }
 
-function sourceOf(el: HTMLElement, kind: SourceKind): ClickSource {
-	const { id } = buttonId(kind, {
-		buttonId: el.getAttribute(BUTTON_ID_ATTR) || undefined,
-		gtmId: el.id && el.classList.contains('gtm_button') ? el.id : undefined,
-		blockId: blockOf(el),
-		text: textOf(el),
-	});
-	return { tb_page: currentPage(), tb_button: id };
-}
+const sourceOf = (el: HTMLElement, kind: SourceKind): ClickSource => ({
+	tb_page: currentPage(),
+	tb_button: buttonId(kind, facts(el), blockOf(el), textOf(el)).id,
+});
 
 const toQuery = (source: ClickSource) => new URLSearchParams(source).toString();
-const HAS_SOURCE = /[?&]tb_(page|button)(=|&|#|$)/;
-
-function withoutSource(href: string, add = ''): string {
-	const hashAt = href.indexOf('#');
-	const path = hashAt < 0 ? href : href.slice(0, hashAt);
-	const hash = hashAt < 0 ? '' : href.slice(hashAt);
-	const queryAt = path.indexOf('?');
-	const base = queryAt < 0 ? path : path.slice(0, queryAt);
-	const query = queryAt < 0 ? '' : path.slice(queryAt + 1);
-	const kept = query.split('&').filter((part) => part && !/^tb_(page|button)(=|$)/.test(part));
-	if (add) kept.push(add);
-	return base + (kept.length > 0 ? `?${kept.join('&')}` : '') + hash;
-}
-
 const withSource = (href: string, source: ClickSource) => withoutSource(href, toQuery(source));
 
 function onClick(event: Event) {
@@ -100,15 +82,16 @@ function onClick(event: Event) {
 	const el = event.target instanceof Element ? event.target.closest<HTMLElement>(BUTTON_SELECTOR) : null;
 	const kind = el && kindOf(el);
 	if (!el || !kind) return;
+	const href = el.getAttribute('href');
+	if (event.type !== 'click' && href === null) return;
 
-	const inDialog = kind.startsWith('cloud_') && el.closest(REGION_DIALOG) !== null;
+	const inDialog = isCloudKind(kind) && el.closest(REGION_DIALOG) !== null;
 	const source = inDialog && lastClicked ? lastClicked : sourceOf(el, kind);
 	lastClicked = source;
 	if (kind === 'contact') lastContact = source;
 
-	const href = el.getAttribute('href');
 	if (!hasMarketingConsent()) {
-		if (href && HAS_SOURCE.test(href)) el.setAttribute('href', withoutSource(href));
+		if (href && hasSource(href)) el.setAttribute('href', withoutSource(href));
 		return;
 	}
 
