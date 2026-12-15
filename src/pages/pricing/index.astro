@@ -373,9 +373,10 @@ const validSubTabIds = tbSubTabs.map((t) => t.id);
 					// Mirror initPricing()'s billing-toggle flip so visitors landing on
 					// `?solution=pe-perpetual` don't see PAYG plans flash before JS runs.
 					if (activeBilling === 'perpetual') {
-						document.querySelectorAll('[data-billing-toggle]').forEach(function (input) {
+						const toggleId = 'tb-sm-billing';
+						const input = document.querySelector('[data-billing-toggle="' + toggleId + '"]');
+						if (input) {
 							input.checked = true;
-							const toggleId = input.dataset.billingToggle;
 							document.querySelectorAll('[data-billing-group="' + toggleId + '"]').forEach(function (el) {
 								el.style.display = el.dataset.billingContent === 'perpetual' ? '' : 'none';
 							});
@@ -389,7 +390,7 @@ const validSubTabIds = tbSubTabs.map((t) => t.id);
 							if (heading && heading.dataset.perpetualText) heading.textContent = heading.dataset.perpetualText;
 							const subtitle = document.querySelector('[data-billing-subtitle="' + toggleId + '"]');
 							if (subtitle && subtitle.dataset.perpetualText) subtitle.textContent = subtitle.dataset.perpetualText;
-						});
+						}
 					}
 
 					if ((state.activeRegion || window.__pricingDefaultRegion()) === 'eu') {
@@ -977,21 +978,25 @@ const validSubTabIds = tbSubTabs.map((t) => t.id);
 			});
 		}
 		if (regionCheckbox) {
-			function setRegion(isEu: boolean) {
-				$$('[data-region-content]').forEach((el) => {
-					(el as HTMLElement).style.display = el.dataset.regionContent === (isEu ? 'eu' : 'na') ? '' : 'none';
-				});
+			function markRegion(isEu: boolean) {
 				$$('.region-toggle-label').forEach((lbl) => {
 					lbl.classList.toggle('active', lbl.dataset.region === (isEu ? 'eu' : 'na'));
 				});
-
+			}
+			function showRegion(isEu: boolean) {
+				$$('[data-region-content]').forEach((el) => {
+					el.style.display = el.dataset.regionContent === (isEu ? 'eu' : 'na') ? '' : 'none';
+				});
 				updatePaasLinks(isEu);
 			}
 
 			regionCheckbox.addEventListener('change', () => {
-				setRegion(regionCheckbox.checked);
-				activeRegion = regionCheckbox.checked ? 'eu' : 'na';
-				updateUrl();
+				markRegion(regionCheckbox.checked);
+				afterPaint(() => {
+					showRegion(regionCheckbox.checked);
+					activeRegion = regionCheckbox.checked ? 'eu' : 'na';
+					updateUrl();
+				});
 			});
 			// `.region-toggle-label` click is delegated above on `.pricing-page`;
 			// it flips `regionCheckbox.checked` and dispatches `change`, which
@@ -1000,56 +1005,48 @@ const validSubTabIds = tbSubTabs.map((t) => t.id);
 			const defaultRegion = (window as any).__pricingDefaultRegion;
 			const region = activeRegion ?? (typeof defaultRegion === 'function' ? defaultRegion() : 'na');
 			regionCheckbox.checked = region === 'eu';
-			setRegion(region === 'eu');
+			markRegion(region === 'eu');
+			showRegion(region === 'eu');
 		}
 
-		// ─── Billing toggles ───
-		$$('[data-billing-toggle]').forEach((input) => {
-			const toggleId = (input as HTMLInputElement).dataset.billingToggle!;
-			const checkbox = input as HTMLInputElement;
-
-			function setBilling(isRight: boolean) {
-				const group = `[data-billing-group="${toggleId}"]`;
-				$$(group).forEach((el) => {
-					(el as HTMLElement).style.display =
-						el.dataset.billingContent === (isRight ? 'perpetual' : 'payg') ? '' : 'none';
+		// ─── On-premises billing toggle (subscription/perpetual) ───
+		const smBillingCheckbox = $('[data-billing-toggle="tb-sm-billing"]') as HTMLInputElement | null;
+		function markSmBilling(isPerpetual: boolean) {
+			const toggle = smBillingCheckbox?.closest('.billing-toggle');
+			if (toggle) {
+				$$('.billing-toggle-label', toggle).forEach((lbl, i) => {
+					lbl.classList.toggle('active', isPerpetual ? i === 1 : i === 0);
 				});
-				const toggle = checkbox.closest('.billing-toggle');
-				if (toggle) {
-					$$('.billing-toggle-label', toggle).forEach((lbl, i) => {
-						lbl.classList.toggle('active', isRight ? i === 1 : i === 0);
-					});
-				}
-				// Update subtitle text based on billing mode
-				const subtitle = document.querySelector(`[data-billing-subtitle="${toggleId}"]`) as HTMLElement | null;
-				if (subtitle) {
-					subtitle.textContent = isRight ? subtitle.dataset.perpetualText || '' : subtitle.dataset.paygText || '';
-				}
-				// Update heading text based on billing mode (mirrors subtitle pattern)
-				const heading = document.querySelector(`[data-billing-heading="${toggleId}"]`) as HTMLElement | null;
-				if (heading) {
-					heading.textContent = isRight ? heading.dataset.perpetualText || '' : heading.dataset.paygText || '';
-				}
-				// Track billing state for URL
-				activeBilling = isRight ? 'perpetual' : 'payg';
 			}
-
-			checkbox.addEventListener('change', () => {
-				setBilling(checkbox.checked);
-				if (activeSubTab) updateFaqVisibility(activeSubTab);
-				updateUrl();
-				// Re-init slider ticks in newly visible content
-				requestAnimationFrame(() => {
-					if (typeof initAllSliders === 'function') {
-						$$(`[data-billing-group="${toggleId}"]`).forEach((el) => {
-							if ((el as HTMLElement).style.display !== 'none') initAllSliders(el as HTMLElement);
-						});
-					}
+		}
+		function showSmBilling(isPerpetual: boolean) {
+			const groups = $$('[data-billing-group="tb-sm-billing"]');
+			groups.forEach((el) => {
+				el.style.display = el.dataset.billingContent === (isPerpetual ? 'perpetual' : 'payg') ? '' : 'none';
+			});
+			const subtitle = $('[data-billing-subtitle="tb-sm-billing"]');
+			if (subtitle) {
+				subtitle.textContent = isPerpetual ? subtitle.dataset.perpetualText || '' : subtitle.dataset.paygText || '';
+			}
+			const heading = $('[data-billing-heading="tb-sm-billing"]');
+			if (heading) {
+				heading.textContent = isPerpetual ? heading.dataset.perpetualText || '' : heading.dataset.paygText || '';
+			}
+			activeBilling = isPerpetual ? 'perpetual' : 'payg';
+			if (activeSubTab) updateFaqVisibility(activeSubTab);
+			updateUrl();
+			// Re-init slider ticks in newly visible content
+			requestAnimationFrame(() => {
+				if (typeof initAllSliders !== 'function') return;
+				groups.forEach((el) => {
+					if (el.style.display !== 'none') initAllSliders(el);
 				});
 			});
-			// `.billing-toggle-label` click is delegated above on `.pricing-page`;
-			// it flips `checkbox.checked` and dispatches `change`, which the
-			// handler above picks up.
+		}
+		// The label click is delegated above on `.pricing-page`; it dispatches `change`.
+		smBillingCheckbox?.addEventListener('change', () => {
+			markSmBilling(smBillingCheckbox.checked);
+			afterPaint(() => showSmBilling(smBillingCheckbox.checked));
 		});
 
 		// ─── Private Cloud billing toggle (monthly/annual) ───
@@ -1223,12 +1220,10 @@ const validSubTabIds = tbSubTabs.map((t) => t.id);
 		}
 
 		// Set billing toggle from URL
-		if (activeBilling === 'perpetual') {
-			$$('[data-billing-toggle]').forEach((input) => {
-				const checkbox = input as HTMLInputElement;
-				checkbox.checked = true;
-				checkbox.dispatchEvent(new Event('change'));
-			});
+		if (activeBilling === 'perpetual' && smBillingCheckbox) {
+			smBillingCheckbox.checked = true;
+			markSmBilling(true);
+			showSmBilling(true);
 		}
 
 		// Segment highlight is now per-tab CSS — no JS positioning or resize
