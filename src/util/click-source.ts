@@ -57,6 +57,8 @@ const kindOf = (el: HTMLElement): SourceKind | null =>
 		window.location
 	);
 
+const currentPage = () => window.location.pathname.replace(/^\/+/, '/').slice(0, MAX_PAGE);
+
 const blockOf = (el: Element) => el.closest(`[${BLOCK_ID_ATTR}]`)?.getAttribute(BLOCK_ID_ATTR) || undefined;
 
 function textOf(el: HTMLElement): string {
@@ -73,7 +75,7 @@ function sourceOf(el: HTMLElement, kind: SourceKind): ClickSource {
 		blockId: blockOf(el),
 		text: textOf(el),
 	});
-	return { tb_page: window.location.pathname.slice(0, MAX_PAGE), tb_button: id };
+	return { tb_page: currentPage(), tb_button: id };
 }
 
 const toQuery = (source: ClickSource) => new URLSearchParams(source).toString();
@@ -132,5 +134,5 @@ export function clickSourceQuery(): string {
 export function formClickSource(form: HTMLFormElement): ClickSource | null {
 	if (!hasMarketingConsent()) return null;
 	const source = form.closest('dialog') ? lastContact : arrivedWith;
-	return source ?? { tb_page: window.location.pathname.slice(0, MAX_PAGE), tb_button: formId(blockOf(form), form.id) };
+	return source ?? { tb_page: currentPage(), tb_button: formId(blockOf(form), form.id) };
 }
