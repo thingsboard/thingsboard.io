@@ -19,7 +19,7 @@ export const data: CaseStudyData = {
 		logoAlt: 'ASG Tech logo',
 		logoWidth: 500,
 		logoHeight: 126,
-		backgroundImage: 'https://img.thingsboard.io/case-studies/asg-tech.webp',
+		backgroundImage: '/images/case-studies/asg-tech.webp',
 	},
 
 	quote: {

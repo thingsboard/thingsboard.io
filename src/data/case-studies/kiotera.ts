@@ -22,7 +22,7 @@ export const data: CaseStudyData = {
 		logoAlt: 'KIOTERA logo',
 		logoWidth: 126,
 		logoHeight: 56,
-		backgroundImage: 'https://img.thingsboard.io/case-studies/kiotera.webp',
+		backgroundImage: '/images/case-studies/kiotera.webp',
 	},
 
 	statistics: [
