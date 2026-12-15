@@ -7,7 +7,7 @@ import { Products } from '@models/site.models';
 These instructions show how to generate self-signed ECC certificates using OpenSSL. Suitable for local development and testing — not recommended for production.
 
 <Aside type="note">
-  These steps use OpenSSL on Linux or macOS. On Windows, run them in WSL, or in Git Bash starting each `-subj` value with `//` instead of `/` (for example, `-subj '//CN=localhost'`), or prefixing each command with `MSYS_NO_PATHCONV=1`.
+  These steps use OpenSSL on Linux or macOS. On Windows, run them in WSL or Git Bash. In Git Bash, prefix each command with `MSYS_NO_PATHCONV=1`, or start each `-subj` value with `//` instead of `/` (for example, `-subj '//CN=localhost'`).
 </Aside>
 
 You can either create a self-signed server certificate or a CA-signed server certificate. Both produce a valid server certificate. The CA-signed approach provides better trust control for internal deployments where you need to manage multiple certificates.
@@ -28,7 +28,7 @@ The server generates and signs its own certificate. Suitable for basic testing o
 2. Generate the self-signed certificate (valid 365 days). Replace `localhost` and `127.0.0.1` with the host name and IP address that clients use to connect:
 
    ```bash
-   openssl req -new -x509 -key server_key.pem -days 365 -out server.pem -subj '/CN=localhost' -addext 'subjectAltName=DNS:localhost,IP:127.0.0.1'
+   openssl req -new -x509 -key server_key.pem -days 365 -out server.pem -subj '/CN=localhost' -addext 'subjectAltName=DNS:localhost,IP:127.0.0.1' -addext 'basicConstraints=critical,CA:FALSE'
    ```
 </Steps>
 
@@ -92,7 +92,9 @@ Each protocol has its own variables:
 | CoAP over DTLS | `COAP_DTLS_ENABLED=true` | `COAP_DTLS_PEM_CERT` | `COAP_DTLS_PEM_KEY` | `5684`/UDP (`COAP_DTLS_BIND_PORT`) |
 | LwM2M server | `LWM2M_SERVER_CREDENTIALS_ENABLED=true` | `LWM2M_SERVER_PEM_CERT` | `LWM2M_SERVER_PEM_KEY` | `5686`/UDP (`LWM2M_SECURITY_BIND_PORT`) |
 
-The credentials type is PEM by default, and the key needs no password. The examples below show HTTPS; for another protocol, use its variables from the table. Standalone transport microservices use the same variable names; their default ports may differ. For the LwM2M Bootstrap server, see <DocLink product={Products.PE} path="reference/lwm2m-api/getting-started#dtls-server-configuration">LwM2M over DTLS</DocLink>.
+The Edge gRPC port (`7070`) and the remote integration RPC port (`9090`) use other variables: `EDGES_RPC_SSL_ENABLED`, `EDGES_RPC_SSL_CERT` and `EDGES_RPC_SSL_PRIVATE_KEY`, and `INTEGRATIONS_RPC_SSL_ENABLED`, `INTEGRATIONS_RPC_SSL_CERT` and `INTEGRATIONS_RPC_SSL_PRIVATE_KEY`. See <DocLink product={Products.EDGE_PE} path="user-guide/grpc-ssl">gRPC over TLS/SSL</DocLink> and <DocLink product={Products.PE} path="user-guide/integrations/remote">Remote integrations</DocLink>.
+
+The credentials type is PEM by default. The key generated above is not encrypted, so no `*_PEM_KEY_PASSWORD` is needed. The examples below show HTTPS; for another protocol, use its variables from the table. Standalone transport microservices use the same variable names; their default ports may differ. For the LwM2M Bootstrap server, see <DocLink product={Products.PE} path="reference/lwm2m-api/getting-started#dtls-server-configuration">LwM2M over DTLS</DocLink>.
 
 Certificate files must be readable by the ThingsBoard process. Place them and set the variables for your deployment platform:
 
@@ -112,7 +114,7 @@ Certificate files must be readable by the ThingsBoard process. Place them and se
     ```
   </TabItem>
   <TabItem label="Docker Compose">
-    Put the files in a `certs` folder next to `docker-compose.yml`. Add the variables with full paths and the `/certs` mount to the existing `environment` and `volumes` of the `thingsboard` service:
+    Put the files in a `certs` folder next to `docker-compose.yml` and make the key readable by the container user, for example `chmod 644 certs/server_key.pem` on a test machine. Add the variables with absolute paths and the `/certs` mount to the existing `environment` and `volumes` of the `thingsboard` service:
 
     ```yaml
       thingsboard:
@@ -127,18 +129,18 @@ Certificate files must be readable by the ThingsBoard process. Place them and se
           - ./certs:/certs:ro
     ```
 
-    If the file also runs Trendz, change `DEFAULT_TB_URL` to `https://thingsboard:8080`.
+    Do not mount the folder to `/config`: the container uses it as its configuration folder and fails to start without `thingsboard.conf` and `logback.xml` there.
 
-    Do not mount the folder to `/config`: the container treats that folder as its configuration folder and fails to start without `thingsboard.conf` and `logback.xml` in it. Make the key readable by the container user, for example `chmod 644 certs/server_key.pem` on a test machine.
+    This setup does not cover Trendz. Trendz reaches ThingsBoard at `http://thingsboard:8080`, which stops working once that port serves HTTPS.
   </TabItem>
   <TabItem label="Kubernetes">
-    Store the files in a secret:
+    In the folder with the generated files, store them in a secret in the ThingsBoard namespace:
 
     ```bash
-    kubectl create secret generic tb-https-cert --from-file=server.pem --from-file=server_key.pem
+    kubectl create secret generic tb-https-cert -n <namespace> --from-file=server.pem --from-file=server_key.pem
     ```
 
-    In the ThingsBoard container, mount the secret to `/https-config` and add the variables with full paths:
+    In the ThingsBoard container, mount the secret to `/https-config` and add the variables with absolute paths:
 
     ```yaml
           env:
