@@ -32,7 +32,7 @@ const PRODUCT_OVERRIDES: Record<string, MarketingOverride> = {
 	'/products/paas/eu/privacy-policy/':       { eyebrow: 'ThingsBoard Cloud — Europe', title: 'Privacy Policy' },
 	'/products/paas/eu/terms-of-use/':         { eyebrow: 'ThingsBoard Cloud — Europe', title: 'Terms of Use' },
 	'/products/trendz/':                       { eyebrow: 'Trendz Analytics',          title: 'IoT anomaly detection and predictive maintenance with AI' },
-	'/products/mobile/':                       { eyebrow: 'ThingsBoard Mobile',        title: 'IoT Mobile Application builder — open-source, based on Flutter' },
+	'/products/mobile/':                       { eyebrow: 'ThingsBoard Mobile',        title: 'Mobile Application — open-source, based on Flutter' },
 	'/products/iot-hub/terms-of-use/':         { eyebrow: 'ThingsBoard IoT Hub',       title: 'Terms of Use' },
 	'/products/demo/privacy-policy/':          { eyebrow: 'Live Demo',                 title: 'Privacy Policy' },
 	'/services/':                              { eyebrow: 'ThingsBoard',               title: 'Support and Services' },

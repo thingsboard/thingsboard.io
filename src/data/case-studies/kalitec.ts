@@ -19,7 +19,7 @@ export const data: CaseStudyData = {
 		logoAlt: 'Kalitec logo',
 		logoWidth: 410,
 		logoHeight: 104,
-		backgroundImage: 'https://img.thingsboard.io/case-studies/kalitec.webp',
+		backgroundImage: '/images/case-studies/kalitec.webp',
 	},
 
 	statistics: [

@@ -19,7 +19,7 @@ export const data: CaseStudyData = {
 		logoAlt: 'E2CBMS logo',
 		logoWidth: 126,
 		logoHeight: 56,
-		backgroundImage: 'https://img.thingsboard.io/case-studies/e2cbms.webp',
+		backgroundImage: '/images/case-studies/e2cbms.webp',
 	},
 
 	quote: {
