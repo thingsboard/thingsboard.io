@@ -19,7 +19,7 @@ export const data: CaseStudyData = {
 		logoAlt: 'CRAI logo',
 		logoWidth: 400,
 		logoHeight: 162,
-		backgroundImage: 'https://img.thingsboard.io/case-studies/crai.webp',
+		backgroundImage: '/images/case-studies/crai.webp',
 	},
 
 	statistics: [

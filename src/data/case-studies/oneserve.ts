@@ -19,7 +19,7 @@ export const data: CaseStudyData = {
 		logoAlt: 'Oneserve logo',
 		logoWidth: 126,
 		logoHeight: 56,
-		backgroundImage: 'https://img.thingsboard.io/case-studies/oneserve.webp',
+		backgroundImage: '/images/case-studies/oneserve.webp',
 	},
 
 	statistics: [

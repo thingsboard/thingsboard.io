@@ -20,7 +20,7 @@ export const data: CaseStudyData = {
 		logoAlt: 's\u00FCc//dacor GmbH logo',
 		logoWidth: 126,
 		logoHeight: 56,
-		backgroundImage: 'https://img.thingsboard.io/case-studies/dacor.webp',
+		backgroundImage: '/images/case-studies/dacor.webp',
 	},
 
 	statistics: [

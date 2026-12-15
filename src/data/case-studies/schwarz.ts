@@ -21,7 +21,7 @@ export const data: CaseStudyData = {
 		logoAlt: 'Schwarz Group logo',
 		logoWidth: 410,
 		logoHeight: 208,
-		backgroundImage: 'https://img.thingsboard.io/case-studies/schwarz.webp',
+		backgroundImage: '/images/case-studies/schwarz.webp',
 	},
 
 	statistics: [
