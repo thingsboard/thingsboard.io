@@ -19,7 +19,7 @@ export const data: CaseStudyData = {
 		logoAlt: 'Vypin LLC logo',
 		logoWidth: 144,
 		logoHeight: 58,
-		backgroundImage: 'https://img.thingsboard.io/case-studies/vypin.webp',
+		backgroundImage: '/images/case-studies/vypin.webp',
 	},
 
 	statistics: [

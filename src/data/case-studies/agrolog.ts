@@ -19,7 +19,7 @@ export const data: CaseStudyData = {
 		logoAlt: 'AgroLog Sensors GmbH logo',
 		logoWidth: 320,
 		logoHeight: 57,
-		backgroundImage: 'https://img.thingsboard.io/case-studies/agrolog.webp',
+		backgroundImage: '/images/case-studies/agrolog.webp',
 	},
 
 	statistics: [

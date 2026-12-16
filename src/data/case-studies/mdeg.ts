@@ -20,7 +20,7 @@ export const data: CaseStudyData = {
 		logoAlt: 'mdeg logo',
 		logoWidth: 500,
 		logoHeight: 126,
-		backgroundImage: 'https://img.thingsboard.io/case-studies/mdeg.webp',
+		backgroundImage: '/images/case-studies/mdeg.webp',
 	},
 
 	authoredQuote: {
