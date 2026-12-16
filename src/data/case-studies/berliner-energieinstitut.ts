@@ -19,7 +19,7 @@ export const data: CaseStudyData = {
 		logoAlt: 'Berliner Energieinstitut logo',
 		logoWidth: 126,
 		logoHeight: 56,
-		backgroundImage: 'https://img.thingsboard.io/case-studies/berliner-energieinstitut.webp',
+		backgroundImage: '/images/case-studies/berliner-energieinstitut.webp',
 	},
 
 	authoredQuote: {

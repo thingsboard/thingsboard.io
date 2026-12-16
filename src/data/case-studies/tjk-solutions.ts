@@ -22,7 +22,7 @@ export const data: CaseStudyData = {
 		logoAlt: 'TJK-solutions logo',
 		logoWidth: 126,
 		logoHeight: 56,
-		backgroundImage: 'https://img.thingsboard.io/case-studies/tjk-solutions.webp',
+		backgroundImage: '/images/case-studies/tjk-solutions.webp',
 	},
 
 	statistics: [
