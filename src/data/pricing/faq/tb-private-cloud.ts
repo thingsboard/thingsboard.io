@@ -310,7 +310,7 @@ export const tbPrivateCloudFaq: FaqCategory[] = [
                                 <li>Kafka (message queue) on Scale replicates every message across several brokers.</li>
                                 <li>Valkey (cache, Scale only) keeps replicas across several nodes.</li>
                             </ul>
-                            <p>Therefore, 100 GB of telemetry stored in Cassandra uses 300 GB of the pool, and 50 GB of data in PostgreSQL uses 100 GB. <br><br></p>
+                            <p>Therefore, 100 GB of telemetry stored in Cassandra takes at least 300 GB of the pool, and 50 GB of data in PostgreSQL takes at least 100 GB. Provisioned disks also keep free space for growth (a disk is expanded when it reaches 85%), so their actual share of the pool is somewhat higher. <br><br></p>
                             <p><strong>Note for Cassandra-backed deployments:</strong> <br></p>
                             <p>Telemetry rows receive a TTL (time-to-live) at the moment they are written. If the TTL is missing or longer than intended, those rows cannot be purged retrospectively; they will live until the TTL expires or the table is truncated. Be sure to set an appropriate TTL in your Rule Engine or integration pipeline when inserting data to keep storage growth predictable.</p>`,
 			},
@@ -502,7 +502,7 @@ export const tbPrivateCloudFaq: FaqCategory[] = [
 			{
 				id: 'tb-private-cloud-can-i-purchase-additional-storage',
 				question: 'Can I purchase additional storage?',
-				answer: `<p>Yes, additional storage is available. When your disks need to grow beyond your plan's pool, we notify you before provisioning the additional storage; there's no need to make a separate manual request. At the end of each month, we assess the provisioned disk size of your data services, replicas included, and any overage beyond your plan’s default quota is billed at $0.50 per GB per month. This keeps billing predictable without administrative overhead on your side.</p>`,
+				answer: `<p>Yes, additional storage is available. When your disks need to grow beyond your plan's pool, we notify you before provisioning the additional storage; there's no need to make a separate manual request. At the end of each month, we assess the provisioned disk size of your data services, replicas included, and any overage beyond your plan’s pool is billed at $0.50 per GB per month. This keeps billing predictable without administrative overhead on your side.</p>`,
 			},
 			{
 				id: 'tb-private-cloud-what-is-included-in-the-dev-test-environment',
