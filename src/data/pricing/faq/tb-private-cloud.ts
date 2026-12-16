@@ -307,10 +307,10 @@ export const tbPrivateCloudFaq: FaqCategory[] = [
                             <ul>
                                 <li>PostgreSQL (entities, latest values) is synchronously replicated 2× across Availability Zones.</li>
                                 <li>Cassandra (time-series telemetry) keeps 3× replicas.</li>
-                                <li>Kafka (message queue) runs 1 broker with 20 GB on Launch and Growth; on Scale it runs 3 brokers and replicates every message 3×, so 30 GB usable takes 90 GB of the pool.</li>
-                                <li>Valkey (cache, Scale only) runs 6 nodes with 2 GB disks each, 12 GB of the pool in total.</li>
+                                <li>Kafka (message queue) on Scale replicates every message across several brokers.</li>
+                                <li>Valkey (cache, Scale only) keeps replicas across several nodes.</li>
                             </ul>
-                            <p>Therefore, 100 GB of telemetry stored in Cassandra uses 300 GB of the pool, and 40 GB of data in PostgreSQL uses 80 GB. <br><br></p>
+                            <p>Therefore, 100 GB of telemetry stored in Cassandra uses 300 GB of the pool, and 50 GB of data in PostgreSQL uses 100 GB. <br><br></p>
                             <p><strong>Note for Cassandra-backed deployments:</strong> <br></p>
                             <p>Telemetry rows receive a TTL (time-to-live) at the moment they are written. If the TTL is missing or longer than intended, those rows cannot be purged retrospectively; they will live until the TTL expires or the table is truncated. Be sure to set an appropriate TTL in your Rule Engine or integration pipeline when inserting data to keep storage growth predictable.</p>`,
 			},
@@ -343,7 +343,7 @@ export const tbPrivateCloudFaq: FaqCategory[] = [
 				id: 'tb-private-cloud-are-there-limits-on-dashboards-widgets-rule-chains-or-alarms',
 				question: 'Are there limits on dashboards, widgets, rule chains, or alarms?',
 				answer: `<p>In practice no—you may create as many dashboards, widgets, rule chains, and alarms as your project needs. Keep in mind, though, that the msg/minute rate limit applies only to the default rule-chain templates we provision. Heavy or inefficient custom logic can slow processing. <br><br></p>
-                            <p>To protect data integrity while you troubleshoot, every cluster ships with a Kafka buffer: it starts at 20 GB on Launch and Growth (1 broker), and 30 GB usable on Scale (3 brokers × 30 GB, every message replicated 3×, so 90 GB of the pool). Incoming telemetry is queued there until the Rule Engine catches up. Like the other data disks, the Kafka disks are expanded online when they reach 85% and count toward your storage pool, replicas included, so a long backlog consumes storage. Messages older than the topic retention period are discarded even if they have not been processed yet. Maintaining efficient rule chains is essential for uninterrupted data flow and predictable storage use.</p>`,
+                            <p>To protect data integrity while you troubleshoot, every cluster ships with a Kafka buffer; on Scale, every message in it is replicated across several brokers. Incoming telemetry is queued there until the Rule Engine catches up. Like the other data disks, the Kafka disks are expanded online when they reach 85% and count toward your storage pool, replicas included, so a long backlog consumes storage. Messages older than the topic retention period are discarded even if they have not been processed yet. Maintaining efficient rule chains is essential for uninterrupted data flow and predictable storage use.</p>`,
 			},
 			{
 				id: 'tb-private-cloud-how-many-user-accounts-and-tenants-can-i-create',
