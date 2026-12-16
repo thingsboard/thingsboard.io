@@ -47,13 +47,18 @@ export function initScrollRegions(): void {
 		const box = region.getBoundingClientRect();
 		const link = target.getBoundingClientRect();
 		const { outlineWidth, outlineOffset } = getComputedStyle(target);
-		// Room for the focus ring plus 1px, so the pinned column and the region's edge do not cut it.
-		const ring = parseFloat(outlineWidth) + Math.max(0, parseFloat(outlineOffset)) + 1;
-		const start = box.left + region.clientLeft + pinnedWidth + ring;
+		// Room for the focus ring, so the pinned column and the region's edge do not cut it.
+		const ring = parseFloat(outlineWidth) + Math.max(0, parseFloat(outlineOffset));
+		// Measured: the padding is rounded up, and a fraction of a pixel decides whether a link fits.
+		const pinnedEdge = region.querySelector('thead th:first-child')?.getBoundingClientRect().right ?? box.left;
+		const start = pinnedEdge + ring;
 		const end = box.left + region.clientLeft + region.clientWidth - ring;
+		// Up to 1px more where there is room, so scroll rounding stays off the ring.
+		const spare = end - start - link.width;
+		const margin = spare < 0 ? 1 : Math.min(1, spare / 2);
 		// A link too wide to fit shows its start, not its end.
-		if (link.left < start) region.scrollLeft += link.left - start;
-		else if (link.right > end && link.width <= end - start) region.scrollLeft += link.right - end;
+		if (link.left < start) region.scrollLeft += link.left - start - margin;
+		else if (link.right > end && spare >= 0) region.scrollLeft += link.right - end + margin;
 	};
 
 	const observer = new ResizeObserver((entries) => {
