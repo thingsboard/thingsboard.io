@@ -21,7 +21,7 @@ export const data: CaseStudyData = {
 		logoAlt: '\u00D6BB-Infrastruktur AG logo',
 		logoWidth: 91,
 		logoHeight: 56,
-		backgroundImage: 'https://img.thingsboard.io/case-studies/obb.webp',
+		backgroundImage: '/images/case-studies/obb.webp',
 	},
 
 	statistics: [

@@ -19,7 +19,7 @@ export const data: CaseStudyData = {
 		logoAlt: 'Super Bock Group logo',
 		logoWidth: 126,
 		logoHeight: 56,
-		backgroundImage: 'https://img.thingsboard.io/case-studies/super-bock-group.webp',
+		backgroundImage: '/images/case-studies/super-bock-group.webp',
 	},
 
 	statistics: [

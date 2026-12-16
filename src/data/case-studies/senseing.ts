@@ -19,7 +19,7 @@ export const data: CaseStudyData = {
 		logoAlt: 'SenseING GmbH logo',
 		logoWidth: 240,
 		logoHeight: 56,
-		backgroundImage: 'https://img.thingsboard.io/case-studies/senseing.webp',
+		backgroundImage: '/images/case-studies/senseing.webp',
 	},
 
 	statistics: [

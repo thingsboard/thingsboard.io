@@ -20,7 +20,7 @@ export const data: CaseStudyData = {
 		logoAlt: 'X-TELIA logo',
 		logoWidth: 126,
 		logoHeight: 56,
-		backgroundImage: 'https://img.thingsboard.io/case-studies/x-telia.webp',
+		backgroundImage: '/images/case-studies/x-telia.webp',
 	},
 
 	statistics: [
