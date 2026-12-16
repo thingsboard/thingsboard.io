@@ -19,7 +19,7 @@ export const data: CaseStudyData = {
 		logoAlt: 'SuessCo Sensors GmbH logo',
 		logoWidth: 320,
 		logoHeight: 57,
-		backgroundImage: 'https://img.thingsboard.io/case-studies/suessco.webp',
+		backgroundImage: '/images/case-studies/suessco.webp',
 	},
 
 	authoredQuote: {

@@ -21,7 +21,7 @@ export const data: CaseStudyData = {
 		logoAlt: 'EnerGroup logo',
 		logoWidth: 200,
 		logoHeight: 38,
-		backgroundImage: 'https://img.thingsboard.io/case-studies/energroup.webp',
+		backgroundImage: '/images/case-studies/energroup.webp',
 	},
 
 	statistics: [
