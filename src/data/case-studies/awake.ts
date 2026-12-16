@@ -20,7 +20,7 @@ export const data: CaseStudyData = {
 		logoAlt: 'Awake logo',
 		logoWidth: 126,
 		logoHeight: 56,
-		backgroundImage: 'https://img.thingsboard.io/case-studies/awake.webp',
+		backgroundImage: '/images/case-studies/awake.webp',
 	},
 
 	statistics: [

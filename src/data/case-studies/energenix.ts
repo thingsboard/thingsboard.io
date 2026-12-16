@@ -22,7 +22,7 @@ export const data: CaseStudyData = {
 		logoAlt: 'Energenix logo',
 		logoWidth: 200,
 		logoHeight: 56,
-		backgroundImage: 'https://img.thingsboard.io/case-studies/energenix.webp',
+		backgroundImage: '/images/case-studies/energenix.webp',
 	},
 
 	statistics: [
