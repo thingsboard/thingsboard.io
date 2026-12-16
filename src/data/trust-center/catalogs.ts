@@ -1,3 +1,5 @@
+import type { ComparisonGroup } from '@models/product-comparison';
+import { BUILT_IN, TB, row } from '@data/trust-center/deployment';
 import { SBOM_FROM_VER } from '@data/versions';
 
 /** The four security topic pages' rows, and Commitments' (`Catalog` renders them). */
@@ -230,14 +232,83 @@ const CAT_APPSEC: CatalogRow[] = [
 	},
 ];
 
-/** The four security topic pages (`[topic].astro`): each one's lede, description, list name and rows. */
-export const TOPIC_PAGES: Record<string, { lede: string; description: string; label: string; rows: CatalogRow[] }> = {
+/** A topic page's table: what ThingsBoard handles in each deployment model (`RESPONSIBILITY_COLUMNS`). */
+export interface TopicTable {
+	caption: string;
+	groups: ComparisonGroup[];
+}
+
+const AT_REST = 'Stored secrets are encrypted with AES-256, and passwords are stored as BCrypt hashes.';
+
+/** CLARIFY: the cell values are a first pass from the rows below; the team sets the final rows and values. */
+const TABLE_DATA: TopicTable = {
+	caption: 'Data security in ThingsBoard Cloud, Private Cloud and on-premises',
+	groups: [
+		{
+			rows: [
+				row('Data isolation per tenant and its downstream hierarchy', [
+					'Every request is confined to its own tenant; customers and entity groups narrow access further.',
+					'A dedicated single-tenant cluster.',
+					'Your own installation, with the same tenant, customer and entity group isolation.',
+				]),
+				row('Data sovereignty by design', [
+					'North America or EU; data never moves between regions.',
+					'North America, EU or APAC, chosen during onboarding.',
+					'Wherever you deploy.',
+				]),
+				// CLARIFY: disk and database encryption at rest in ThingsBoard Cloud and Private Cloud.
+				row('Encryption in transit and at rest', [
+					`TLS preconfigured: HTTPS on 443, MQTTS on 8883. ${AT_REST}`,
+					`TLS preconfigured: HTTPS on 443, MQTTS on 8883. ${AT_REST}`,
+					`TLS built in, configured by you. ${AT_REST}`,
+				]),
+			],
+		},
+	],
+};
+
+const TABLE_PRODUCT: TopicTable = {
+	caption: 'Product security in ThingsBoard Cloud, Private Cloud and on-premises',
+	groups: [
+		{
+			rows: [
+				// CLARIFY: which TLS versions and cipher suites are enabled.
+				row('Strong cipher suites', [TB, TB, BUILT_IN]),
+				row('Up-to-date dependencies', [TB, TB, `${TB}, installed by you`]),
+				row('Certificate-based authentication', [BUILT_IN, BUILT_IN, BUILT_IN]),
+			],
+		},
+	],
+};
+
+const TABLE_APPSEC: TopicTable = {
+	caption: 'Development lifecycle for ThingsBoard Cloud, Private Cloud and on-premises',
+	groups: [
+		{
+			rows: [
+				// CLARIFY: what AI red-teaming covers and how often it runs.
+				row('AI red-teaming', [TB, TB, TB]),
+				row('External pentests', [TB, TB, TB]),
+				row('OWASP Top 10-aware development', [TB, TB, TB]),
+				// CLARIFY: which issues the 48 hours apply to, and when they start.
+				row('Hotfixes within 48 h', [TB, TB, `${TB}, installed by you`]),
+			],
+		},
+	],
+};
+
+/** The four security topic pages (`[topic].astro`): each one's lede, description, list name, rows and table. */
+export const TOPIC_PAGES: Record<
+	string,
+	{ lede: string; description: string; label: string; rows: CatalogRow[]; table?: TopicTable }
+> = {
 	product: {
 		lede: "How the platform protects device connections, credentials and secrets, so you don't have to build this layer yourself.",
 		description:
 			'How ThingsBoard protects device connections, credentials and secrets: secrets storage, device authentication, encrypted transport and custom domains.',
 		label: 'Product security controls',
 		rows: CAT_PRODUCT,
+		table: TABLE_PRODUCT,
 	},
 	data: {
 		lede: 'What happens to the data your devices send to the platform, from the moment it arrives until you delete it.',
@@ -245,6 +316,7 @@ export const TOPIC_PAGES: Record<string, { lede: string; description: string; la
 			'What happens to the data your devices send to ThingsBoard: ownership, isolation, encryption, storage region, backups, retention, export and deletion.',
 		label: 'Data security controls',
 		rows: CAT_DATA,
+		table: TABLE_DATA,
 	},
 	access: {
 		lede: 'Who can sign in, what each user can see, and a record of what they did. We built these controls into the platform; you decide how strictly to apply them in your tenant.',
@@ -259,5 +331,6 @@ export const TOPIC_PAGES: Record<string, { lede: string; description: string; la
 			'How ThingsBoard builds, tests and releases its software: code review, separate environments, scanning, change management, penetration testing, security fixes and release support.',
 		label: 'Development security practices',
 		rows: CAT_APPSEC,
+		table: TABLE_APPSEC,
 	},
 };

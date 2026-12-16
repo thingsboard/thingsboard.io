@@ -14,7 +14,7 @@ export interface DocRow {
 	actions: DocAction[];
 }
 
-const row = (label: string, values: string[]): ComparisonRow => ({ label, values: values.map(text) });
+export const row = (label: string, values: string[]): ComparisonRow => ({ label, values: values.map(text) });
 
 interface GroupPick {
 	label: string;
@@ -254,9 +254,9 @@ export const RESPONSIBILITY_COLUMNS: ComparisonColumn[] = [
 	{ name: 'On-premises', icon: DEPLOYMENT_ICON.onprem },
 ];
 
-const TB = '✓ ThingsBoard';
-const YOU = 'You';
-const BUILT_IN = 'Built in, managed by you';
+export const TB = '✓ ThingsBoard';
+export const YOU = 'You';
+export const BUILT_IN = 'Built in, managed by you';
 
 const RESPONSIBILITY_ROWS: ComparisonRow[] = [
 	row('Secure development, testing and product fixes', [TB, TB, TB]),

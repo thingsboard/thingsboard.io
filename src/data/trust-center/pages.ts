@@ -81,7 +81,7 @@ const TC_PAGES: TcPage[] = [
 	},
 	{
 		href: tc('appsec'),
-		title: 'Dev security',
+		title: 'Development lifecycle',
 		line: 'Built through a secure process.',
 		icon: 'tabler:code',
 		section: 'Security',
