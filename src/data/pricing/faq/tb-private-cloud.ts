@@ -197,7 +197,7 @@ export const tbPrivateCloudFaq: FaqCategory[] = [
 				answer: `<p>In addition to the base monthly fee for each plan, you may incur additional monthly charges for the following: <br></p>
                             <ul>
                                 <li>devices beyond the included limit for your selected plan (see pricing table)</li>
-                                <li>Additional storage usage beyond the included capacity - $0.50 per GB</li>
+                                <li>Additional provisioned storage beyond the plan's pool - $0.50 per GB per month</li>
                                 <li>Optional add-ons:
                                     <ul>
                                         <li>Dev/Test environment - $299/month</li>
@@ -289,21 +289,40 @@ export const tbPrivateCloudFaq: FaqCategory[] = [
 			{
 				id: 'tb-private-cloud-how-do-i-monitor-my-current-device-data-point-and-storage-usage',
 				question: 'How do I monitor my current device, data point, and storage usage?',
-				answer: `<p>The Home dashboard contains information about number of devices and The API Usage dashboard contains information about hourly data point rates. The storage usage information is calculated from multiple data sources and available upon request. We are working on a way to embed it into the platform dashboards.</p>`,
+				answer: `<p>The Home dashboard contains information about number of devices and The API Usage dashboard contains information about hourly data point rates. The storage usage information is calculated from multiple data sources and available upon request. We are working on a way to embed it into the platform dashboards. You don't need to watch disk usage yourself: our team is alerted when any disk reaches 85% and expands it before it fills up. Before provisioning storage beyond your plan's pool, we notify you.</p>`,
 			},
 			{
 				id: 'tb-private-cloud-what-telemetry-storage-is-included-and-what-data-consumes-it',
-				question: 'What telemetry storage is included and what data consumes it?',
-				answer: `<p>Each plan bundles a block-storage pool (Launch 500 GB, Growth 1 TB, Scale 2 TB; Enterprise custom). Telemetry, attributes, events, and file assets all consume this pool. When usage approaches the quota you can: (a) request to prune old data, (b) expand storage at $0.50 / GB / month, or (c) upgrade the plan. <br> <br></p>
-                            <p><strong>Replication overhead</strong> <br></p>
-                            <p>The figures above represent raw logical data. For durability the underlying databases keep multiple physical copies:</p>
+				question: 'What storage is included and what data consumes it?',
+				answer: `<p>Each plan includes a storage pool: Launch 500 GB, Growth 1 TB, Scale 2 TB; Enterprise is custom. The pool counts the <b>provisioned</b> (allocated) disk size of all data services in your cluster, replicas included, not only the data stored on them: telemetry, attributes, events, entities, files, the message queue, and on Scale the Valkey cache. <br><br></p>
+                            <p>We do not allocate the whole pool on day one. Each service starts with a smaller disk that grows online, with no downtime, as your data grows. Within the pool, disks grow without any action on your side. Before provisioning storage beyond the pool, we notify you; provisioned storage above the pool is billed as extra storage.</p>
+                            <p>When provisioned storage approaches the pool size you can:</p>
                             <ul>
-                                <li>PostgreSQL (metadata, latest-timeseries) is synchronously replicated 2×.</li>
-                                <li>Cassandra (long-term telemetry) keeps 3× replicas by default.</li>
+                                <li>request to prune old data: this slows further growth, but disks that were already expanded are not shrunk, so it does not lower the storage already billed;</li>
+                                <li>let your disks grow past the pool: storage above the pool is billed at $0.50 per GB per month, and we notify you before provisioning it;</li>
+                                <li>upgrade the plan.</li>
                             </ul>
-                            <p>Therefore, 100 GB of logical telemetry stored in Cassandra will be accounted as 300 GB of physical disk space inside your pool, and 100 GB of metadata in PostgreSQL will consume roughly 200 GB. <br><br></p>
+                            <p><strong>Replication overhead</strong> <br></p>
+                            <p>For durability the underlying databases keep multiple physical copies, and every copy counts toward the pool:</p>
+                            <ul>
+                                <li>PostgreSQL (entities, latest values) is synchronously replicated 2× across Availability Zones.</li>
+                                <li>Cassandra (time-series telemetry) keeps 3× replicas.</li>
+                                <li>Kafka (message queue) runs 1 broker with 20 GB on Launch and Growth; on Scale it runs 3 brokers and replicates every message 3×, so 30 GB usable takes 90 GB of the pool.</li>
+                                <li>Valkey (cache, Scale only) runs 6 nodes with 2 GB disks each, 12 GB of the pool in total.</li>
+                            </ul>
+                            <p>Therefore, 100 GB of telemetry stored in Cassandra uses 300 GB of the pool, and 40 GB of data in PostgreSQL uses 80 GB. <br><br></p>
                             <p><strong>Note for Cassandra-backed deployments:</strong> <br></p>
                             <p>Telemetry rows receive a TTL (time-to-live) at the moment they are written. If the TTL is missing or longer than intended, those rows cannot be purged retrospectively; they will live until the TTL expires or the table is truncated. Be sure to set an appropriate TTL in your Rule Engine or integration pipeline when inserting data to keep storage growth predictable.</p>`,
+			},
+			{
+				id: 'tb-private-cloud-what-happens-when-i-need-more-storage',
+				question: 'What happens when I need more storage?',
+				answer: `<p>We monitor disk usage of every data service in your cluster. When a disk reaches 85% of its size, we expand it online, with no downtime and no action needed on your side. <br><br></p>
+                            <ul>
+                                <li><b>Within the pool:</b> disk expansions up to your plan's storage pool are included in the subscription.</li>
+                                <li><b>Beyond the pool:</b> we notify you before provisioning storage beyond your plan's pool. Provisioned storage above the included pool is billed at $0.50 per GB per month, based on the provisioned disk size at the end of each month.</li>
+                            </ul>
+                            <p>To keep storage under control you can also request to prune old data, shorten the TTL of new telemetry, or upgrade to a plan with a larger pool. Pruning and a shorter TTL slow further growth, but an expanded disk is not shrunk, so they do not reduce the provisioned size already billed.</p>`,
 			},
 			{
 				id: 'tb-private-cloud-how-long-is-telemetry-retained',
@@ -324,7 +343,7 @@ export const tbPrivateCloudFaq: FaqCategory[] = [
 				id: 'tb-private-cloud-are-there-limits-on-dashboards-widgets-rule-chains-or-alarms',
 				question: 'Are there limits on dashboards, widgets, rule chains, or alarms?',
 				answer: `<p>In practice no—you may create as many dashboards, widgets, rule chains, and alarms as your project needs. Keep in mind, though, that the msg/minute rate limit applies only to the default rule-chain templates we provision. Heavy or inefficient custom logic can slow processing. <br><br></p>
-                            <p>To protect data integrity while you troubleshoot, every cluster ships with a Kafka buffer of up to 50 GB (roughly several hours of traffic, depending on throughput). Incoming telemetry is queued there until the Rule Engine catches up. If the buffer fills completely, the oldest data points are discarded first, so maintaining efficient rule chains is essential for uninterrupted data flow.</p>`,
+                            <p>To protect data integrity while you troubleshoot, every cluster ships with a Kafka buffer: it starts at 20 GB on Launch and Growth (1 broker), and 30 GB usable on Scale (3 brokers × 30 GB, every message replicated 3×, so 90 GB of the pool). Incoming telemetry is queued there until the Rule Engine catches up. Like the other data disks, the Kafka disks are expanded online when they reach 85% and count toward your storage pool, replicas included, so a long backlog consumes storage. Messages older than the topic retention period are discarded even if they have not been processed yet. Maintaining efficient rule chains is essential for uninterrupted data flow and predictable storage use.</p>`,
 			},
 			{
 				id: 'tb-private-cloud-how-many-user-accounts-and-tenants-can-i-create',
@@ -483,7 +502,7 @@ export const tbPrivateCloudFaq: FaqCategory[] = [
 			{
 				id: 'tb-private-cloud-can-i-purchase-additional-storage',
 				question: 'Can I purchase additional storage?',
-				answer: `<p>Yes, additional storage is available and automatically calculated based on your actual usage and retention policy. There's no need to make a separate manual request. At the end of each month, we assess your storage consumption, and any overage beyond your plan’s default quota is billed at $0.50 per GB. This ensures accurate, usage-based billing without administrative overhead on your side.</p>`,
+				answer: `<p>Yes, additional storage is available. When your disks need to grow beyond your plan's pool, we notify you before provisioning the additional storage; there's no need to make a separate manual request. At the end of each month, we assess the provisioned disk size of your data services, replicas included, and any overage beyond your plan’s default quota is billed at $0.50 per GB per month. This keeps billing predictable without administrative overhead on your side.</p>`,
 			},
 			{
 				id: 'tb-private-cloud-what-is-included-in-the-dev-test-environment',

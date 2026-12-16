@@ -42,7 +42,7 @@ export const tbPrivateCloudData: PrivateCloudData = {
 					text: '500 GB of storage included',
 					faqId: 'tb-private-cloud-what-telemetry-storage-is-included-and-what-data-consumes-it',
 					faqTooltip:
-						'Includes 500 GB to store your platform data (telemetry, attributes, events, files). Near the limit: prune old data, add storage, or upgrade plan.',
+						'Includes 500 GB of provisioned storage for all data services, replicas included. Above the pool: $0.50/GB/month, with notice first.',
 				},
 				{
 					text: '$0.10 /extra device',
@@ -79,7 +79,7 @@ export const tbPrivateCloudData: PrivateCloudData = {
 					text: '1 TB of storage included',
 					faqId: 'tb-private-cloud-what-telemetry-storage-is-included-and-what-data-consumes-it',
 					faqTooltip:
-						'Includes 1 TB to store your platform data (telemetry, attributes, events, files). Near the limit: prune old data, add storage, or upgrade plan.',
+						'Includes 1 TB of provisioned storage for all data services, replicas included. Above the pool: $0.50/GB/month, with notice first.',
 				},
 				{
 					text: '$0.09 /extra device',
@@ -116,7 +116,7 @@ export const tbPrivateCloudData: PrivateCloudData = {
 					text: '2 TB of storage included',
 					faqId: 'tb-private-cloud-what-telemetry-storage-is-included-and-what-data-consumes-it',
 					faqTooltip:
-						'Includes 2 TB to store your platform data (telemetry, attributes, events, files). Near the limit: prune old data, add storage, or upgrade plan.',
+						'Includes 2 TB of provisioned storage for all data services, replicas included. Above the pool: $0.50/GB/month, with notice first.',
 				},
 				{
 					text: '$0.08 /extra device',
