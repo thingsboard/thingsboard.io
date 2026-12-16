@@ -20,7 +20,7 @@ export const data: CaseStudyData = {
 		logoAlt: 'T-Mobile CZ logo',
 		logoWidth: 126,
 		logoHeight: 56,
-		backgroundImage: 'https://img.thingsboard.io/case-studies/t-mobile-cz.webp',
+		backgroundImage: '/images/case-studies/t-mobile-cz.webp',
 	},
 
 	statistics: [

@@ -20,7 +20,7 @@ export const data: CaseStudyData = {
 		logoAlt: 'TPS logo',
 		logoWidth: 126,
 		logoHeight: 56,
-		backgroundImage: 'https://img.thingsboard.io/case-studies/tps.webp',
+		backgroundImage: '/images/case-studies/tps.webp',
 	},
 
 	statistics: [

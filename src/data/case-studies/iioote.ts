@@ -20,7 +20,7 @@ export const data: CaseStudyData = {
 		logoAlt: 'iiOOTE logo',
 		logoWidth: 126,
 		logoHeight: 56,
-		backgroundImage: 'https://img.thingsboard.io/case-studies/iioote.webp',
+		backgroundImage: '/images/case-studies/iioote.webp',
 	},
 
 	problem: {
