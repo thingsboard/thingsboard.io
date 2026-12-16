@@ -19,7 +19,7 @@ export const data: CaseStudyData = {
 		logoAlt: 'IONA Tech logo',
 		logoWidth: 182,
 		logoHeight: 56,
-		backgroundImage: 'https://img.thingsboard.io/case-studies/iona.webp',
+		backgroundImage: '/images/case-studies/iona.webp',
 	},
 
 	problem: {

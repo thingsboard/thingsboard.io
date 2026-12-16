@@ -19,7 +19,7 @@ export const data: CaseStudyData = {
 		logoAlt: 'Keners logo',
 		logoWidth: 500,
 		logoHeight: 126,
-		backgroundImage: 'https://img.thingsboard.io/case-studies/keners.webp',
+		backgroundImage: '/images/case-studies/keners.webp',
 	},
 
 	quote: {
