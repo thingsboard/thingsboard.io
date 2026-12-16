@@ -21,7 +21,7 @@ export const data: CaseStudyData = {
 		logoAlt: 'Lumen logo',
 		logoWidth: 200,
 		logoHeight: 38,
-		backgroundImage: 'https://img.thingsboard.io/case-studies/lumen.webp',
+		backgroundImage: '/images/case-studies/lumen.webp',
 	},
 
 	statistics: [
