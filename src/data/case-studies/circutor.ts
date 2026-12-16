@@ -19,7 +19,7 @@ export const data: CaseStudyData = {
 		logoAlt: 'Circutor logo',
 		logoWidth: 500,
 		logoHeight: 126,
-		backgroundImage: 'https://img.thingsboard.io/case-studies/circutor.webp',
+		backgroundImage: '/images/case-studies/circutor.webp',
 	},
 
 	quote: {

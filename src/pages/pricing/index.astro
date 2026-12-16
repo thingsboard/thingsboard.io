@@ -342,12 +342,8 @@ const validSubTabIds = tbSubTabs.map((t) => t.id);
 						if (sectionMap[sectionParam].subtab) activeSubTab = sectionMap[sectionParam].subtab;
 					}
 					if (p.get('active') === 'thingsboard-edge') activeSubTab = 'thingsboard-pe';
-					// Only adopt `?product=` when it names a sub-tab that exists. An
-					// unknown id (a bookmarked `thingsboard-ce` or `tbmq-*` link, or
-					// junk) is dropped so any `section=` intent survives and the caller
-					// otherwise falls back to the SSR default — activateSubTab() matches
-					// on an exact id, so passing an unknown one deactivates every tab
-					// and hides every section, leaving the panel blank.
+					// Drop an unknown `?product=` (an old `thingsboard-ce` or `tbmq-*` link)
+					// so `section=` still applies and the SSR default tab stays.
 					if (productParam && _validSubTabs.indexOf(productParam) !== -1) {
 						activeSubTab = productParam;
 					}
@@ -460,6 +456,7 @@ const validSubTabIds = tbSubTabs.map((t) => t.id);
 <!-- ═══ URL state + tab/toggle logic ═══ -->
 <script>
 	import { ADD_ONS_SUB_TAB_BY_HASH } from '@data/pricing/add-ons-links';
+	import { afterPaint } from '@util/after-paint';
 	import { attributionQuery } from '@util/attribution';
 	import { whenScrollUnlocked } from '@util/scroll-lock';
 
@@ -493,7 +490,7 @@ const validSubTabIds = tbSubTabs.map((t) => t.id);
 		// post-parse pass can't drift.
 		const params = new URLSearchParams(window.location.search);
 
-		// These stay `let`: activateSubTab() and the billing toggle reassign them as
+		// These stay `let`: showSection() and the billing toggle reassign them as
 		// the user navigates. They're seeded with the SSR-default state so they
 		// remain valid even if the resolver is absent.
 		let activeSubTab: string | null = null;
@@ -534,7 +531,7 @@ const validSubTabIds = tbSubTabs.map((t) => t.id);
 					e.stopPropagation();
 					forceHidePricingTip();
 					const faqId = faqJump.dataset.faqId;
-					if (faqId) scrollToFaqItem(faqId);
+					if (faqId) afterPaint(() => scrollToFaqItem(faqId));
 					return;
 				}
 
@@ -552,7 +549,7 @@ const validSubTabIds = tbSubTabs.map((t) => t.id);
 				if (upsell) {
 					const target = upsell.dataset.switchTo;
 					if (target === 'contact') window.open('/contact-us/', '_blank');
-					else if (target) activateSubTab(target);
+					else if (target) switchSubTabOnTap(target);
 					return;
 				}
 
@@ -570,7 +567,7 @@ const validSubTabIds = tbSubTabs.map((t) => t.id);
 				// Sub-tab click.
 				const subTab = t.closest<HTMLElement>('.sub-tab');
 				if (subTab) {
-					activateSubTab(subTab.dataset.subtab!);
+					switchSubTabOnTap(subTab.dataset.subtab!);
 					return;
 				}
 
@@ -641,29 +638,21 @@ const validSubTabIds = tbSubTabs.map((t) => t.id);
 		}
 
 		// ─── Sub-tabs ───
-		function activateSubTab(sectionId: string) {
+		// Highlights the tab. Returns the sections, or null when nothing matches.
+		function markSubTab(sectionId: string): HTMLElement[] | null {
 			// Find the parent product content (visible one)
 			// Exactly one `.pricing-product-content` since the ThingsBoard|TBMQ
 			// product layer was removed, and nothing writes an inline `display` on
 			// it any more — so a plain selector is enough (matches the pre-paint
 			// block's `document.querySelector('.pricing-product-content')`).
 			const productContent = document.querySelector('.pricing-product-content') as HTMLElement | null;
-			if (!productContent) return;
+			if (!productContent) return null;
 
-			// No-match bail-out. Everything below shows a panel purely by comparing
-			// ids, with no else-case, so an id matching nothing deactivates every
-			// sub-tab AND hides every section — a blank product panel. That single
-			// gap is what made a stale `?product=`, a malformed one, a prototype-key
-			// `?section=` and a prototype-key `#hash` all render an empty page.
-			// Validating each caller plugs one door at a time; bailing out here makes
-			// the blank state unreachable from every caller, including the ones that
-			// read ids from markup and are only correct by convention.
-			//
-			// Compared via dataset, not a `[data-section="…"]` selector: the whole
-			// point is that `sectionId` may be arbitrary, and a value containing a
-			// quote would throw a DOMException out of the selector.
+			// The tab loop and showSection() compare ids with no else-case, so an unknown
+			// id would blank the panel. Compared via dataset: a quote in the id would
+			// throw from a selector.
 			const sections = $$('.pricing-section', productContent);
-			if (!sections.some((el) => el.dataset.section === sectionId)) return;
+			if (!sections.some((el) => el.dataset.section === sectionId)) return null;
 
 			// Toggle sub-tab active state
 			$$('.sub-tab', productContent).forEach((tab) => {
@@ -671,10 +660,12 @@ const validSubTabIds = tbSubTabs.map((t) => t.id);
 				tab.classList.toggle('active', isActive);
 				tab.setAttribute('aria-current', isActive ? 'true' : 'false');
 			});
+			return sections;
+		}
 
-			// Show/hide sections with slide-in animation
-			sections.forEach((section) => {
-				const el = section as HTMLElement;
+		function showSection(sectionId: string, sections: HTMLElement[]) {
+			// Show/hide sections with a fade-in
+			sections.forEach((el) => {
 				const isActive = el.dataset.section === sectionId;
 				if (isActive) {
 					el.classList.remove('visible');
@@ -683,8 +674,12 @@ const validSubTabIds = tbSubTabs.map((t) => t.id);
 					if (skipAnimation) {
 						el.classList.add('visible');
 					} else {
-						void el.offsetWidth;
-						requestAnimationFrame(() => el.classList.add('visible'));
+						// Two frames: the first paints the section at opacity 0, so the fade has a start.
+						requestAnimationFrame(() =>
+							requestAnimationFrame(() => {
+								if (el.classList.contains('active')) el.classList.add('visible');
+							})
+						);
 					}
 					// Re-init slider tick marks now that section is visible
 					requestAnimationFrame(() => {
@@ -701,6 +696,17 @@ const validSubTabIds = tbSubTabs.map((t) => t.id);
 			updateFaqVisibility(sectionId);
 
 			updateUrl();
+		}
+
+		function activateSubTab(sectionId: string) {
+			const sections = markSubTab(sectionId);
+			if (sections) showSection(sectionId, sections);
+		}
+
+		// On a tap only the tab changes at once; the section swap waits for the paint.
+		function switchSubTabOnTap(sectionId: string) {
+			const sections = markSubTab(sectionId);
+			if (sections) afterPaint(() => showSection(sectionId, sections));
 		}
 
 		// `.sub-tab` click is delegated above on `.pricing-page`.
