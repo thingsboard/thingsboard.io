@@ -30,11 +30,7 @@ export const TILES = [
 		'SSO with OAuth 2.0 and OpenID Connect',
 		'Role-based access with entity groups',
 	]),
-	tile('appsec', [
-		'Mandatory code review before merge',
-		'Weekly code and dependency scanning',
-		'Annual external penetration test',
-	]),
+	tile('appsec', ['AI red-teaming', 'External pentests', 'OWASP Top 10-aware development', 'Hotfixes within 48 h']),
 	tile(
 		'commitments',
 		[
