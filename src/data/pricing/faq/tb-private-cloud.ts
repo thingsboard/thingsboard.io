@@ -289,7 +289,7 @@ export const tbPrivateCloudFaq: FaqCategory[] = [
 			{
 				id: 'tb-private-cloud-how-do-i-monitor-my-current-device-data-point-and-storage-usage',
 				question: 'How do I monitor my current device, data point, and storage usage?',
-				answer: `<p>The Home dashboard contains information about the number of devices, and the API Usage dashboard contains information about hourly data point rates. The storage usage information is calculated from multiple data sources and available upon request. We are working on a way to embed it into the platform dashboards. You don't need to watch disk usage yourself: our team is alerted when any disk reaches 85% and expands it before it fills up. Before provisioning storage beyond your plan's pool, we notify you. For Cassandra, disk usage is typically 70–85%.</p>`,
+				answer: `<p>The Home dashboard contains information about the number of devices, and the API Usage dashboard contains information about hourly data point rates. The storage usage information is calculated from multiple data sources and available upon request. You don't need to watch disk usage yourself: our team is alerted when any disk reaches 85% and expands it before it fills up. Before provisioning storage beyond your plan's pool, we notify you. For Cassandra, disk usage is typically 70–85%.</p>`,
 			},
 			{
 				id: 'tb-private-cloud-what-telemetry-storage-is-included-and-what-data-consumes-it',
