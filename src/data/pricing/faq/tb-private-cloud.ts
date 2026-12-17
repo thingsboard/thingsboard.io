@@ -289,13 +289,13 @@ export const tbPrivateCloudFaq: FaqCategory[] = [
 			{
 				id: 'tb-private-cloud-how-do-i-monitor-my-current-device-data-point-and-storage-usage',
 				question: 'How do I monitor my current device, data point, and storage usage?',
-				answer: `<p>The Home dashboard contains information about number of devices and The API Usage dashboard contains information about hourly data point rates. The storage usage information is calculated from multiple data sources and available upon request. We are working on a way to embed it into the platform dashboards. You don't need to watch disk usage yourself: our team is alerted when any disk reaches 85% and expands it before it fills up. Before provisioning storage beyond your plan's pool, we notify you.</p>`,
+				answer: `<p>The Home dashboard contains information about the number of devices, and the API Usage dashboard contains information about hourly data point rates. The storage usage information is calculated from multiple data sources and available upon request. We are working on a way to embed it into the platform dashboards. You don't need to watch disk usage yourself: our team is alerted when any disk reaches 85% and expands it before it fills up. Before provisioning storage beyond your plan's pool, we notify you.</p>`,
 			},
 			{
 				id: 'tb-private-cloud-what-telemetry-storage-is-included-and-what-data-consumes-it',
 				question: 'What storage is included and what data consumes it?',
 				answer: `<p>Each plan includes a storage pool: Launch 500 GB, Growth 1 TB, Scale 2 TB; Enterprise is custom. The pool counts the <b>provisioned</b> (allocated) disk size of all data services in your cluster, replicas included, not only the data stored on them: telemetry, attributes, events, entities, files, the message queue, and on Scale the Valkey cache. <br><br></p>
-                            <p>We do not allocate the whole pool on day one. Each service starts with a smaller disk that grows online, with no downtime, as your data grows. Within the pool, disks grow without any action on your side. Before provisioning storage beyond the pool, we notify you; provisioned storage above the pool is billed as extra storage.</p>
+                            <p>We do not allocate the whole pool on day one. Each service starts with a smaller disk that grows online, with no downtime, as your data grows. Within the pool, disks grow without any action on your side.</p>
                             <p>When provisioned storage approaches the pool size you can:</p>
                             <ul>
                                 <li>request to prune old data: this slows further growth, but disks that were already expanded are not shrunk, so it does not lower the storage already billed;</li>
@@ -303,10 +303,10 @@ export const tbPrivateCloudFaq: FaqCategory[] = [
                                 <li>upgrade the plan.</li>
                             </ul>
                             <p><strong>Replication overhead</strong> <br></p>
-                            <p>For durability the underlying databases keep multiple physical copies, and every copy counts toward the pool:</p>
+                            <p>For durability the data services keep multiple physical copies, and every copy counts toward the pool:</p>
                             <ul>
                                 <li>PostgreSQL (entities, latest values) is synchronously replicated 2× across Availability Zones.</li>
-                                <li>Cassandra (time-series telemetry) keeps 3× replicas.</li>
+                                <li>Cassandra (time-series telemetry) is replicated 3× across Availability Zones.</li>
                                 <li>Kafka (message queue) on Scale replicates every message across several brokers.</li>
                                 <li>Valkey (cache, Scale only) keeps replicas across several nodes.</li>
                             </ul>
