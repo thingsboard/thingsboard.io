@@ -281,22 +281,6 @@ const TABLE_PRODUCT: TopicTable = {
 	],
 };
 
-const TABLE_APPSEC: TopicTable = {
-	caption: 'Development lifecycle for ThingsBoard Cloud, Private Cloud and on-premises',
-	groups: [
-		{
-			rows: [
-				// CLARIFY: what AI red-teaming covers and how often it runs.
-				row('AI red-teaming', [TB, TB, TB]),
-				row('External pentests', [TB, TB, TB]),
-				row('OWASP Top 10-aware development', [TB, TB, TB]),
-				// CLARIFY: which issues the 48 hours apply to, and when they start.
-				row('Hotfixes within 48 h', [TB, TB, `${TB}, installed by you`]),
-			],
-		},
-	],
-};
-
 /** The four security topic pages (`[topic].astro`): each one's lede, description, list name, rows and table. */
 export const TOPIC_PAGES: Record<
 	string,
@@ -331,6 +315,5 @@ export const TOPIC_PAGES: Record<
 			'How ThingsBoard builds, tests and releases its software: code review, separate environments, scanning, change management, penetration testing, security fixes and release support.',
 		label: 'Development security practices',
 		rows: CAT_APPSEC,
-		table: TABLE_APPSEC,
 	},
 };
