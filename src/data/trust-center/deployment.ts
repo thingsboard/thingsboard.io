@@ -42,7 +42,7 @@ function groupRows(rows: ComparisonRow[], groups: GroupPick[]): ComparisonGroup[
 // ── ThingsBoard Cloud and Private Cloud ────────────────────────────────────────
 
 export const CLOUD_LEDE =
-	'In both models, ThingsBoard runs the platform and the infrastructure under it. ThingsBoard Cloud is multi-tenant; Private Cloud is a dedicated single-tenant instance in the environment and region you choose. In both cases, you focus on your solution, and we take care of running it. Our certifications and everything under Product security apply to both.';
+	'In both models, ThingsBoard runs the platform and the infrastructure under it. ThingsBoard Cloud is multi-tenant; Private Cloud is a dedicated single-tenant instance in the environment and region you choose. In both cases, you focus on your solution, and we take care of running it. Our certifications and everything under Product safety apply to both.';
 
 export const CLOUD_COLUMNS: ComparisonColumn[] = [
 	{ name: 'ThingsBoard Cloud', icon: DEPLOYMENT_ICON.cloud },
@@ -255,8 +255,8 @@ export const RESPONSIBILITY_COLUMNS: ComparisonColumn[] = [
 ];
 
 export const TB = '✓ ThingsBoard';
-export const YOU = 'You';
-export const BUILT_IN = 'Built in, managed by you';
+const YOU = 'You';
+const BUILT_IN = 'Built in, managed by you';
 
 const RESPONSIBILITY_ROWS: ComparisonRow[] = [
 	row('Secure development, testing and product fixes', [TB, TB, TB]),
