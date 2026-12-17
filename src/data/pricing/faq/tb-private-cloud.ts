@@ -289,7 +289,7 @@ export const tbPrivateCloudFaq: FaqCategory[] = [
 			{
 				id: 'tb-private-cloud-how-do-i-monitor-my-current-device-data-point-and-storage-usage',
 				question: 'How do I monitor my current device, data point, and storage usage?',
-				answer: `<p>The Home dashboard contains information about the number of devices, and the API Usage dashboard contains information about hourly data point rates. The storage usage information is calculated from multiple data sources and available upon request. We are working on a way to embed it into the platform dashboards. You don't need to watch disk usage yourself: our team is alerted when any disk reaches 85% and expands it before it fills up. Before provisioning storage beyond your plan's pool, we notify you.</p>`,
+				answer: `<p>The Home dashboard contains information about the number of devices, and the API Usage dashboard contains information about hourly data point rates. The storage usage information is calculated from multiple data sources and available upon request. We are working on a way to embed it into the platform dashboards. You don't need to watch disk usage yourself: our team is alerted when any disk reaches 85% and expands it before it fills up. Before provisioning storage beyond your plan's pool, we notify you. For Cassandra, disk usage is typically 70–85%.</p>`,
 			},
 			{
 				id: 'tb-private-cloud-what-telemetry-storage-is-included-and-what-data-consumes-it',
@@ -310,8 +310,9 @@ export const tbPrivateCloudFaq: FaqCategory[] = [
                                 <li>Kafka (message queue) on Scale replicates every message across several brokers.</li>
                                 <li>Valkey (cache, Scale only) keeps replicas across several nodes.</li>
                             </ul>
-                            <p>Therefore, 100 GB of telemetry stored in Cassandra takes at least 300 GB of the pool, and 50 GB of data in PostgreSQL takes at least 100 GB. Provisioned disks also keep free space for growth (a disk is expanded when it reaches 85%), so their actual share of the pool is somewhat higher. <br><br></p>
+                            <p>Therefore, 100 GB of telemetry stored in Cassandra takes at least 300 GB of the pool (typically about 350–430 GB, see the note below), and 50 GB of data in PostgreSQL takes at least 100 GB. Provisioned disks also keep free space for growth (a disk is expanded when it reaches 85%), so their actual share of the pool is higher than the replicated data alone. <br><br></p>
                             <p><strong>Note for Cassandra-backed deployments:</strong> <br></p>
+                            <p>After an expansion at 85%, a Cassandra disk typically sits at about 70–75% used, so reports usually show Cassandra disks 70–85% used. This is why the provisioned size of Cassandra disks is larger than the replicated data they hold.</p>
                             <p>Telemetry rows receive a TTL (time-to-live) at the moment they are written. If the TTL is missing or longer than intended, those rows cannot be purged retrospectively; they will live until the TTL expires or the table is truncated. Be sure to set an appropriate TTL in your Rule Engine or integration pipeline when inserting data to keep storage growth predictable.</p>`,
 			},
 			{
