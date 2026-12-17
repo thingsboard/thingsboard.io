@@ -1,11 +1,13 @@
 import { Steps, Aside } from '@astrojs/starlight/components';
 import Tabs from '@components/Tabs.astro';
 import TabItem from '@components/TabItem.astro';
+import DocLink from '@components/DocLink.astro';
+import { Products } from '@models/site.models';
 
 These instructions show how to generate self-signed ECC certificates using OpenSSL. Suitable for local development and testing — not recommended for production.
 
 <Aside type="note">
-  These steps require a Linux-based OS with OpenSSL installed.
+  These steps need OpenSSL 3.0 or later: `openssl version` must print `OpenSSL 3` or higher. macOS ships LibreSSL as `openssl`, so install `openssl@3` with Homebrew and put `$(brew --prefix openssl@3)/bin` first in `PATH`. On Windows, run them in WSL or Git Bash. In Git Bash, prefix each command with `MSYS_NO_PATHCONV=1`, or start each `-subj` value with `//` instead of `/` (for example, `-subj '//CN=localhost'`).
 </Aside>
 
 You can either create a self-signed server certificate or a CA-signed server certificate. Both produce a valid server certificate. The CA-signed approach provides better trust control for internal deployments where you need to manage multiple certificates.
@@ -20,19 +22,13 @@ The server generates and signs its own certificate. Suitable for basic testing o
 1. Generate the server private key:
 
    ```bash
-   openssl ecparam -out server_key.pem -name secp256r1 -genkey
+   openssl ecparam -out server_key.pem -name prime256v1 -genkey
    ```
 
-2. Generate the self-signed certificate (valid 365 days):
+2. Generate the self-signed certificate (valid 365 days). Replace `localhost` and `127.0.0.1` with the host name and IP address that clients use to connect:
 
    ```bash
-   openssl req -new -key server_key.pem -x509 -nodes -days 365 -out server.pem
-   ```
-
-   Add `-subj '/CN=localhost'` to suppress interactive prompts (replace `localhost` with your domain):
-
-   ```bash
-   openssl req -new -key server_key.pem -x509 -nodes -days 365 -out server.pem -subj '/CN=localhost'
+   openssl req -new -x509 -key server_key.pem -days 365 -out server.pem -subj '/CN=localhost' -addext 'subjectAltName=DNS:localhost,IP:127.0.0.1' -addext 'basicConstraints=critical,CA:FALSE'
    ```
 </Steps>
 
@@ -50,75 +46,138 @@ This approach creates a local Certificate Authority to sign the server certifica
 1. Generate the CA private key:
 
    ```bash
-   openssl ecparam -out ca_key.pem -name secp256r1 -genkey
+   openssl ecparam -out ca_key.pem -name prime256v1 -genkey
    ```
 
 2. Create the self-signed CA certificate (valid 365 days):
 
    ```bash
-   openssl req -new -x509 -key ca_key.pem -days 365 -out ca.pem
+   openssl req -new -x509 -key ca_key.pem -days 365 -out ca.pem -subj '/CN=ThingsBoard Test CA' -addext 'basicConstraints=critical,CA:TRUE' -addext 'keyUsage=critical,keyCertSign,cRLSign'
    ```
 
 3. Generate the server private key:
 
    ```bash
-   openssl ecparam -out server_key.pem -name secp256r1 -genkey
+   openssl ecparam -out server_key.pem -name prime256v1 -genkey
    ```
 
 4. Create a Certificate Signing Request (CSR) for the server:
 
    ```bash
-   openssl req -new -key server_key.pem -out server.csr
+   openssl req -new -key server_key.pem -out server.csr -subj '/CN=localhost'
    ```
 
-5. Sign the server certificate with your CA:
+5. Sign the server certificate with your CA. Replace `localhost` and `127.0.0.1` with the host name and IP address that clients use to connect:
 
    ```bash
-   openssl x509 -req -in server.csr -CA ca.pem -CAkey ca_key.pem -CAcreateserial -out server.pem -days 365
+   printf 'subjectAltName=DNS:localhost,IP:127.0.0.1\nauthorityKeyIdentifier=keyid\n' > san.ext
+   openssl x509 -req -in server.csr -CA ca.pem -CAkey ca_key.pem -CAcreateserial -out server.pem -days 365 -extfile san.ext
    ```
 
    The `-CAcreateserial` flag creates a `ca.srl` file to track certificate serial numbers. Replace it with `-set_serial <number>` to specify the serial manually.
 </Steps>
 
-After completing these steps, use `server.pem` and `server_key.pem` in your ThingsBoard transport configuration. Import `ca.pem` into the trust store of any client that needs to verify the server certificate.
+After completing these steps, use `server.pem` and `server_key.pem` in the configuration of HTTPS or a transport (see [Certificate File Placement](#certificate-file-placement)). Import `ca.pem` into the trust store of any client that needs to verify the server certificate. With a self-signed certificate, clients trust `server.pem` itself.
 
 ---
 
 ## Certificate File Placement
 
-Certificate files must be accessible to the ThingsBoard process. Place them in the appropriate directory for your deployment platform:
+Each protocol has its own variables:
+
+| Protocol | Enable | Certificate | Private key | Port |
+|---|---|---|---|---|
+| HTTPS | `SSL_ENABLED=true` | `SSL_PEM_CERT` | `SSL_PEM_KEY` | `8080` (`HTTP_BIND_PORT`), serves HTTPS instead of HTTP |
+| MQTT over SSL | `MQTT_SSL_ENABLED=true` | `MQTT_SSL_PEM_CERT` | `MQTT_SSL_PEM_KEY` | `8883` (`MQTT_SSL_BIND_PORT`) |
+| CoAP over DTLS | `COAP_DTLS_ENABLED=true` | `COAP_DTLS_PEM_CERT` | `COAP_DTLS_PEM_KEY` | `5684`/UDP (`COAP_DTLS_BIND_PORT`) |
+| LwM2M server | `LWM2M_SERVER_CREDENTIALS_ENABLED=true` | `LWM2M_SERVER_PEM_CERT` | `LWM2M_SERVER_PEM_KEY` | `5686`/UDP (`LWM2M_SECURITY_BIND_PORT`) |
+
+The Edge gRPC port (`7070`) uses `EDGES_RPC_SSL_ENABLED`, `EDGES_RPC_SSL_CERT` and `EDGES_RPC_SSL_PRIVATE_KEY`; the remote integration RPC port (`9090`) uses `INTEGRATIONS_RPC_SSL_ENABLED`, `INTEGRATIONS_RPC_SSL_CERT` and `INTEGRATIONS_RPC_SSL_PRIVATE_KEY`. See <DocLink product={Products.EDGE_PE} path="user-guide/grpc-ssl">gRPC over TLS/SSL</DocLink> and <DocLink product={Products.PE} path="user-guide/integrations/remote">Remote integrations</DocLink>.
+
+The credentials type is PEM by default. The key generated above is not encrypted, so no `*_PEM_KEY_PASSWORD` is needed. The examples below show HTTPS; for another protocol, use its variables from the table. Standalone transport microservices use the same variable names; their default ports may differ. For the LwM2M Bootstrap server, see <DocLink product={Products.PE} path="reference/lwm2m-api/getting-started#dtls-server-configuration">LwM2M over DTLS</DocLink>.
+
+Certificate files must be readable by the ThingsBoard process. Place them and set the variables for your deployment platform:
 
 <Tabs>
   <TabItem label="Linux">
-    Place the certificate files in `/etc/thingsboard/conf/` with the same file permissions as `thingsboard.conf`. Use relative paths in the configuration variables:
+    Copy the files to `/etc/thingsboard/conf/`, make them readable by the `thingsboard` user, add the variables with absolute paths to `/etc/thingsboard/conf/thingsboard.conf`, and restart the service:
 
     ```bash
-    export SSL_PEM_CERT=server.pem
-    export SSL_PEM_KEY=server_key.pem
+    sudo cp server.pem server_key.pem /etc/thingsboard/conf/
+    sudo chown thingsboard:thingsboard /etc/thingsboard/conf/server.pem /etc/thingsboard/conf/server_key.pem
+    sudo sh -c 'cat <<EOL >> /etc/thingsboard/conf/thingsboard.conf
+    export SSL_ENABLED=true
+    export SSL_PEM_CERT=/etc/thingsboard/conf/server.pem
+    export SSL_PEM_KEY=/etc/thingsboard/conf/server_key.pem
+    EOL'
+    sudo systemctl restart thingsboard
     ```
   </TabItem>
   <TabItem label="Docker Compose">
-    Mount the directory containing your certificate files to `/config` inside the container. Use full paths in the configuration variables:
+    Put the files in a `certs` folder next to `docker-compose.yml` and make the key readable by the container user, for example `chmod 644 certs/server_key.pem` on a test machine. Add the variables with absolute paths and the `/certs` mount to the existing `environment` and `volumes` of the `thingsboard` service:
 
-    ```bash
-    export SSL_PEM_CERT=/config/server.pem
-    export SSL_PEM_KEY=/config/server_key.pem
+    ```yaml
+      thingsboard:
+        # ...
+        environment:
+          # ...existing variables
+          SSL_ENABLED: "true"
+          SSL_PEM_CERT: /certs/server.pem
+          SSL_PEM_KEY: /certs/server_key.pem
+        volumes:
+          - license-data:/data
+          - ./certs:/certs:ro
     ```
+
+    Do not mount the folder to `/config`: the container uses it as its configuration folder and fails to start without `thingsboard.conf` and `logback.xml` there.
+
+    This setup does not cover Trendz. Trendz reaches ThingsBoard at `http://thingsboard:8080`, which stops working once that port serves HTTPS.
   </TabItem>
   <TabItem label="Kubernetes">
-    Mount the directory containing your certificate files to `/https-config` inside the container. Use full paths in the configuration variables:
+    In the folder with the generated files, store them in a secret in the ThingsBoard namespace:
 
     ```bash
-    export SSL_PEM_CERT=/https-config/server.pem
-    export SSL_PEM_KEY=/https-config/server_key.pem
+    kubectl create secret generic tb-https-cert -n <namespace> --from-file=server.pem --from-file=server_key.pem
     ```
+
+    In the ThingsBoard container, mount the secret to `/https-config` and add the variables with absolute paths:
+
+    ```yaml
+          env:
+            - name: SSL_ENABLED
+              value: "true"
+            - name: SSL_PEM_CERT
+              value: /https-config/server.pem
+            - name: SSL_PEM_KEY
+              value: /https-config/server_key.pem
+          volumeMounts:
+            - name: https-cert
+              mountPath: /https-config
+              readOnly: true
+        volumes:
+          - name: https-cert
+            secret:
+              secretName: tb-https-cert
+    ```
+
+    <Aside type="caution">
+      With `SSL_ENABLED=true`, port `8080` serves only HTTPS. Update any probes, services, or ingress rules that reach the ThingsBoard container over HTTP on that port.
+    </Aside>
   </TabItem>
   <TabItem label="Windows">
-    Place the certificate files in `C:\Program Files (x86)\thingsboard\conf\`. Use relative paths in the configuration variables:
+    Copy the files to the `conf` folder of the installation, for example `C:\thingsboard\conf`. In `C:\thingsboard\thingsboard.xml`, add inside `<service>`:
 
-    ```bash
-    export SSL_PEM_CERT=server.pem
-    export SSL_PEM_KEY=server_key.pem
+    ```xml
+    <env name="SSL_ENABLED" value="true" />
+    <env name="SSL_PEM_CERT" value="server.pem" />
+    <env name="SSL_PEM_KEY" value="server_key.pem" />
+    ```
+
+    The service's working directory is `conf`, so relative paths resolve there. Open **Command Prompt** as Administrator and restart the service:
+
+    ```text
+    net stop thingsboard
+    net start thingsboard
     ```
   </TabItem>
 </Tabs>
