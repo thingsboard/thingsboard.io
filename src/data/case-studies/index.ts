@@ -81,6 +81,12 @@ const cardLogoHeights: Record<string, number> = {
 	mdeg: 87,
 	tps: 87,
 	tektelic: 56,
+	mcregem: 87,
+	lumen: 87,
+	'acte-technology': 75,
+	'super-bock': 75,
+	crai: 75,
+	wiifor: 75,
 };
 
 // ── Auto-discovered case-study data ───────────────────────────────────────────
