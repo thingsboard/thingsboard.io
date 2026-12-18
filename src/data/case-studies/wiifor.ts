@@ -113,12 +113,10 @@ export const data: CaseStudyData = {
 					{
 						src: 'https://img.thingsboard.io/case-studies/alarms-table.webp',
 						alt: 'ThingsBoard alarms table widget',
-						title: 'ThingsBoard alarms table widget',
 					},
 					{
 						src: 'https://img.thingsboard.io/case-studies/notification-widget.webp',
 						alt: 'ThingsBoard notification widget',
-						title: 'ThingsBoard notification widget',
 					},
 				],
 			},
@@ -134,12 +132,10 @@ export const data: CaseStudyData = {
 					{
 						src: 'https://img.thingsboard.io/case-studies/entities-table.webp',
 						alt: 'ThingsBoard entities table widget',
-						title: 'ThingsBoard entities table widget',
 					},
 					{
 						src: 'https://img.thingsboard.io/case-studies/maps-widgets.webp',
 						alt: 'ThingsBoard maps widget',
-						title: 'ThingsBoard maps widget',
 					},
 				],
 			},
@@ -155,12 +151,10 @@ export const data: CaseStudyData = {
 					{
 						src: 'https://img.thingsboard.io/case-studies/time-series-chart.webp',
 						alt: 'ThingsBoard time series chart widget',
-						title: 'ThingsBoard time series chart widget',
 					},
 					{
 						src: 'https://img.thingsboard.io/case-studies/digital_gauges.webp',
 						alt: 'ThingsBoard digital gauges widgets',
-						title: 'ThingsBoard digital gauges widgets',
 					},
 				],
 			},
@@ -176,12 +170,10 @@ export const data: CaseStudyData = {
 					{
 						src: 'https://img.thingsboard.io/case-studies/entities-table-3.webp',
 						alt: 'ThingsBoard entities table widget',
-						title: 'ThingsBoard entities table widget',
 					},
 					{
 						src: 'https://img.thingsboard.io/case-studies/network-status.webp',
 						alt: 'ThingsBoard network status widget',
-						title: 'ThingsBoard network status widget',
 					},
 				],
 			},

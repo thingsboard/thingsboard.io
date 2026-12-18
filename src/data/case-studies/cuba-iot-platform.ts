@@ -101,12 +101,10 @@ export const data: CaseStudyData = {
 					{
 						src: 'https://img.thingsboard.io/case-studies/sensors-widget.webp',
 						alt: 'ThingsBoard sensors widget',
-						title: 'ThingsBoard sensors widget',
 					},
 					{
 						src: 'https://img.thingsboard.io/case-studies/entities-table.webp',
 						alt: 'ThingsBoard entities table widget',
-						title: 'ThingsBoard entities table widget',
 					},
 				],
 			},
@@ -117,12 +115,10 @@ export const data: CaseStudyData = {
 					{
 						src: 'https://img.thingsboard.io/case-studies/tables.webp',
 						alt: 'ThingsBoard tables widget',
-						title: 'ThingsBoard tables widget',
 					},
 					{
 						src: 'https://img.thingsboard.io/case-studies/bar-chart.webp',
 						alt: 'ThingsBoard bar chart widget',
-						title: 'ThingsBoard bar chart widget',
 					},
 				],
 			},
@@ -133,12 +129,10 @@ export const data: CaseStudyData = {
 					{
 						src: 'https://img.thingsboard.io/case-studies/line-chart.webp',
 						alt: 'ThingsBoard line chart widget',
-						title: 'ThingsBoard line chart widget',
 					},
 					{
 						src: 'https://img.thingsboard.io/case-studies/alarms-table.webp',
 						alt: 'ThingsBoard alarms table widget',
-						title: 'ThingsBoard alarms table widget',
 					},
 				],
 			},
@@ -149,12 +143,10 @@ export const data: CaseStudyData = {
 					{
 						src: 'https://img.thingsboard.io/case-studies/pie-chart.webp',
 						alt: 'ThingsBoard pie chart widget',
-						title: 'ThingsBoard pie chart widget',
 					},
 					{
 						src: 'https://img.thingsboard.io/case-studies/battery-level.webp',
 						alt: 'ThingsBoard battery level widget',
-						title: 'ThingsBoard battery level widget',
 					},
 				],
 			},
@@ -165,12 +157,10 @@ export const data: CaseStudyData = {
 					{
 						src: 'https://img.thingsboard.io/case-studies/alarms-table-2.webp',
 						alt: 'ThingsBoard alarms table widget',
-						title: 'ThingsBoard alarms table widget',
 					},
 					{
 						src: 'https://img.thingsboard.io/case-studies/notification-widget.webp',
 						alt: 'ThingsBoard notification widget',
-						title: 'ThingsBoard notification widget',
 					},
 				],
 			},

@@ -92,8 +92,8 @@ export const data: CaseStudyData = {
 					'Detect and fix problems before they cause major issues.',
 				],
 				images: [
-					{ src: 'https://img.thingsboard.io/case-studies/entities-table.webp', alt: 'Thingsboard entities table widget', title: 'Thingsboard entities table widget' },
-					{ src: 'https://img.thingsboard.io/case-studies/control-widgets.webp', alt: 'Thingsboard control widgets', title: 'Thingsboard control widgets' },
+					{ src: 'https://img.thingsboard.io/case-studies/entities-table.webp', alt: 'Thingsboard entities table widget' },
+					{ src: 'https://img.thingsboard.io/case-studies/control-widgets.webp', alt: 'Thingsboard control widgets' },
 				],
 			},
 			{
@@ -105,8 +105,8 @@ export const data: CaseStudyData = {
 					'Providing historical data analysis, which helps stores predict when they need to restock or service critical equipment.',
 				],
 				images: [
-					{ src: 'https://img.thingsboard.io/case-studies/time-series-chart.webp', alt: 'Thingsboard time series chart widget', title: 'Thingsboard time series chart widget' },
-					{ src: 'https://img.thingsboard.io/case-studies/image-map.webp', alt: 'Thingsboard image map widget', title: 'Thingsboard image map widget' },
+					{ src: 'https://img.thingsboard.io/case-studies/time-series-chart.webp', alt: 'Thingsboard time series chart widget' },
+					{ src: 'https://img.thingsboard.io/case-studies/image-map.webp', alt: 'Thingsboard image map widget' },
 				],
 			},
 			{
@@ -118,8 +118,8 @@ export const data: CaseStudyData = {
 					'Improve security by connecting with smart cameras and alarm systems.',
 				],
 				images: [
-					{ src: 'https://img.thingsboard.io/case-studies/supermarkets.webp', alt: 'Supermarkets widget', title: 'Supermarkets widget' },
-					{ src: 'https://img.thingsboard.io/case-studies/analogue-gauge.webp', alt: 'Thingsboard analogue gauge widget', title: 'Thingsboard analogue gauge widget' },
+					{ src: 'https://img.thingsboard.io/case-studies/supermarkets.webp', alt: 'Supermarkets widget' },
+					{ src: 'https://img.thingsboard.io/case-studies/analogue-gauge.webp', alt: 'Thingsboard analogue gauge widget' },
 				],
 			},
 			{
@@ -131,8 +131,8 @@ export const data: CaseStudyData = {
 					'Custom dashboards and workflows, so retailers can adjust the system to fit their needs.',
 				],
 				images: [
-					{ src: 'https://img.thingsboard.io/case-studies/maps-widgets.webp', alt: 'Thingsboard maps widgets widget', title: 'Thingsboard maps widgets widget' },
-					{ src: 'https://img.thingsboard.io/case-studies/scalable-2.webp', alt: 'Thingsboard widget', title: 'Scalable and grows with your business' },
+					{ src: 'https://img.thingsboard.io/case-studies/maps-widgets.webp', alt: 'Thingsboard maps widgets widget' },
+					{ src: 'https://img.thingsboard.io/case-studies/scalable-2.webp', alt: 'Thingsboard widget' },
 				],
 			},
 		],

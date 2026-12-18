@@ -89,8 +89,8 @@ export const data: CaseStudyData = {
 					'Warehouse personnel access data through an intuitive dashboard.',
 				],
 				images: [
-					{ src: 'https://img.thingsboard.io/case-studies/entities-table.webp', alt: 'Thingsboard entities table widget', title: 'Thingsboard entities table widget' },
-					{ src: 'https://img.thingsboard.io/case-studies/time-series-chart.webp', alt: 'Thingsboard time series chart widget', title: 'Thingsboard time series chart widget' },
+					{ src: 'https://img.thingsboard.io/case-studies/entities-table.webp', alt: 'Thingsboard entities table widget' },
+					{ src: 'https://img.thingsboard.io/case-studies/time-series-chart.webp', alt: 'Thingsboard time series chart widget' },
 				],
 			},
 			{
@@ -102,8 +102,8 @@ export const data: CaseStudyData = {
 					'If conditions exceed set thresholds, automated alerts are triggered for corrective action.',
 				],
 				images: [
-					{ src: 'https://img.thingsboard.io/case-studies/alarms-table-2.webp', alt: 'Thingsboard alarms table widget', title: 'Thingsboard alarms table widget' },
-					{ src: 'https://img.thingsboard.io/case-studies/analogue-gauge.webp', alt: 'Thingsboard analogue gauge widget', title: 'Thingsboard analogue gauge widget' },
+					{ src: 'https://img.thingsboard.io/case-studies/alarms-table-2.webp', alt: 'Thingsboard alarms table widget' },
+					{ src: 'https://img.thingsboard.io/case-studies/analogue-gauge.webp', alt: 'Thingsboard analogue gauge widget' },
 				],
 			},
 			{
@@ -115,8 +115,8 @@ export const data: CaseStudyData = {
 					'Automated alerts schedule maintenance before breakdowns occur.',
 				],
 				images: [
-					{ src: 'https://img.thingsboard.io/case-studies/notification-widget.webp', alt: 'Thingsboard notification widget', title: 'Thingsboard notification widget' },
-					{ src: 'https://img.thingsboard.io/case-studies/line-chart.webp', alt: 'Thingsboard line chart widget', title: 'Thingsboard line chart widget' },
+					{ src: 'https://img.thingsboard.io/case-studies/notification-widget.webp', alt: 'Thingsboard notification widget' },
+					{ src: 'https://img.thingsboard.io/case-studies/line-chart.webp', alt: 'Thingsboard line chart widget' },
 				],
 			},
 			{
@@ -128,8 +128,8 @@ export const data: CaseStudyData = {
 					'Live video feeds and event logs are accessible through ThingsBoard dashboards.',
 				],
 				images: [
-					{ src: 'https://img.thingsboard.io/case-studies/apartment-image-map.webp', alt: 'Thingsboard apartment image map widget', title: 'Thingsboard apartment image map widget' },
-					{ src: 'https://img.thingsboard.io/case-studies/status-widget-1.webp', alt: 'Thingsboard status widget', title: 'Thingsboard status widget' },
+					{ src: 'https://img.thingsboard.io/case-studies/apartment-image-map.webp', alt: 'Thingsboard apartment image map widget' },
+					{ src: 'https://img.thingsboard.io/case-studies/status-widget-1.webp', alt: 'Thingsboard status widget' },
 				],
 			},
 		],

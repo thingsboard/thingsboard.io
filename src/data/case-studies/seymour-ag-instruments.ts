@@ -99,12 +99,10 @@ export const data: CaseStudyData = {
 					{
 						src: 'https://img.thingsboard.io/case-studies/line-chart.webp',
 						alt: 'Thingsboard line chart widget',
-						title: 'Thingsboard line chart widget',
 					},
 					{
 						src: 'https://img.thingsboard.io/case-studies/maps-widgets.webp',
 						alt: 'Thingsboard maps widgets widget',
-						title: 'Thingsboard maps widgets widget',
 					},
 				],
 			},
@@ -115,12 +113,10 @@ export const data: CaseStudyData = {
 					{
 						src: 'https://img.thingsboard.io/case-studies/value-card.webp',
 						alt: 'Thingsboard value card widget',
-						title: 'Thingsboard value card widget',
 					},
 					{
 						src: 'https://img.thingsboard.io/case-studies/entities-table-3.webp',
 						alt: 'Thingsboard entities table widget',
-						title: 'Thingsboard entities table widget',
 					},
 				],
 			},
@@ -131,12 +127,10 @@ export const data: CaseStudyData = {
 					{
 						src: 'https://img.thingsboard.io/case-studies/notification-widget.webp',
 						alt: 'Thingsboard notification widget',
-						title: 'Thingsboard notification widget',
 					},
 					{
 						src: 'https://img.thingsboard.io/case-studies/power_button.webp',
 						alt: 'Thingsboard power button widget',
-						title: 'Thingsboard power button widget',
 					},
 				],
 			},
@@ -147,12 +141,10 @@ export const data: CaseStudyData = {
 					{
 						src: 'https://img.thingsboard.io/case-studies/status-widget-1.webp',
 						alt: 'Thingsboard status widget',
-						title: 'Thingsboard status widget',
 					},
 					{
 						src: 'https://img.thingsboard.io/case-studies/outdoor-environment.webp',
 						alt: 'Thingsboard outdoor environment widgets',
-						title: 'Thingsboard outdoor environment widgets',
 					},
 				],
 			},
@@ -163,12 +155,10 @@ export const data: CaseStudyData = {
 					{
 						src: 'https://img.thingsboard.io/case-studies/alarms-table-2.webp',
 						alt: 'Thingsboard alarms table widget',
-						title: 'Thingsboard alarms table widget',
 					},
 					{
 						src: 'https://img.thingsboard.io/case-studies/digital_gauges.webp',
 						alt: 'Thingsboard digital gauges widgets',
-						title: 'Thingsboard digital gauges widgets',
 					},
 				],
 			},
