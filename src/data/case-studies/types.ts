@@ -23,9 +23,8 @@ export interface PowerBlock {
 	secondText?: string;
 	image: string;
 	imageAlt: string;
-	/** The file's real size. With both set, the image opens full size on click. */
-	imageWidth?: number;
-	imageHeight?: number;
+	/** A product screen or diagram worth a closer look: opens full size on click. Leave off for stock photos. */
+	zoom?: boolean;
 }
 
 export interface PowerModule {
@@ -38,8 +37,6 @@ export interface PowerShot {
 	src: string;
 	alt: string;
 	caption: string;
-	width: number;
-	height: number;
 }
 
 /** The first shot spans the section, the rest sit side by side under it. */
@@ -54,7 +51,7 @@ export interface HelpImage {
 	alt: string;
 	title?: string;
 	/** A larger picture to open on click instead of this one, for a card cut from a screenshot. */
-	full?: { src: string; width: number; height: number };
+	opens?: string;
 }
 
 export interface HelpBlock {
@@ -134,8 +131,6 @@ export interface CaseStudyData {
 	help: {
 		badge?: string;
 		industryName: string;
-		/** Images open on click: `full` when an image has one, the image itself otherwise. */
-		zoomImages?: boolean;
 		blocks: HelpBlock[];
 	};
 

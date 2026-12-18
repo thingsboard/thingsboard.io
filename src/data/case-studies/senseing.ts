@@ -96,25 +96,19 @@ export const data: CaseStudyData = {
 				title: 'Automated documentation and monitoring of warehouse temperatures',
 				shots: [
 					{
-						src: '/images/case-studies/senseing/senseing-zone-overview-alarms.webp',
+						src: '/src/assets/images/case-studies/senseing/senseing-zone-overview-alarms.webp',
 						alt: 'SenseING dashboard for a demo customer: zone overview on a floor plan and the list of current alarms',
 						caption: 'Zone overview and current alarms (demo customer)',
-						width: 3829,
-						height: 1962,
 					},
 					{
-						src: '/images/case-studies/senseing/senseing-temperature-history.webp',
+						src: '/src/assets/images/case-studies/senseing/senseing-temperature-history.webp',
 						alt: 'SenseING device view: temperature and relative humidity of a refrigerator over the last 7 days, with PDF export',
 						caption: 'Temperature history of a single unit, with PDF export',
-						width: 1791,
-						height: 1681,
 					},
 					{
-						src: '/images/case-studies/senseing/senseing-alarm-thresholds.webp',
+						src: '/src/assets/images/case-studies/senseing/senseing-alarm-thresholds.webp',
 						alt: 'SenseING temperature alarm settings: warning and critical thresholds for a device',
 						caption: 'Temperature alarm thresholds for a device',
-						width: 2082,
-						height: 1834,
 					},
 				],
 			},
@@ -130,7 +124,6 @@ export const data: CaseStudyData = {
 
 	help: {
 		industryName: 'cold chain monitoring improve operations with IoT',
-		zoomImages: true,
 		blocks: [
 			{
 				title: 'Real-Time temperature & humidity monitoring',

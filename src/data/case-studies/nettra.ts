@@ -57,6 +57,7 @@ export const data: CaseStudyData = {
 				text: 'Recognizing the strategic advantage, Nettra made the decision to adopt ThingsBoard as the backbone of their IoT platform. The migration was seamless due to ThingsBoard\'s comprehensive feature set, which not only met but exceeded Nettra\'s initial development efforts and future plans. Thanks to ThingsBoard, Nettra successfully accelerated their platform development, enhanced reliability for their customers, and positioned themselves as a competitive leader in the IoT space.',
 				image: 'https://img.thingsboard.io/case-studies/telemetry.webp',
 				imageAlt: 'Nettra\'s dashboard',
+				zoom: true,
 			},
 		],
 	},
