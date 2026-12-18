@@ -65,7 +65,7 @@ const TC_PAGES: TcPage[] = [
 	},
 	{
 		href: tc('product'),
-		title: 'Product security',
+		title: 'Product safety',
 		line: 'Security built into the product.',
 		icon: 'tabler:cpu',
 		section: 'Security',
@@ -81,7 +81,7 @@ const TC_PAGES: TcPage[] = [
 	},
 	{
 		href: tc('appsec'),
-		title: 'Dev security',
+		title: 'Development lifecycle',
 		line: 'Built through a secure process.',
 		icon: 'tabler:code',
 		section: 'Security',
