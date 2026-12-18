@@ -54,7 +54,7 @@ export const data: CaseStudyData = {
 
 	fullWidthImage: {
 		src: 'https://img.thingsboard.io/case-studies/field.webp',
-		alt: 'Irrigated Field',
+		alt: 'Irrigated field',
 		width: 1920,
 		height: 946,
 	},

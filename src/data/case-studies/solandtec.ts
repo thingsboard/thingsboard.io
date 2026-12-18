@@ -97,7 +97,7 @@ export const data: CaseStudyData = {
 				title: 'Seamless Edge-to-Cloud Integration',
 				text: 'The gap between the factory floor and the digital world is bridged by integrating industrial edge hardware into the ThingsBoard ecosystem. While edge devices handle local logic and immediate critical alerts, the platform acts as a centralized intelligence hub. This ensures that local actions are always backed by cloud-based supervision and data redundancy.',
 				images: [
-					{ src: 'https://img.thingsboard.io/case-studies/alarms-table.webp', alt: 'ThingsBoard alarm table widget' },
+					{ src: 'https://img.thingsboard.io/case-studies/alarms-table.webp', alt: 'ThingsBoard alarms table widget' },
 					{ src: 'https://img.thingsboard.io/case-studies/bar-chart.webp', alt: 'ThingsBoard bar chart widget' },
 				],
 			},
@@ -106,7 +106,7 @@ export const data: CaseStudyData = {
 				text: 'This unified platform streamlines the management of multiple plants and production lines across the organization. Through specialized dashboards and interactive maps, the system enables high-level cross-site comparisons and centralized performance tracking from a single location. This approach simplifies global operations and ensures consistent reliability across every facility.',
 				images: [
 					{ src: 'https://img.thingsboard.io/case-studies/entities-table.webp', alt: 'ThingsBoard entities table widget' },
-					{ src: 'https://img.thingsboard.io/case-studies/maps-widgets.webp', alt: 'ThingsBoard maps widget' },
+					{ src: 'https://img.thingsboard.io/case-studies/maps-widgets.webp', alt: 'ThingsBoard maps widgets' },
 				],
 			},
 		],

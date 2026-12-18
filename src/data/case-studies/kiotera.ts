@@ -90,7 +90,7 @@ export const data: CaseStudyData = {
 				text: "ThingsBoard allows KIOTERA to develop reusable telemetry models, device profiles, rule chains and dashboards, which can be deployed across various sites and use cases.<br/><br/>This standardisation reduces project delivery time while ensuring that every installation follows a proven and scalable architecture. Meanwhile, ThingsBoard remains fully customisable, enabling KIOTERA to extend modules whenever customers require industry-specific logic or visualisations.",
 				images: [
 					{ src: 'https://img.thingsboard.io/case-studies/alarms-table.webp', alt: 'ThingsBoard alarms table widget' },
-					{ src: 'https://img.thingsboard.io/case-studies/markdown-html-widget.webp', alt: 'ThingsBoard markdown html widget' },
+					{ src: 'https://img.thingsboard.io/case-studies/markdown-html-widget.webp', alt: 'ThingsBoard Markdown/HTML widget' },
 				],
 			},
 			{

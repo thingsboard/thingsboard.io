@@ -100,15 +100,15 @@ export const data: CaseStudyData = {
 				text: 'The platform models the building structure using assets (building → floors → apartments → rooms), allowing Energroup to organize data logically and scale the solution easily to larger portfolios.',
 				images: [
 					{ src: 'https://img.thingsboard.io/case-studies/entities-table.webp', alt: 'ThingsBoard entities table widget' },
-					{ src: 'https://img.thingsboard.io/case-studies/maps-widgets.webp', alt: 'ThingsBoard maps widgets card' }
+					{ src: 'https://img.thingsboard.io/case-studies/maps-widgets.webp', alt: 'ThingsBoard maps widgets' }
 				],
 			},
 			{
 				title: 'Rule engine and automation',
 				text: 'ThingsBoard’s rule engine enables automated data processing, condition-based actions, and integration with external systems, forming the basis for advanced regulation and optimization strategies.',
 				images: [
-					{ src: 'https://img.thingsboard.io/case-studies/hp-curcuit-breaker.webp', alt: 'ThingsBoard hp circuit breaker widget' },
-					{ src: 'https://img.thingsboard.io/case-studies/markdown-html-widget.webp', alt: 'ThingsBoard markdown html widget' },
+					{ src: 'https://img.thingsboard.io/case-studies/hp-curcuit-breaker.webp', alt: 'ThingsBoard HP circuit breaker widget' },
+					{ src: 'https://img.thingsboard.io/case-studies/markdown-html-widget.webp', alt: 'ThingsBoard Markdown/HTML widget' },
 				],
 			},
 			{

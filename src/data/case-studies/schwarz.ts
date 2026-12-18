@@ -119,7 +119,7 @@ export const data: CaseStudyData = {
 					'Improve security by connecting with smart cameras and alarm systems.',
 				],
 				images: [
-					{ src: 'https://img.thingsboard.io/case-studies/supermarkets.webp', alt: 'Supermarkets widget' },
+					{ src: 'https://img.thingsboard.io/case-studies/supermarkets.webp', alt: 'ThingsBoard supermarkets widget' },
 					{ src: 'https://img.thingsboard.io/case-studies/analogue-gauge.webp', alt: 'ThingsBoard analogue gauge widget' },
 				],
 			},

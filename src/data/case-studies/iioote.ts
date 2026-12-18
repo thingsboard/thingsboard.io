@@ -144,7 +144,7 @@ export const data: CaseStudyData = {
 				],
 				images: [
 					{ src: 'https://img.thingsboard.io/case-studies/bar-chart.webp', alt: 'ThingsBoard bar chart widget' },
-					{ src: 'https://img.thingsboard.io/case-studies/hp-centrifugal-pump.webp', alt: 'ThingsBoard HP centrifugal-pump widget' },
+					{ src: 'https://img.thingsboard.io/case-studies/hp-centrifugal-pump.webp', alt: 'ThingsBoard HP centrifugal pump widget' },
 				],
 			},
 			{

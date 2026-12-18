@@ -166,7 +166,7 @@ export const data: CaseStudyData = {
 				],
 				images: [
 					{ src: 'https://img.thingsboard.io/case-studies/alarm_widgets.webp', alt: 'ThingsBoard alarm widgets' },
-					{ src: 'https://img.thingsboard.io/case-studies/supermarkets.webp', alt: 'Supermarkets widget' },
+					{ src: 'https://img.thingsboard.io/case-studies/supermarkets.webp', alt: 'ThingsBoard supermarkets widget' },
 				],
 			},
 		],

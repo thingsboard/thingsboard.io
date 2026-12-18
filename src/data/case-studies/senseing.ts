@@ -1,6 +1,6 @@
 import type { CaseStudyData } from './types';
 
-const LOGO = '/images/case-studies/senseing/senseing-logo-on-dark.svg';
+const LOGO = '/images/case-studies/senseing/senseing-logo-on-dark.webp';
 const IMG = '/src/assets/images/case-studies/senseing/';
 
 export const data: CaseStudyData = {
@@ -22,8 +22,8 @@ export const data: CaseStudyData = {
 		],
 		logo: LOGO,
 		logoAlt: 'SenseING GmbH logo',
-		logoWidth: 595,
-		logoHeight: 155,
+		logoWidth: 600,
+		logoHeight: 156,
 		backgroundImage: '/images/case-studies/senseing.webp',
 	},
 

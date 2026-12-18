@@ -109,7 +109,7 @@ export const data: CaseStudyData = {
 				text: 'Interactive visualizations with maps and charts provide role-based views, empowering staff with instant insights and cutting response times by 50%.',
 				images: [
 					{ src: 'https://img.thingsboard.io/case-studies/time-series-chart.webp', alt: 'ThingsBoard time series chart widget' },
-					{ src: 'https://img.thingsboard.io/case-studies/maps-widgets.webp', alt: 'ThingsBoard maps widget' },
+					{ src: 'https://img.thingsboard.io/case-studies/maps-widgets.webp', alt: 'ThingsBoard maps widgets' },
 				],
 			},
 			{
