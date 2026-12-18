@@ -25,6 +25,7 @@ const CARRIES_SOURCE: SourceKind[] = ['cloud_signup', 'cloud_signin', 'license',
 const REGION_DIALOG = `dialog[${REGION_DIALOG_ATTR}]`;
 const MAX_PAGE = 200;
 const PAGE_PATTERN = /^(\/[\w\-.]+)*\/?$/;
+const isPage = (page: string) => page !== '' && page.length <= MAX_PAGE && PAGE_PATTERN.test(page);
 
 let lastClicked: ClickSource | null = null;
 let lastContact: ClickSource | null = null;
@@ -33,7 +34,7 @@ const arrivedWith = readArrival();
 
 function checked(page: unknown, button: unknown): ClickSource | null {
 	if (typeof page !== 'string' || typeof button !== 'string') return null;
-	if (!page || !PAGE_PATTERN.test(page) || page.length > MAX_PAGE) return null;
+	if (!isPage(page)) return null;
 	if (!BUTTON_ID_PATTERN.test(button) || button.length > MAX_BUTTON_ID) return null;
 	return { tb_page: page, tb_button: button };
 }
@@ -59,7 +60,10 @@ const facts = (el: HTMLElement): ElementFacts => ({
 const kindOf = (el: HTMLElement): SourceKind | null =>
 	kindFrom({ ...facts(el), link: el instanceof HTMLAnchorElement ? el : null }, window.location);
 
-const currentPage = () => window.location.pathname.replace(/\/{2,}/g, '/').slice(0, MAX_PAGE);
+function currentPage(): string {
+	const page = window.location.pathname.replace(/\/{2,}/g, '/');
+	return isPage(page) ? page : '/';
+}
 
 const blockOf = (el: Element) => el.closest(`[${BLOCK_ID_ATTR}]`)?.getAttribute(BLOCK_ID_ATTR) || undefined;
 
