@@ -1,5 +1,7 @@
 // Loaded by scripts/lint-buttons.ts in plain Node: relative imports, no `window`.
-import { isSignUpLink } from './sign-up-links.ts';
+import { CLOUD_FLOW_PATH } from './cloud-regions.ts';
+import { isLicenseLink, isSignUpLink } from './sign-up-links.ts';
+import { slugOf } from './slug-id.ts';
 import { SOURCE_KEYS } from './tracking-fields.ts';
 
 export const BUTTON_ID_ATTR = 'data-tb-button';
@@ -7,11 +9,11 @@ export const BLOCK_ID_ATTR = 'data-tb-block';
 export const BUTTON_ID_PATTERN = /^[\w\-.]+$/;
 export const MAX_BUTTON_ID = 80;
 export const REGION_DIALOG_ATTR = 'data-cloud-dialog';
+export const CLOUD_AUTH_ATTR = 'data-cloud-auth';
+export const CONTACT_OPENER_ATTR = 'data-contact-modal-open';
 
 const TEXT_ID_PREFIX = 'text.';
 const GTM_CLASS = 'gtm_button';
-const CLOUD_AUTH_ATTR = 'data-cloud-auth';
-const CONTACT_OPENER_ATTR = 'data-contact-modal-open';
 const PLAN_BUTTON = { className: 'plan-card-cta', attr: 'data-plan-id' };
 const HIDDEN_TEXT_CLASSES = ['ui-sr', 'sr-only', 'visually-hidden'];
 const CONTACT_PATH = /^\/contact-us\/?$/;
@@ -44,7 +46,7 @@ export interface ElementFacts {
 }
 
 interface ButtonFacts extends ElementFacts {
-	link: Pick<URL, 'origin' | 'hostname' | 'pathname'> | null;
+	link: Pick<URL, 'origin' | 'pathname'> | null;
 }
 
 export const isHiddenText = ({ attr, hasClass }: ElementFacts): boolean =>
@@ -60,8 +62,8 @@ export function kindOf(
 	if (hasClass(PLAN_BUTTON.className) && attr(PLAN_BUTTON.attr) != null) return 'license';
 	if (!link) return null;
 	if (isSignUpLink(link)) {
-		if (link.hostname.startsWith('license.')) return 'license';
-		return link.pathname.startsWith('/login') ? 'cloud_signin' : 'cloud_signup';
+		if (isLicenseLink(link)) return 'license';
+		return link.pathname.startsWith(CLOUD_FLOW_PATH.signin) ? 'cloud_signin' : 'cloud_signup';
 	}
 	if (attr('href')?.startsWith('#') || CONTACT_PATH.test(page.pathname)) return null;
 	return link.origin === page.origin && CONTACT_PATH.test(link.pathname) ? 'contact' : null;
@@ -70,30 +72,24 @@ export function kindOf(
 // Inside the region dialog these report the button that opened it.
 export const isCloudKind = (kind: SourceKind): boolean => kind.startsWith('cloud_');
 
-const slug = (text: string): string =>
-	text
-		.toLowerCase()
-		.replace(/[^a-z0-9]+/g, '-')
-		.replace(/^-|-$/g, '');
-
 const clean = (id: string) => id.replace(/[^\w\-.]+/g, '-').slice(0, MAX_BUTTON_ID);
 
 export function buttonId(
 	kind: SourceKind,
 	{ attr, hasClass }: ElementFacts,
 	blockId: string | undefined,
-	text: string
+	readText: () => string
 ): { id: string; fixed: boolean } {
 	const own = attr(BUTTON_ID_ATTR);
 	if (own) return { id: clean(own), fixed: true };
 	const id = attr('id');
 	if (id && hasClass(GTM_CLASS)) return { id: clean(id), fixed: true };
 	if (blockId) return { id: clean(`${blockId}-${ACTION[kind]}`), fixed: true };
-	const label = text.replace(/\s+/g, ' ').trim() || attr('aria-label') || '';
-	return { id: clean(TEXT_ID_PREFIX + (slug(label) || 'link')), fixed: false };
+	const label = readText().replace(/\s+/g, ' ').trim() || attr('aria-label') || '';
+	return { id: clean(TEXT_ID_PREFIX + (slugOf(label) || 'link')), fixed: false };
 }
 
-export const formId = (blockId: string | undefined, id: string) => clean(`${blockId || slug(id) || 'page'}-form`);
+export const formId = (blockId: string | undefined, id: string) => clean(`${blockId || slugOf(id) || 'page'}-form`);
 
 const isSourceParam = (part: string) => SOURCE_KEYS.some((key) => part === key || part.startsWith(`${key}=`));
 

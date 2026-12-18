@@ -1,3 +1,4 @@
+import { afterPaint } from '@util/after-paint';
 import {
 	BLOCK_ID_ATTR,
 	BUTTON_ID_PATTERN,
@@ -75,7 +76,7 @@ function textOf(el: HTMLElement): string {
 
 const sourceOf = (el: HTMLElement, kind: SourceKind): ClickSource => ({
 	tb_page: currentPage(),
-	tb_button: buttonId(kind, facts(el), blockOf(el), textOf(el)).id,
+	tb_button: buttonId(kind, facts(el), blockOf(el), () => textOf(el)).id,
 });
 
 const toQuery = (source: ClickSource) => new URLSearchParams(source).toString();
@@ -100,8 +101,13 @@ function onClick(event: Event) {
 	}
 
 	if (event.type !== 'contextmenu') {
-		window.dataLayer = window.dataLayer || [];
-		window.dataLayer.push({ event: 'tb_cta_click', tb_kind: kind, ...source });
+		const push = () => {
+			window.dataLayer = window.dataLayer || [];
+			window.dataLayer.push({ event: 'tb_cta_click', tb_kind: kind, ...source });
+		};
+		// A link may leave the page before the next frame; a popup button does not.
+		if (href === null) afterPaint(push);
+		else push();
 	}
 
 	const ownSignUpLink = el instanceof HTMLAnchorElement && isSignUpLink(el);

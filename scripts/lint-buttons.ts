@@ -15,7 +15,6 @@ import { PROD_ORIGIN as ORIGIN } from '../src/consts.ts';
 import {
 	BLOCK_ID_ATTR,
 	BUTTON_ID_ATTR,
-	BUTTON_ID_PATTERN,
 	REGION_DIALOG_ATTR,
 	buttonId,
 	formId,
@@ -152,7 +151,7 @@ for (const file of walkHtml(ROOT)) {
 			if (kind && !(inRegionDialog && isCloudKind(kind))) {
 				const attrs = node.attribs ?? {};
 				const text = textOf(node).replace(/\s+/g, ' ').trim();
-				const named = buttonId(kind, facts(node), blockOf(node), text);
+				const named = buttonId(kind, facts(node), blockOf(node), () => text);
 				const written = attrs[BUTTON_ID_ATTR] ?? '';
 				const button: Button = {
 					page,
@@ -163,7 +162,7 @@ for (const file of walkHtml(ROOT)) {
 					target: own(withoutSource(attrs.href ?? '')),
 				};
 				buttons.push(button);
-				if (written && (!BUTTON_ID_PATTERN.test(written) || written !== named.id)) badIds.push(button);
+				if (written && written !== named.id) badIds.push(button);
 				if (!named.fixed && !isTextLink(node) && !inAuthoredContent(node, page)) missing.push(button);
 			}
 		}
