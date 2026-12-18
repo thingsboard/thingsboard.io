@@ -119,7 +119,7 @@ export const data: CaseStudyData = {
 				title: 'Advanced dashboarding & data visualization',
 				text: 'Highly customized dashboards transform complex telemetry into intuitive visualizations. Executives gain high-level KPI visibility, while technical teams access detailed operational metrics.',
 				images: [
-					{ src: 'https://img.thingsboard.io/case-studies/time-series-chart.webp', alt: 'Thingsboard time series chart widget' },
+					{ src: 'https://img.thingsboard.io/case-studies/time-series-chart.webp', alt: 'ThingsBoard time series chart widget' },
 					{ src: 'https://img.thingsboard.io/case-studies/donut-widget.webp', alt: 'ThingsBoard doughnut chart widget' },
 				],
 			},

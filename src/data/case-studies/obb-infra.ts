@@ -78,32 +78,32 @@ export const data: CaseStudyData = {
 				title: 'Smart railway infrastructure management',
 				text: "ThingsBoard Edge can play a crucial role in smart railway infrastructure management. Due to specifics of edge computing, the data remains within the network, enhancing security by eliminating the need to expose internal systems to the public internet. By caching IoT data locally until a successful connection with the ThingsBoard instance, ThingsBoard Edge ensures both data integrity and operational continuity.",
 				images: [
-					{ src: 'https://img.thingsboard.io/case-studies/status-widget.webp', alt: 'Thingsboard status widget' },
-					{ src: 'https://img.thingsboard.io/case-studies/notification-widget.webp', alt: 'Thingsboard notification widget' },
+					{ src: 'https://img.thingsboard.io/case-studies/status-widget.webp', alt: 'ThingsBoard status widget' },
+					{ src: 'https://img.thingsboard.io/case-studies/notification-widget.webp', alt: 'ThingsBoard notification widget' },
 				],
 			},
 			{
 				title: 'Real-time data and proactive scenario testing',
 				text: 'The platform offers real-time data and time-series records allowing organizations to evaluate asset current conditions, anticipate future issues, and test different operational scenarios proactively. This capability is essential for informed decision-making and enhancing the safety, efficiency, and sustainability of railway operations.',
 				images: [
-					{ src: 'https://img.thingsboard.io/case-studies/alarms-table-2.webp', alt: 'Thingsboard alarms table widget' },
-					{ src: 'https://img.thingsboard.io/case-studies/line-chart.webp', alt: 'Thingsboard line chart widget' },
+					{ src: 'https://img.thingsboard.io/case-studies/alarms-table-2.webp', alt: 'ThingsBoard alarms table widget' },
+					{ src: 'https://img.thingsboard.io/case-studies/line-chart.webp', alt: 'ThingsBoard line chart widget' },
 				],
 			},
 			{
 				title: 'Enabling predictive maintenance and operational efficiency',
 				text: 'Additionally, by analyzing collected sensor data from railway assets, ThingsBoard Edge enables support for the predictive maintenance strategies, helping to reduce unplanned downtime and improve the overall efficiency of operations.',
 				images: [
-					{ src: 'https://img.thingsboard.io/case-studies/value-card.webp', alt: 'Thingsboard value card widget' },
-					{ src: 'https://img.thingsboard.io/case-studies/entities-table-4.webp', alt: 'Thingsboard entities table widget' },
+					{ src: 'https://img.thingsboard.io/case-studies/value-card.webp', alt: 'ThingsBoard value card widget' },
+					{ src: 'https://img.thingsboard.io/case-studies/entities-table-4.webp', alt: 'ThingsBoard entities table widget' },
 				],
 			},
 			{
 				title: 'Centralized visualization and enhanced operational management',
 				text: 'The ThingsBoard instance provides a centralized user interface in the cloud, offering customizable dashboards that enable stakeholders to visualize IoT data relevant to their specific use cases. This unified visualization capability helps improve train scheduling, capacity management, and asset utilization, directly contributing to optimized railway operations.',
 				images: [
-					{ src: 'https://img.thingsboard.io/case-studies/maps-widgets.webp', alt: 'Thingsboard maps widgets widget' },
-					{ src: 'https://img.thingsboard.io/case-studies/bar-chart.webp', alt: 'Thingsboard bar chart widget' },
+					{ src: 'https://img.thingsboard.io/case-studies/maps-widgets.webp', alt: 'ThingsBoard maps widgets' },
+					{ src: 'https://img.thingsboard.io/case-studies/bar-chart.webp', alt: 'ThingsBoard bar chart widget' },
 				],
 			},
 		],

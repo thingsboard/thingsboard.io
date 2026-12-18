@@ -52,7 +52,7 @@ export const data: CaseStudyData = {
 		results: [
 			'Automatic recording and centralized documentation of temperatures.',
 			'End-to-end flow of information from order management through production and calibration to shipping and customer care, enabled by interconnected cloud modules.',
-			'Centralized mapping of service processes with task-specific dashboards as the foundation for standardized workflows and further growth.',
+			'Service processes run centrally with task-specific dashboards as the foundation for standardized workflows and further growth.',
 			'Guided shipping process with packing instructions and API-based generation of delivery notes and shipping labels.',
 			'Monitoring and automatic usage summaries provide a better information basis for targeted support and the further development of the dashboards.',
 		],
@@ -61,7 +61,7 @@ export const data: CaseStudyData = {
 	power: {
 		companyName: 'SenseING GmbH',
 		intro: [
-			'SenseING sees the cloud as a tool for its own day-to-day work and that of its customers. In addition to capturing, visualizing and analyzing temperature data, SenseING uses it to map key internal processes, from the customer order through production and calibration to shipping and customer care.',
+			'SenseING sees the cloud as a tool for its own day-to-day work and that of its customers. In addition to capturing, visualizing and analyzing temperature data, SenseING uses it to run key internal processes, from the customer order through production and calibration to shipping and customer care.',
 			'SenseING thinks in modules: each department works with an interface tailored to its tasks. Data and processing status are handed over to the next area along the process, creating a seamless flow of information.',
 		],
 		modules: [
@@ -75,7 +75,7 @@ export const data: CaseStudyData = {
 			},
 			{
 				title: 'Calibration',
-				text: 'Device calibration mapped as part of the end-to-end process.',
+				text: 'Device calibration runs as part of the end-to-end process.',
 			},
 			{
 				title: 'Shipping',
@@ -97,7 +97,7 @@ export const data: CaseStudyData = {
 					},
 					{
 						src: IMG + 'senseing-temperature-history.webp',
-						alt: 'SenseING device view: temperature and relative humidity of a refrigerator over the last 7 days, with PDF export',
+						alt: 'SenseING device view: current temperature and relative humidity of a refrigerator, its temperature over the last 7 days, and PDF export',
 						caption: 'Temperature history of a single unit, with PDF export',
 					},
 					{
@@ -129,8 +129,8 @@ export const data: CaseStudyData = {
 					'Automated alerts notify operators when temperature thresholds are exceeded.',
 				],
 				images: [
-					{ src: 'https://img.thingsboard.io/case-studies/entities-table.webp', alt: 'Thingsboard entities table widget' },
-					{ src: 'https://img.thingsboard.io/case-studies/time-series-chart.webp', alt: 'Thingsboard time series chart widget' },
+					{ src: 'https://img.thingsboard.io/case-studies/entities-table.webp', alt: 'ThingsBoard entities table widget' },
+					{ src: 'https://img.thingsboard.io/case-studies/time-series-chart.webp', alt: 'ThingsBoard time series chart widget' },
 				],
 			},
 			{
@@ -142,8 +142,8 @@ export const data: CaseStudyData = {
 					'Operators can respond in real-time, preventing costly product spoilage.',
 				],
 				images: [
-					{ src: 'https://img.thingsboard.io/case-studies/value-stepper-widget.webp', alt: 'Thingsboard value stepper widget' },
-					{ src: 'https://img.thingsboard.io/case-studies/notification-widget.webp', alt: 'Thingsboard notification widget' },
+					{ src: 'https://img.thingsboard.io/case-studies/value-stepper-widget.webp', alt: 'ThingsBoard value stepper widget' },
+					{ src: 'https://img.thingsboard.io/case-studies/notification-widget.webp', alt: 'ThingsBoard notification widget' },
 				],
 			},
 			{
@@ -155,8 +155,8 @@ export const data: CaseStudyData = {
 					'Maintenance teams receive alerts before critical failures occur, allowing timely servicing.',
 				],
 				images: [
-					{ src: 'https://img.thingsboard.io/case-studies/alarms-table.webp', alt: 'Thingsboard alarms table widget' },
-					{ src: 'https://img.thingsboard.io/case-studies/line-chart.webp', alt: 'Thingsboard line chart widget' },
+					{ src: 'https://img.thingsboard.io/case-studies/alarms-table.webp', alt: 'ThingsBoard alarms table widget' },
+					{ src: 'https://img.thingsboard.io/case-studies/line-chart.webp', alt: 'ThingsBoard line chart widget' },
 				],
 			},
 			{
@@ -168,8 +168,8 @@ export const data: CaseStudyData = {
 					'Custom dashboards help visualize adherence to SOPs (Standard Operating Procedures).',
 				],
 				images: [
-					{ src: 'https://img.thingsboard.io/case-studies/sensors-widget.webp', alt: 'Thingsboard sensors widget' },
-					{ src: 'https://img.thingsboard.io/case-studies/pie-chart.webp', alt: 'Thingsboard pie chart widget' },
+					{ src: 'https://img.thingsboard.io/case-studies/sensors-widget.webp', alt: 'ThingsBoard sensors widget' },
+					{ src: 'https://img.thingsboard.io/case-studies/pie-chart.webp', alt: 'ThingsBoard pie chart widget' },
 				],
 			},
 			{
@@ -181,8 +181,8 @@ export const data: CaseStudyData = {
 					'AI-driven analytics predict potential risks and suggest alternative solutions.',
 				],
 				images: [
-					{ src: 'https://img.thingsboard.io/case-studies/label-value-widget.webp', alt: 'Thingsboard label and value widget' },
-					{ src: 'https://img.thingsboard.io/case-studies/sensor-map-widget.webp', alt: 'Thingsboard sensor map widget' },
+					{ src: 'https://img.thingsboard.io/case-studies/label-value-widget.webp', alt: 'ThingsBoard label and value widget' },
+					{ src: 'https://img.thingsboard.io/case-studies/sensor-map-widget.webp', alt: 'ThingsBoard sensor map widget' },
 				],
 			},
 			{
@@ -194,8 +194,8 @@ export const data: CaseStudyData = {
 					'Automated controls dynamically optimize refrigeration power usage based on demand.',
 				],
 				images: [
-					{ src: 'https://img.thingsboard.io/case-studies/donut-widget.webp', alt: 'Thingsboard donut chart widget' },
-					{ src: 'https://img.thingsboard.io/case-studies/control-widgets.webp', alt: 'Thingsboard control widgets' },
+					{ src: 'https://img.thingsboard.io/case-studies/donut-widget.webp', alt: 'ThingsBoard donut chart widget' },
+					{ src: 'https://img.thingsboard.io/case-studies/control-widgets.webp', alt: 'ThingsBoard control widgets' },
 				],
 			},
 		],

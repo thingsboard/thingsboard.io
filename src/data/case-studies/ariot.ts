@@ -92,32 +92,32 @@ export const data: CaseStudyData = {
 				title: 'Rule engine & automation',
 				text: 'ThingsBoard\'s Rule Engine handles complex alarm logic for scenarios such as "high temperature", "door left open\u201D, and "connection loss\u201D, ensuring immediate action is taken before assets are compromised.',
 				images: [
-					{ src: 'https://img.thingsboard.io/case-studies/alarms-table.webp', alt: 'Thingsboard alarms table widget' },
-					{ src: 'https://img.thingsboard.io/case-studies/notification-widget.webp', alt: 'Thingsboard notification widget' },
+					{ src: 'https://img.thingsboard.io/case-studies/alarms-table.webp', alt: 'ThingsBoard alarms table widget' },
+					{ src: 'https://img.thingsboard.io/case-studies/notification-widget.webp', alt: 'ThingsBoard notification widget' },
 				],
 			},
 			{
 				title: 'Custom dashboard',
 				text: 'The platform enables the creation of custom widgets, including Heat Maps and real-time status indicators displayed on wallboards in nursing stations, providing staff with at-a-glance situational awareness.',
 				images: [
-					{ src: 'https://img.thingsboard.io/case-studies/maps-widgets.webp', alt: 'Thingsboard maps widgets widget' },
-					{ src: 'https://img.thingsboard.io/case-studies/value-card.webp', alt: 'Thingsboard value card widget' },
+					{ src: 'https://img.thingsboard.io/case-studies/maps-widgets.webp', alt: 'ThingsBoard maps widgets' },
+					{ src: 'https://img.thingsboard.io/case-studies/value-card.webp', alt: 'ThingsBoard value card widget' },
 				],
 			},
 			{
 				title: 'Data reliability',
 				text: 'The system ensures seamless handling of delayed telemetry through retransmission protocols. This capability is critical for maintaining the continuous data records required for JCI and ISO certifications.',
 				images: [
-					{ src: 'https://img.thingsboard.io/case-studies/entities-table.webp', alt: 'Thingsboard entities table widget' },
-					{ src: 'https://img.thingsboard.io/case-studies/time-series-chart.webp', alt: 'Thingsboard time series chart widget' },
+					{ src: 'https://img.thingsboard.io/case-studies/entities-table.webp', alt: 'ThingsBoard entities table widget' },
+					{ src: 'https://img.thingsboard.io/case-studies/time-series-chart.webp', alt: 'ThingsBoard time series chart widget' },
 				],
 			},
 			{
 				title: 'Role-based access control',
 				text: 'ThingsBoard allows for distinct views and permissions for different user groups, ensuring technical staff, doctors, and hospital administrators only see the data and controls relevant to their specific roles.',
 				images: [
-					{ src: 'https://img.thingsboard.io/case-studies/hierarchy-widget.webp', alt: 'Thingsboard hierarchy widget' },
-					{ src: 'https://img.thingsboard.io/case-studies/roles-table.webp', alt: 'Thingsboard roles table widget' },
+					{ src: 'https://img.thingsboard.io/case-studies/hierarchy-widget.webp', alt: 'ThingsBoard hierarchy widget' },
+					{ src: 'https://img.thingsboard.io/case-studies/roles-table.webp', alt: 'ThingsBoard roles table widget' },
 				],
 			},
 			{
@@ -130,8 +130,8 @@ export const data: CaseStudyData = {
 					'Milesight TS201: High-precision contact temperature monitoring for vaccines.',
 				],
 				images: [
-					{ src: 'https://img.thingsboard.io/case-studies/milesight-1.webp', alt: 'Thingsboard hierarchy widget' },
-					{ src: 'https://img.thingsboard.io/case-studies/milesight-2.webp', alt: 'Thingsboard roles table widget' },
+					{ src: 'https://img.thingsboard.io/case-studies/milesight-1.webp', alt: 'ThingsBoard hierarchy widget' },
+					{ src: 'https://img.thingsboard.io/case-studies/milesight-2.webp', alt: 'ThingsBoard roles table widget' },
 				],
 			},
 		],

@@ -105,7 +105,7 @@ export const data: CaseStudyData = {
 				title: 'Real-time monitoring of critical operational parameters',
 				text: 'Industrial automation systems require continuous visibility into key parameters such as voltage, current, frequency, pressure, temperature, RPM, and system states. ThingsBoard centralizes telemetry from industrial devices (PLCs, VFDs, generators, sensors, and energy meters) into real-time dashboards and charts, providing operators with instant access to both historical data and current operating conditions. This real-time visibility enables faster detection of abnormal equipment behavior, unexpected state changes, and performance deviations. As a result, organizations can improve uptime, enhance safety, and increase overall system reliability and efficiency.',
 				images: [
-					{ src: 'https://img.thingsboard.io/case-studies/time-series-chart.webp', alt: 'Thingsboard time series chart widget' },
+					{ src: 'https://img.thingsboard.io/case-studies/time-series-chart.webp', alt: 'ThingsBoard time series chart widget' },
 					{ src: 'https://img.thingsboard.io/case-studies/entities-table.webp', alt: 'ThingsBoard entities table widget' },
 				],
 			},
@@ -121,8 +121,8 @@ export const data: CaseStudyData = {
 				title: 'Remote control and device interaction',
 				text: 'Modern industrial environments benefit from the ability to remotely interact with equipment to perform control actions and verify device states. ThingsBoard supports bi-directional communication with industrial assets, enabling operators to issue commands (e.g., start/stop equipment, reset faults, update setpoints) and request real-time device status. This capability reduces the need for on-site presence and enables faster, safer intervention when operational changes are required. Remote interaction improves flexibility and response times in industrial systems. Access to these control functions can be securely managed through ThingsBoard’s role-based access control and multi-tenancy features.',
 				images: [
-					{ src: 'https://img.thingsboard.io/case-studies/single-switch-widget.webp', alt: 'Thingsboard single switch widget' },
-					{ src: 'https://img.thingsboard.io/case-studies/power_button.webp', alt: 'Thingsboard power button widget' },
+					{ src: 'https://img.thingsboard.io/case-studies/single-switch-widget.webp', alt: 'ThingsBoard single switch widget' },
+					{ src: 'https://img.thingsboard.io/case-studies/power_button.webp', alt: 'ThingsBoard power button widget' },
 				],
 			},
 			{

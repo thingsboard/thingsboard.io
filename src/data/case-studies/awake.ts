@@ -8,7 +8,6 @@ export const data: CaseStudyData = {
 	pageSlug: 'awake',
 	breadcrumb: 'Awake — Smart City',
 	categories: ['Smart city'],
-	logoColor: '/images/case-studies/color-logos/awake.svg',
 
 	hero: {
 		category: 'SMART CITY',
@@ -84,16 +83,16 @@ export const data: CaseStudyData = {
 				title: 'Centralized management system',
 				text: 'ThingsBoard allows all operations to be united within a single platform. Instead of using multiple disparate systems, all data, from a global level down to individual devices, can be organized in a single structure. This provides complete control and simplifies managing a large network.',
 				images: [
-					{ src: 'https://img.thingsboard.io/case-studies/entities-table.webp', alt: 'Thingsboard entities table widget' },
-					{ src: 'https://img.thingsboard.io/case-studies/maps-widgets.webp', alt: 'Thingsboard maps widgets widget' },
+					{ src: 'https://img.thingsboard.io/case-studies/entities-table.webp', alt: 'ThingsBoard entities table widget' },
+					{ src: 'https://img.thingsboard.io/case-studies/maps-widgets.webp', alt: 'ThingsBoard maps widgets' },
 				],
 			},
 			{
 				title: 'Role-based access and custom dashboards',
 				text: 'A key advantage of ThingsBoard is its ability to create tailored interfaces for different user roles. This allows administrators to have a full overview of the system, while workers are given only the functionality necessary for their daily tasks, which enhances efficiency and security.',
 				images: [
-					{ src: 'https://img.thingsboard.io/case-studies/roles-table.webp', alt: 'Thingsboard roles table widget' },
-					{ src: 'https://img.thingsboard.io/case-studies/hierarchy-widget.webp', alt: 'Thingsboard hierarchy widget' },
+					{ src: 'https://img.thingsboard.io/case-studies/roles-table.webp', alt: 'ThingsBoard roles table widget' },
+					{ src: 'https://img.thingsboard.io/case-studies/hierarchy-widget.webp', alt: 'ThingsBoard hierarchy widget' },
 				],
 			},
 			{
@@ -105,16 +104,16 @@ export const data: CaseStudyData = {
 					'Incident Reporting - a simple tool for quickly reporting equipment problems.',
 				],
 				images: [
-					{ src: 'https://img.thingsboard.io/case-studies/alarms-table.webp', alt: 'Thingsboard alarms table widget' },
-					{ src: 'https://img.thingsboard.io/case-studies/bar-chart.webp', alt: 'Thingsboard bar chart widget' },
+					{ src: 'https://img.thingsboard.io/case-studies/alarms-table.webp', alt: 'ThingsBoard alarms table widget' },
+					{ src: 'https://img.thingsboard.io/case-studies/bar-chart.webp', alt: 'ThingsBoard bar chart widget' },
 				],
 			},
 			{
 				title: 'Reliable integration and IoT connectivity',
 				text: 'The platform ensures stable, real-time connectivity via the MQTT protocol. Multi-channel notifications \u2014 SMS, email, and WhatsApp \u2014 allow businesses to react instantly to critical events, enhancing operational safety and responsiveness.',
 				images: [
-					{ src: 'https://img.thingsboard.io/case-studies/notification-widget.webp', alt: 'Thingsboard notification widget' },
-					{ src: 'https://img.thingsboard.io/case-studies/time-series-chart.webp', alt: 'Thingsboard time series chart widget' },
+					{ src: 'https://img.thingsboard.io/case-studies/notification-widget.webp', alt: 'ThingsBoard notification widget' },
+					{ src: 'https://img.thingsboard.io/case-studies/time-series-chart.webp', alt: 'ThingsBoard time series chart widget' },
 				],
 			},
 		],

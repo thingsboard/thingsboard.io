@@ -59,14 +59,14 @@ export const data: CaseStudyData = {
 			{
 				title: 'Comprehensive Reporting & Analytics',
 				text: 'Generate daily & monthly reports, showcasing operational and energy management insights. Moreover, the reports show important information such as the temperature of devices throughout the day and any alarms that were triggered.',
-				image: '/images/case-studies/acte-technology-1.webp',
+				image: '/src/assets/images/case-studies/acte-technology/acte-technology-1.webp',
 				imageAlt: 'Daily and monthly operational and energy management reports',
 				zoom: true,
 			},
 			{
 				title: 'Centralized Monitoring & Real-Time Automation',
 				text: 'For Chaktomuk, ThingsBoard was deployed as the central platform for monitoring and automating environmental control systems such as server room cooling and rack ventilation. Incoming telemetry was processed through configured Rule Chains, enabling real-time decisions based on operational conditions.',
-				image: '/images/case-studies/acte-technology-2.webp',
+				image: '/src/assets/images/case-studies/acte-technology/acte-technology-2.webp',
 				imageAlt: 'Centralized monitoring and real-time automation of environmental control systems',
 				zoom: true,
 			},
@@ -85,7 +85,7 @@ export const data: CaseStudyData = {
 			{
 				title: 'Instant Alarms & Proactive Issue Resolution',
 				text: 'Alarms instantly flag anomalies the moment they occur, enabling teams to resolve issues before they escalate into operational disruptions.',
-				image: '/images/case-studies/acte-technology-5.webp',
+				image: '/src/assets/images/case-studies/acte-technology/acte-technology-5.webp',
 				imageAlt: 'Instant alarms flagging anomalies for proactive issue resolution',
 				zoom: true,
 			},

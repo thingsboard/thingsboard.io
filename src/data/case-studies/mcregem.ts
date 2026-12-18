@@ -69,7 +69,7 @@ export const data: CaseStudyData = {
 		blocks: [
 			{
 				title: 'Custom hardware integration',
-				text: 'McRegEm integrated custom communication devices, 4G routers with VoIP features and GPIO, with ThingsBoard using <a href="/docs/pe/connect-iot-devices/">MQTT</a> and application-specific messaging. The hardware supports LTE and voice alongside MQTT, so monitoring and control functions run on one common platform.',
+				text: 'McRegEm integrated custom communication devices (4G routers with VoIP features and GPIO) with ThingsBoard using <a href="/docs/pe/connect-iot-devices/">MQTT</a> and application-specific messaging. The hardware supports LTE and voice alongside MQTT, so monitoring and control functions run on one common platform.',
 				image: SHOTS.hardware,
 				imageAlt: 'Device view: LTE signal level and RSSI gauges, power and Ethernet status',
 				zoom: true,

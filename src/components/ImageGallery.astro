@@ -33,6 +33,8 @@ interface Props {
 	cardMode?: boolean;
 	/** Width the image shown on the page is resized to. Files under `/src/assets/` only. */
 	thumbWidth?: number;
+	/** The `sizes` of a single image: with it the thumb also comes at half of `thumbWidth`, for narrow screens. */
+	sizes?: string;
 	/** No outer margin, and a single image's thumb is block-level: for a slot its parent lays out. */
 	flush?: boolean;
 }
@@ -40,7 +42,7 @@ interface Props {
 // No hoisted <script> here: Astro can drop it when the component renders inside a
 // conditional slot (e.g. <ShowFor>). Lightbox init is loaded globally instead —
 // see config/integrations/image-gallery-lightbox.ts.
-const { images, product, cardMode = false, thumbWidth = 800, flush = false } = Astro.props;
+const { images, product, cardMode = false, thumbWidth = 800, sizes, flush = false } = Astro.props;
 
 const productSuffix: Record<Products, string> = {
 	[Products.CE]: 'ce',
@@ -144,7 +146,7 @@ const filteredImages = product
 // Claimed before the first `await`: galleries start in page order but finish in any order.
 const isFirstContentImage = filteredImages.length > 0 && claimFirstContentImage(Astro.locals);
 
-// The picture the lightbox shows: the original at full size.
+// The original, not resized.
 async function fullSize(image: ImageMetadata) {
 	const full = await getImage({ src: image, format: 'webp', quality: 90 });
 	return {
@@ -154,7 +156,17 @@ async function fullSize(image: ImageMetadata) {
 	};
 }
 
-// The picture a thumb opens when it is not the thumb's own full-size file.
+async function thumbOf(image: ImageMetadata) {
+	const thumb = await getImage({
+		src: image,
+		width: thumbWidth,
+		widths: sizes ? [Math.round(thumbWidth / 2), thumbWidth] : undefined,
+		format: 'webp',
+		quality: 80,
+	});
+	return { src: thumb.src, srcset: sizes ? thumb.srcSet.attribute : undefined };
+}
+
 async function resolveOpens(opens: string | undefined) {
 	if (!opens) return undefined;
 	const load = rasterLoaders[opens];
@@ -185,8 +197,10 @@ const processed = await Promise.all(
 				alt,
 				caption: captionToHtml(caption ?? ''),
 				thumbSrc: lightSvgUrl,
+				thumbSrcset: undefined as string | undefined,
 				fullSrc: lightSvgUrl,
 				darkThumbSrc: darkSrc,
+				darkThumbSrcset: undefined as string | undefined,
 				darkFullSrc: darkSrc,
 				fullWidth: lightSize?.width,
 				fullHeight: lightSize?.height,
@@ -209,8 +223,10 @@ const processed = await Promise.all(
 				alt,
 				caption: captionToHtml(caption ?? ''),
 				thumbSrc: cdnSrc,
+				thumbSrcset: undefined as string | undefined,
 				fullSrc: cdnSrc,
 				darkThumbSrc: darkCdnSrc,
+				darkThumbSrcset: undefined as string | undefined,
 				darkFullSrc: darkCdnSrc,
 				fullWidth: undefined,
 				fullHeight: undefined,
@@ -238,8 +254,10 @@ const processed = await Promise.all(
 				alt,
 				caption: captionToHtml(caption ?? ''),
 				thumbSrc: lightSrc,
+				thumbSrcset: undefined as string | undefined,
 				fullSrc: lightSrc,
 				darkThumbSrc: darkSrc,
+				darkThumbSrcset: undefined as string | undefined,
 				darkFullSrc: darkSrc,
 				fullWidth: lightImage.width,
 				fullHeight: lightImage.height,
@@ -252,35 +270,26 @@ const processed = await Promise.all(
 			};
 		}
 
-		const thumb = await getImage({
-			src: lightImage,
-			width: thumbWidth,
-			format: 'webp',
-			quality: 80,
-		});
+		const thumb = await thumbOf(lightImage);
 		const full = await fullSize(lightImage);
 
-		let darkThumbSrc = thumb.src;
+		let darkThumb = thumb;
 		let darkFull = full;
 
 		if (loadDark) {
 			const darkImage = await loadDark();
-			const darkThumb = await getImage({
-				src: darkImage,
-				width: thumbWidth,
-				format: 'webp',
-				quality: 80,
-			});
+			darkThumb = await thumbOf(darkImage);
 			darkFull = await fullSize(darkImage);
-			darkThumbSrc = darkThumb.src;
 		}
 
 		return {
 			alt,
 			caption: captionToHtml(caption ?? ''),
 			thumbSrc: thumb.src,
+			thumbSrcset: thumb.srcset,
 			fullSrc: full.src,
-			darkThumbSrc,
+			darkThumbSrc: darkThumb.src,
+			darkThumbSrcset: darkThumb.srcset,
 			darkFullSrc: darkFull.src,
 			fullWidth: full.width,
 			fullHeight: full.height,
@@ -353,6 +362,8 @@ const useCardMode = cardMode && isSingle;
 						<img
 							class:list={[{ 'light-only': processed[0].hasDark }]}
 							src={processed[0].thumbSrc}
+							srcset={processed[0].thumbSrcset}
+							sizes={processed[0].thumbSrcset && sizes}
 							alt={processed[0].alt}
 							width={processed[0].fullWidth}
 							height={processed[0].fullHeight}
@@ -363,6 +374,8 @@ const useCardMode = cardMode && isSingle;
 							<img
 								class="dark-only"
 								src={processed[0].darkThumbSrc}
+								srcset={processed[0].darkThumbSrcset}
+								sizes={processed[0].darkThumbSrcset && sizes}
 								alt={processed[0].alt}
 								width={processed[0].darkFullWidth}
 								height={processed[0].darkFullHeight}
