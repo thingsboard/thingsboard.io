@@ -8,6 +8,7 @@ export const data: CaseStudyData = {
 	pageSlug: 'kiotera',
 	breadcrumb: 'KIOTERA — Manufacturing',
 	categories: ['Smart city'],
+	logoColour: '/images/case-studies/colour-logos/kiotera.svg',
 
 	hero: {
 		category: 'MANUFACTURING',

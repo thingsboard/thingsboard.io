@@ -8,6 +8,7 @@ export const data: CaseStudyData = {
 	pageSlug: 'vypin',
 	breadcrumb: 'Vypin — Warehouse Monitoring',
 	categories: ['Warehouse monitoring'],
+	logoColour: '/images/case-studies/colour-logos/vypin.webp',
 
 	hero: {
 		category: 'WAREHOUSE MONITORING',

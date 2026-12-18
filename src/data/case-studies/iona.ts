@@ -8,6 +8,7 @@ export const data: CaseStudyData = {
 	pageSlug: 'iona',
 	breadcrumb: 'IONA Tech — Industry 4.0',
 	categories: ['Industry 4.0'],
+	logoColour: '/images/case-studies/colour-logos/iona.webp',
 
 	hero: {
 		category: 'INDUSTRY 4.0',

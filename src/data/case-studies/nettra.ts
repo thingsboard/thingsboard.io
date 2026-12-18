@@ -8,6 +8,7 @@ export const data: CaseStudyData = {
 	pageSlug: 'nettra',
 	breadcrumb: 'Nettra — Smart Energy',
 	categories: ['Smart energy'],
+	logoColour: '/images/case-studies/colour-logos/nettra.svg',
 
 	hero: {
 		category: 'SMART ENERGY',

@@ -8,6 +8,7 @@ export const data: CaseStudyData = {
 	pageSlug: 'energenix',
 	breadcrumb: 'Energenix — Smart Energy',
 	categories: ['Smart energy'],
+	logoColour: '/images/case-studies/colour-logos/energenix.webp',
 
 	hero: {
 		category: 'SMART ENERGY',

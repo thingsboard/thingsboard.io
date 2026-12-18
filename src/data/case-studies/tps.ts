@@ -8,6 +8,7 @@ export const data: CaseStudyData = {
 	pageSlug: 'tps',
 	breadcrumb: 'TPS — Smart Infrastructure',
 	categories: ['Smart infrastructure'],
+	logoColour: '/images/case-studies/colour-logos/tps.svg',
 
 	hero: {
 		category: 'SMART INFRASTRUCTURE',

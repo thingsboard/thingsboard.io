@@ -8,6 +8,7 @@ export const data: CaseStudyData = {
 	pageSlug: 'schwarz',
 	breadcrumb: 'Schwarz Group — Smart Retail',
 	categories: ['Smart retail'],
+	logoColour: '/images/case-studies/colour-logos/schwarz.svg',
 
 	hero: {
 		category: 'SMART RETAIL',

@@ -8,6 +8,7 @@ export const data: CaseStudyData = {
 	pageSlug: 'tjk-solutions',
 	breadcrumb: 'TJK-Solutions — Disaster and Civil Protection',
 	categories: ['Smart city'],
+	logoColour: '/images/case-studies/colour-logos/tjk-solutions.webp',
 
 	hero: {
 		category: 'DISASTER AND CIVIL PROTECTION',

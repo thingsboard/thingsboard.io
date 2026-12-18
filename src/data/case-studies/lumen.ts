@@ -8,6 +8,7 @@ export const data: CaseStudyData = {
 	pageSlug: 'lumen',
 	breadcrumb: 'Industrial IoT in manufacturing — Industry 4.0',
 	categories: ['Industry 4.0'],
+	logoColour: '/images/case-studies/colour-logos/lumen.webp',
 
 	hero: {
 		category: 'INDUSTRIAL IOT',

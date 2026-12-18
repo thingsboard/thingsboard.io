@@ -8,6 +8,7 @@ export const data: CaseStudyData = {
 	pageSlug: 'dacor',
 	breadcrumb: 'süc//dacor GmbH — Industry 4.0',
 	categories: ['Industry 4.0'],
+	logoColour: '/images/case-studies/colour-logos/dacor.svg',
 
 	hero: {
 		category: 'INDUSTRY 4.0',

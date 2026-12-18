@@ -8,6 +8,7 @@ export const data: CaseStudyData = {
 	pageSlug: 'agrolog',
 	breadcrumb: 'Supertech Agroline — Smart Agriculture',
 	categories: ['Smart agriculture'],
+	logoColour: '/images/case-studies/colour-logos/agrolog.webp',
 
 	hero: {
 		category: 'SMART AGRICULTURE',

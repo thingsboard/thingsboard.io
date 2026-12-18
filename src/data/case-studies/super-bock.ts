@@ -8,6 +8,7 @@ export const data: CaseStudyData = {
 	pageSlug: 'super-bock',
 	breadcrumb: 'Super Bock Group — Industry 4.0',
 	categories: ['Industry 4.0'],
+	logoColour: '/images/case-studies/colour-logos/super-bock.webp',
 
 	hero: {
 		category: 'INDUSTRY 4.0',

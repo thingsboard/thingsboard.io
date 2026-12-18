@@ -1,7 +1,6 @@
 import type { CaseStudyData } from './types';
 
 const LOGO = '/images/case-studies/mcregem/mcregem-logo-white.webp';
-const LOGO_COLOUR = '/images/case-studies/mcregem/mcregem-logo.webp';
 const IMG = '/src/assets/images/case-studies/mcregem/';
 
 const SHOTS = {
@@ -19,6 +18,7 @@ export const data: CaseStudyData = {
 	pageSlug: 'mcregem',
 	breadcrumb: 'McRegEm — Smart Infrastructure',
 	categories: ['Smart infrastructure'],
+	logoColour: '/images/case-studies/colour-logos/mcregem.webp',
 	logoIsLightOnDark: true,
 
 	hero: {
@@ -138,7 +138,7 @@ export const data: CaseStudyData = {
 	},
 
 	contact: {
-		companyLogo: LOGO_COLOUR,
+		companyLogo: LOGO,
 		companyLogoAlt: 'McRegEm logo',
 		companyLogoWidth: 400,
 		companyLogoHeight: 245,

@@ -8,6 +8,7 @@ export const data: CaseStudyData = {
 	pageSlug: 'xtelia',
 	breadcrumb: 'X-TELIA — Smart City',
 	categories: ['Smart city'],
+	logoColour: '/images/case-studies/colour-logos/xtelia.svg',
 
 	hero: {
 		category: 'SMART CITY',

@@ -8,6 +8,7 @@ export const data: CaseStudyData = {
 	pageSlug: 'energroup',
 	breadcrumb: 'Smart building energy management — Smart energy',
 	categories: ['Smart energy'],
+	logoColour: '/images/case-studies/colour-logos/energroup.webp',
 
 	hero: {
 		category: 'SMART ENERGY',

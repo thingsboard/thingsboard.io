@@ -134,6 +134,7 @@ function toCard(d: CaseStudyData): CaseStudyCard {
 		logoAlt: d.hero.logoAlt,
 		logoHeight: cardLogoHeights[d.pageSlug],
 		logoIsLightOnDark: d.logoIsLightOnDark,
+		logoColour: d.logoColour,
 		backgroundImage: d.hero.backgroundImage,
 	};
 }

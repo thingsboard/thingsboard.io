@@ -14,6 +14,7 @@ export const data: CaseStudyData = {
 	pageSlug: 'solandtec',
 	breadcrumb: 'SOLANDTEC — Industry 4.0',
 	categories: ['Industry 4.0'],
+	logoColour: '/images/case-studies/colour-logos/solandtec.webp',
 
 	hero: {
 		category: 'INDUSTRY 4.0',

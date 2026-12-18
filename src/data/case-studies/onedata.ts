@@ -8,6 +8,7 @@ export const data: CaseStudyData = {
 	pageSlug: 'onedata',
 	breadcrumb: 'Multi-Specialty Hospital — Healthcare',
 	categories: ['Smart IoT solution'],
+	logoColour: '/images/case-studies/colour-logos/onedata.webp',
 
 	hero: {
 		category: 'HEALTHCARE',
