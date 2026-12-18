@@ -3,7 +3,10 @@
 // Loaded by that script in plain Node: see the alias exception in CLAUDE.md.
 import { CLOUD_REGIONS } from './cloud-regions.ts';
 
-const SIGN_UP_ORIGINS: string[] = [...CLOUD_REGIONS.map((r) => `https://${r.host}`), 'https://license.thingsboard.io'];
+const LICENSE_ORIGIN = 'https://license.thingsboard.io';
+const SIGN_UP_ORIGINS: string[] = [...CLOUD_REGIONS.map((r) => `https://${r.host}`), LICENSE_ORIGIN];
+
+export const isLicenseLink = ({ origin }: Pick<URL, 'origin'>): boolean => origin === LICENSE_ORIGIN;
 
 // Other links to the same hosts (public demo dashboards, API reference) are not sign-up links.
 const SIGN_UP_PATHS = ['/', '/signup', '/login'];

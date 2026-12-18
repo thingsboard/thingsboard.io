@@ -1,3 +1,4 @@
+import { CLOUD_AUTH_ATTR } from '@util/button-id';
 import { CLOUD_REGIONS, cloudRegionHref } from '@util/cloud-regions';
 import { externalLinkAttrs } from '@util/external-links';
 
@@ -10,7 +11,7 @@ import { externalLinkAttrs } from '@util/external-links';
 export const CLOUD_SIGNUP = {
 	href: '/installations/choose-region/',
 	get attrs(): Record<string, string> {
-		return { 'data-cloud-auth': 'signup' };
+		return { [CLOUD_AUTH_ATTR]: 'signup' };
 	},
 };
 
@@ -19,6 +20,6 @@ const signinHref = cloudRegionHref(CLOUD_REGIONS[0], 'signin');
 export const CLOUD_SIGNIN = {
 	href: signinHref,
 	get attrs(): Record<string, string> {
-		return { ...externalLinkAttrs(signinHref), 'data-cloud-auth': 'signin' };
+		return { ...externalLinkAttrs(signinHref), [CLOUD_AUTH_ATTR]: 'signin' };
 	},
 };
