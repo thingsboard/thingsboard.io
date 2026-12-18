@@ -20,7 +20,7 @@ export const data: CaseStudyData = {
 		logoAlt: 'TEKTELIC logo',
 		logoWidth: 126,
 		logoHeight: 56,
-		backgroundImage: 'https://img.thingsboard.io/case-studies/tektelic.webp',
+		backgroundImage: '/images/case-studies/tektelic.webp',
 	},
 
 	statistics: [

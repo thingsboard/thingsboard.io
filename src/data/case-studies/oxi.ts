@@ -20,7 +20,7 @@ export const data: CaseStudyData = {
 		logoAlt: 'OXI Trade logo',
 		logoWidth: 153,
 		logoHeight: 156,
-		backgroundImage: 'https://img.thingsboard.io/case-studies/oxi.webp',
+		backgroundImage: '/images/case-studies/oxi.webp',
 	},
 
 	statistics: [
