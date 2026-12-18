@@ -32,6 +32,7 @@ export const caseStudyOrder: string[] = [
 	'seymour-ag-instruments',
 	// Page 1 above is curated, not newest-first: a study joins it only when picked
 	// for a slot, and the card it replaces moves down here. Below runs newest-first.
+	'mcregem',
 	'cuba-iot-platform',
 	'solandtec',
 	'tjk-solutions',
