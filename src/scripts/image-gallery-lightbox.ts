@@ -198,6 +198,9 @@ function init() {
 			};
 		}
 
+		// A thumb cut from the picture it opens is the wrong shape for a placeholder.
+		if (el.dataset.pswpDetached === 'true') delete itemData.msrc;
+
 		const isDark = document.documentElement.dataset.theme === 'dark';
 		if (isDark) {
 			const darkSrc = el.dataset.pswpSrcDark;
@@ -233,6 +236,8 @@ function init() {
 	// Use the visible img for zoom bounds — the hidden variant has rect (0,0,0,0).
 	lb.addFilter('thumbEl', (thumbnail, itemData) => {
 		const el = itemData.element as HTMLElement | undefined;
+		// No thumb to zoom from, so PhotoSwipe fades the picture in. Its types leave out the empty answer.
+		if (el?.dataset.pswpDetached === 'true') return null as unknown as HTMLElement;
 		const isDark = document.documentElement.dataset.theme === 'dark';
 		const selector = isDark ? 'img:not(.light-only)' : 'img:not(.dark-only)';
 		return (el?.querySelector<HTMLImageElement>(selector) ?? thumbnail ?? el) as HTMLElement;
