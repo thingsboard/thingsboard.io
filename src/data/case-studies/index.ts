@@ -21,6 +21,7 @@ export const caseStudyCategories = [
 //      `cardLogoHeights` below.
 //   4. (Optional) Logo already light-on-dark? Set `logoIsLightOnDark: true` in the data file.
 export const caseStudyOrder: string[] = [
+	'mcregem',
 	'ibt-systems',
 	'acte-technology',
 	'wiifor',
@@ -29,10 +30,9 @@ export const caseStudyOrder: string[] = [
 	'kiotera',
 	'onedata',
 	'lumen',
-	'seymour-ag-instruments',
 	// Page 1 above is curated, not newest-first: a study joins it only when picked
 	// for a slot, and the card it replaces moves down here. Below runs newest-first.
-	'mcregem',
+	'seymour-ag-instruments',
 	'cuba-iot-platform',
 	'solandtec',
 	'tjk-solutions',
