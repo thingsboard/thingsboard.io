@@ -17,9 +17,7 @@ export const caseStudyCategories = [
 // Adding a case study?
 //   1. Drop a {slug}.ts data file in this folder (export const data: CaseStudyData = …).
 //   2. Add the slug to this array in the position you want it displayed.
-//   3. (Optional) If the card needs a custom logo height, add an entry to
-//      `cardLogoHeights` below.
-//   4. (Optional) Logo already light-on-dark? Set `logoIsLightOnDark: true` in the data file.
+//   3. (Optional) Logo already light-on-dark? Set `logoIsLightOnDark: true` in the data file.
 export const caseStudyOrder: string[] = [
 	'mcregem',
 	'ibt-systems',
@@ -65,30 +63,6 @@ export const caseStudyOrder: string[] = [
 	'iona',
 ];
 
-// Card-only logo height overrides. The hero on the detail page may want a
-// different intrinsic size than the catalog card, so we keep the card override
-// here rather than on the data itself. Sizing is per surface; the logo's
-// treatment (`logoIsLightOnDark`) spans surfaces, so that one lives on the data.
-const cardLogoHeights: Record<string, number> = {
-	ariot: 75,
-	iioote: 35,
-	xtelia: 35,
-	comet: 42,
-	awake: 35,
-	't-mobile-cz': 87,
-	e2cbms: 87,
-	circutor: 42,
-	mdeg: 87,
-	tps: 87,
-	tektelic: 56,
-	mcregem: 87,
-	lumen: 87,
-	'acte-technology': 75,
-	'super-bock': 75,
-	crai: 75,
-	wiifor: 75,
-};
-
 // ── Auto-discovered case-study data ───────────────────────────────────────────
 // Every {slug}.ts file in this folder exports `const data: CaseStudyData`.
 // Vite's import.meta.glob pulls them in at build time; we look them up by slug.
@@ -132,7 +106,6 @@ function toCard(d: CaseStudyData): CaseStudyCard {
 		description: d.description,
 		logo: d.hero.logo,
 		logoAlt: d.hero.logoAlt,
-		logoHeight: cardLogoHeights[d.pageSlug],
 		logoIsLightOnDark: d.logoIsLightOnDark,
 		logoColour: d.logoColour,
 		backgroundImage: d.hero.backgroundImage,

@@ -166,7 +166,6 @@ export interface CaseStudyCard {
 	description: string;
 	logo: string;
 	logoAlt: string;
-	logoHeight?: number;
 	/** See CaseStudyData.logoIsLightOnDark. */
 	logoIsLightOnDark?: boolean;
 	/** See CaseStudyData.logoColour. */
