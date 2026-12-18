@@ -17,7 +17,7 @@ export const data: CaseStudyData = {
 	description:
 		'See how McRegEm built remote device management on ThingsBoard for 13,000+ devices, with zero-touch onboarding and 70% less configuration time per device.',
 	pageSlug: 'mcregem',
-	breadcrumb: 'McRegEm: Smart Infrastructure',
+	breadcrumb: 'McRegEm — Smart Infrastructure',
 	categories: ['Smart infrastructure'],
 	logoIsLightOnDark: true,
 

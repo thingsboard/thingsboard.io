@@ -28,7 +28,6 @@ export interface PowerBlock {
 }
 
 export interface PowerModule {
-	label: string;
 	title: string;
 	text: string;
 }
@@ -49,7 +48,6 @@ export interface PowerSubsection {
 export interface HelpImage {
 	src: string;
 	alt: string;
-	title?: string;
 	/** A larger picture to open on click instead of this one, for a card cut from a screenshot. */
 	opens?: string;
 }
@@ -115,7 +113,7 @@ export interface CaseStudyData {
 		heading?: string;
 		intro?: string[];
 		modules?: PowerModule[];
-		blocks: PowerBlock[];
+		blocks?: PowerBlock[];
 		sections?: PowerSubsection[];
 	};
 

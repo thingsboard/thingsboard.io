@@ -20,7 +20,7 @@ interface ImageItem {
 	caption?: string;
 	/** Restrict to a subset of products. */
 	products?: Products[];
-	/** A larger picture to open instead, for a thumb cut out of it. Same path rules as `src`, light theme only. */
+	/** A larger picture to open instead, for a thumb cut out of it: a raster file under `/src/assets/`, light theme only. */
 	opens?: string;
 }
 
@@ -30,14 +30,16 @@ interface Props {
 	product?: Products;
 	/** When `true` and only one image is supplied, render as a thumb card instead of inline. */
 	cardMode?: boolean;
-	/** Width of the image shown on the page, for a slot wider than a docs column. */
+	/** Width the image shown on the page is resized to. Files under `/src/assets/` only. */
 	thumbWidth?: number;
+	/** No outer margin and a block-level thumb, for a slot its parent lays out. Single images only. */
+	flush?: boolean;
 }
 
 // No hoisted <script> here: Astro can drop it when the component renders inside a
 // conditional slot (e.g. <ShowFor>). Lightbox init is loaded globally instead —
 // see config/integrations/image-gallery-lightbox.ts.
-const { images, product, cardMode = false, thumbWidth = 800 } = Astro.props;
+const { images, product, cardMode = false, thumbWidth = 800, flush = false } = Astro.props;
 
 const productSuffix: Record<Products, string> = {
 	[Products.CE]: 'ce',
@@ -145,13 +147,12 @@ const isFirstContentImage = filteredImages.length > 0 && claimFirstContentImage(
 async function resolveOpens(opens: string | undefined) {
 	if (!opens) return undefined;
 	const load = rasterLoaders[opens];
-	if (!load) return { src: resolveToCdn(opens), width: undefined, height: undefined, isCdn: true };
+	if (!load) throw new Error(`ImageGallery: "opens" must be a raster file under /src/assets/, got "${opens}"`);
 	const full = await getImage({ src: await load(), format: 'webp', quality: 90 });
 	return {
 		src: full.src,
 		width: full.attributes.width as number | undefined,
 		height: full.attributes.height as number | undefined,
-		isCdn: false,
 	};
 }
 
@@ -165,6 +166,7 @@ const processed = await Promise.all(
 
 		// SVGs skip raster processing. If they contain `<a>`, inline them so anchors stay clickable.
 		if (lightSvgUrl) {
+			if (opens) throw new Error(`ImageGallery: "opens" is not supported on an SVG thumb ("${src}")`);
 			const darkSrc = hasDark ? (svgUrls[darkPath] ?? lightSvgUrl) : lightSvgUrl;
 			const [lightSize, darkSize] = await Promise.all([
 				svgDimensions(lightPath),
@@ -298,7 +300,6 @@ function lightboxTarget(img: (typeof processed)[number]) {
 			href: img.opened.src,
 			'data-pswp-width': img.opened.width ?? PSWP_PLACEHOLDER_WIDTH,
 			'data-pswp-height': img.opened.height ?? PSWP_PLACEHOLDER_HEIGHT,
-			'data-pswp-cdn': img.opened.isCdn ? 'true' : undefined,
 			'data-pswp-detached': 'true',
 		};
 	}
@@ -319,7 +320,7 @@ const thumbLoading = (i: number) => (i === 0 && isFirstContentImage ? 'eager' : 
 const useCardMode = cardMode && isSingle;
 ---
 
-<div class="image-gallery">
+<div class:list={['image-gallery', { 'image-gallery--flush': flush }]}>
 	<PhotoSwipeStyles />
 	{
 		isSingle && !useCardMode ? (
@@ -340,7 +341,7 @@ const useCardMode = cardMode && isSingle;
 						<Fragment set:html={processed[0].interactiveSvg} />
 					</div>
 				) : (
-					/* `src` = 800px thumb (bandwidth); `href` + `data-pswp-*` point
+					/* `src` = the resized thumb (bandwidth); `href` + `data-pswp-*` point
 					   at the full asset so the lightbox shows it at full quality. */
 					<a
 						class="gallery-thumb single-thumb"
@@ -413,6 +414,10 @@ const useCardMode = cardMode && isSingle;
 		margin: 1.5rem 0;
 	}
 
+	.image-gallery--flush {
+		margin: 0;
+	}
+
 	.gallery-grid {
 		display: grid;
 		grid-template-columns: repeat(3, 1fr);
@@ -465,6 +470,10 @@ const useCardMode = cardMode && isSingle;
 		margin: 0;
 		cursor: zoom-in;
 		max-width: 100%;
+	}
+
+	.image-gallery--flush .single-thumb {
+		display: block;
 	}
 
 	.single-thumb img {
@@ -591,6 +600,10 @@ const useCardMode = cardMode && isSingle;
 
 		.image-gallery {
 			max-width: 100%;
+		}
+
+		.image-gallery--flush .gallery-thumb {
+			margin: 0;
 		}
 
 		/* Release the 115px crop window. */
