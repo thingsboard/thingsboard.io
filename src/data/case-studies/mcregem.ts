@@ -1,6 +1,7 @@
 import type { CaseStudyData } from './types';
 
 const LOGO = '/images/case-studies/mcregem/mcregem-logo-white.webp';
+const LOGO_COLOUR = '/images/case-studies/mcregem/mcregem-logo.webp';
 const IMG = '/src/assets/images/case-studies/mcregem/';
 
 const SHOTS = {
@@ -137,7 +138,7 @@ export const data: CaseStudyData = {
 	},
 
 	contact: {
-		companyLogo: LOGO,
+		companyLogo: LOGO_COLOUR,
 		companyLogoAlt: 'McRegEm logo',
 		companyLogoWidth: 400,
 		companyLogoHeight: 245,
