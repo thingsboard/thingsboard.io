@@ -76,7 +76,7 @@ export const data: CaseStudyData = {
 			},
 			{
 				title: 'Telemetry and remote control',
-				text: 'Data ingestion, conversion and <a href="/docs/paas/user-guide/rule-engine/">rule processing</a> support telemetry collection, event handling and device-specific commands. Operators monitor equipment status and remotely actuate <a href="/docs/pe/user-guide/command-and-control/">inputs and outputs</a> through dedicated dashboard functions.',
+				text: 'Data ingestion, conversion and <a href="/docs/pe/user-guide/rule-engine/">rule processing</a> support telemetry collection, event handling and device-specific commands. Operators monitor equipment status and remotely actuate <a href="/docs/pe/user-guide/command-and-control/">inputs and outputs</a> through dedicated dashboard functions.',
 				image: SHOTS.telemetry,
 				imageAlt: 'Device dashboard showing connectivity, power status, alarms and telemetry',
 				zoom: true,
