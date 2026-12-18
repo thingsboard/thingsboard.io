@@ -20,6 +20,8 @@ interface ImageItem {
 	caption?: string;
 	/** Restrict to a subset of products. */
 	products?: Products[];
+	/** A larger picture to open instead, for a thumb cut out of it. Same path rules as `src`, light theme only. */
+	opens?: string;
 }
 
 interface Props {
@@ -28,12 +30,14 @@ interface Props {
 	product?: Products;
 	/** When `true` and only one image is supplied, render as a thumb card instead of inline. */
 	cardMode?: boolean;
+	/** Width of the image shown on the page, for a slot wider than a docs column. */
+	thumbWidth?: number;
 }
 
 // No hoisted <script> here: Astro can drop it when the component renders inside a
 // conditional slot (e.g. <ShowFor>). Lightbox init is loaded globally instead —
 // see config/integrations/image-gallery-lightbox.ts.
-const { images, product, cardMode = false } = Astro.props;
+const { images, product, cardMode = false, thumbWidth = 800 } = Astro.props;
 
 const productSuffix: Record<Products, string> = {
 	[Products.CE]: 'ce',
@@ -137,9 +141,23 @@ const filteredImages = product
 // Claimed before the first `await`: galleries start in page order but finish in any order.
 const isFirstContentImage = filteredImages.length > 0 && claimFirstContentImage(Astro.locals);
 
-// thumb = 800px WebP @ q80 (grid + single-mode src). full = original WebP @ q90 (lightbox).
+// The picture a thumb opens when it is not the thumb's own full-size file.
+async function resolveOpens(opens: string | undefined) {
+	if (!opens) return undefined;
+	const load = rasterLoaders[opens];
+	if (!load) return { src: resolveToCdn(opens), width: undefined, height: undefined, isCdn: true };
+	const full = await getImage({ src: await load(), format: 'webp', quality: 90 });
+	return {
+		src: full.src,
+		width: full.attributes.width as number | undefined,
+		height: full.attributes.height as number | undefined,
+		isCdn: false,
+	};
+}
+
+// thumb = `thumbWidth` WebP @ q80 (grid + single-mode src). full = original WebP @ q90 (lightbox).
 const processed = await Promise.all(
-	filteredImages.map(async ({ src, alt, caption }) => {
+	filteredImages.map(async ({ src, alt, caption, opens }) => {
 		const { lightPath, darkPath } = resolvePaths(src);
 		const hasDark = darkPath !== lightPath;
 
@@ -169,8 +187,11 @@ const processed = await Promise.all(
 				hasDark,
 				interactiveSvg,
 				isCdn: false,
+				opened: undefined,
 			};
 		}
+
+		const opened = await resolveOpens(opens);
 
 		const loadLight = rasterLoaders[lightPath];
 		if (!loadLight) {
@@ -190,6 +211,7 @@ const processed = await Promise.all(
 				hasDark,
 				interactiveSvg: undefined as string | undefined,
 				isCdn: true,
+				opened,
 			};
 		}
 
@@ -218,12 +240,13 @@ const processed = await Promise.all(
 				hasDark,
 				interactiveSvg: undefined,
 				isCdn: false,
+				opened,
 			};
 		}
 
 		const thumb = await getImage({
 			src: lightImage,
-			width: 800,
+			width: thumbWidth,
 			format: 'webp',
 			quality: 80,
 		});
@@ -238,7 +261,7 @@ const processed = await Promise.all(
 			const darkImage = await loadDark();
 			const darkThumb = await getImage({
 				src: darkImage,
-				width: 800,
+				width: thumbWidth,
 				format: 'webp',
 				quality: 80,
 			});
@@ -263,9 +286,32 @@ const processed = await Promise.all(
 			hasDark,
 			interactiveSvg: undefined as string | undefined,
 			isCdn: false,
+			opened,
 		};
 	})
 );
+
+// What a thumb's link opens: its own full-size file, or the picture named in `opens`.
+function lightboxTarget(img: (typeof processed)[number]) {
+	if (img.opened) {
+		return {
+			href: img.opened.src,
+			'data-pswp-width': img.opened.width ?? PSWP_PLACEHOLDER_WIDTH,
+			'data-pswp-height': img.opened.height ?? PSWP_PLACEHOLDER_HEIGHT,
+			'data-pswp-cdn': img.opened.isCdn ? 'true' : undefined,
+			'data-pswp-detached': 'true',
+		};
+	}
+	return {
+		href: img.fullSrc,
+		'data-pswp-width': img.fullWidth ?? PSWP_PLACEHOLDER_WIDTH,
+		'data-pswp-height': img.fullHeight ?? PSWP_PLACEHOLDER_HEIGHT,
+		'data-pswp-src-dark': img.hasDark ? img.darkFullSrc : undefined,
+		'data-pswp-width-dark': img.hasDark ? img.darkFullWidth : undefined,
+		'data-pswp-height-dark': img.hasDark ? img.darkFullHeight : undefined,
+		'data-pswp-cdn': img.isCdn ? 'true' : undefined,
+	};
+}
 
 const isSingle = processed.length === 1;
 
@@ -298,13 +344,7 @@ const useCardMode = cardMode && isSingle;
 					   at the full asset so the lightbox shows it at full quality. */
 					<a
 						class="gallery-thumb single-thumb"
-						href={processed[0].fullSrc}
-						data-pswp-width={processed[0].fullWidth ?? PSWP_PLACEHOLDER_WIDTH}
-						data-pswp-height={processed[0].fullHeight ?? PSWP_PLACEHOLDER_HEIGHT}
-						data-pswp-src-dark={processed[0].hasDark ? processed[0].darkFullSrc : undefined}
-						data-pswp-width-dark={processed[0].hasDark ? processed[0].darkFullWidth : undefined}
-						data-pswp-height-dark={processed[0].hasDark ? processed[0].darkFullHeight : undefined}
-						data-pswp-cdn={processed[0].isCdn ? 'true' : undefined}
+						{...lightboxTarget(processed[0])}
 						data-caption={processed[0].caption}
 						aria-label={`View: ${processed[0].alt}`}
 					>
@@ -336,13 +376,7 @@ const useCardMode = cardMode && isSingle;
 				{processed.map((img, i) => (
 					<a
 						class="gallery-thumb"
-						href={img.fullSrc}
-						data-pswp-width={img.fullWidth ?? PSWP_PLACEHOLDER_WIDTH}
-						data-pswp-height={img.fullHeight ?? PSWP_PLACEHOLDER_HEIGHT}
-						data-pswp-src-dark={img.hasDark ? img.darkFullSrc : undefined}
-						data-pswp-width-dark={img.hasDark ? img.darkFullWidth : undefined}
-						data-pswp-height-dark={img.hasDark ? img.darkFullHeight : undefined}
-						data-pswp-cdn={img.isCdn ? 'true' : undefined}
+						{...lightboxTarget(img)}
 						data-caption={img.caption}
 						aria-label={`View: ${img.alt}`}
 					>

@@ -17,6 +17,8 @@ function getVisibleImg(anchor: HTMLElement): HTMLImageElement | null {
 }
 
 function syncCdnAnchorDims(anchor: HTMLElement) {
+	// A detached thumb is not the picture its link opens, so its size says nothing.
+	if (anchor.dataset.pswpDetached === 'true') return;
 	const img = getVisibleImg(anchor);
 	if (!img) return;
 	const apply = () => {
@@ -221,7 +223,7 @@ function init() {
 		}
 
 		// Backup if init's load listener hasn't fired yet (fast click).
-		if (el.dataset.pswpCdn === 'true') {
+		if (el.dataset.pswpCdn === 'true' && el.dataset.pswpDetached !== 'true') {
 			const img = getVisibleImg(el);
 			if (img?.naturalWidth && img.naturalHeight) {
 				// w/h too: PhotoSwipe reads the legacy pair first (see the dark size above).
