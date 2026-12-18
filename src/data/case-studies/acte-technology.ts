@@ -8,7 +8,7 @@ export const data: CaseStudyData = {
 	pageSlug: 'acte-technology',
 	breadcrumb: 'ACTE Technology — Industrial Control System',
 	categories: ['Industry 4.0'],
-	logoColour: '/images/case-studies/colour-logos/acte-technology.webp',
+	logoColor: '/images/case-studies/color-logos/acte-technology.webp',
 
 	hero: {
 		category: 'INDUSTRIAL CONTROL SYSTEM',

@@ -8,7 +8,7 @@ export const data: CaseStudyData = {
 	pageSlug: 'oneserve',
 	breadcrumb: 'Oneserve — Facility Management',
 	categories: ['Facility management'],
-	logoColour: '/images/case-studies/colour-logos/oneserve.webp',
+	logoColor: '/images/case-studies/color-logos/oneserve.webp',
 
 	hero: {
 		category: 'FACILITY MANAGEMENT',

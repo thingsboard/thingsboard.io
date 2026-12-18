@@ -8,7 +8,7 @@ export const data: CaseStudyData = {
 	pageSlug: 'suessco',
 	breadcrumb: 'SuessCo — Facility Management',
 	categories: ['Facility management'],
-	logoColour: '/images/case-studies/colour-logos/suessco.webp',
+	logoColor: '/images/case-studies/color-logos/suessco.webp',
 
 	hero: {
 		category: 'FACILITY MANAGEMENT',

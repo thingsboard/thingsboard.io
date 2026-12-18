@@ -8,7 +8,7 @@ export const data: CaseStudyData = {
 	pageSlug: 'mdeg',
 	breadcrumb: 'mdeg GmbH — Smart IoT Solutions',
 	categories: ['Smart IoT solution'],
-	logoColour: '/images/case-studies/colour-logos/mdeg.webp',
+	logoColor: '/images/case-studies/color-logos/mdeg.webp',
 
 	hero: {
 		category: 'SMART IOT SOLUTIONS',

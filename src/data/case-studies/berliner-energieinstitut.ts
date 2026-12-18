@@ -8,7 +8,7 @@ export const data: CaseStudyData = {
 	pageSlug: 'berliner-energieinstitut',
 	breadcrumb: 'Berliner Energieinstitut — Smart Energy',
 	categories: ['Smart energy'],
-	logoColour: '/images/case-studies/colour-logos/berliner-energieinstitut.svg',
+	logoColor: '/images/case-studies/color-logos/berliner-energieinstitut.svg',
 
 	hero: {
 		category: 'SMART ENERGY',

@@ -8,7 +8,7 @@ export const data: CaseStudyData = {
 	pageSlug: 'comet',
 	breadcrumb: 'co.met GmbH — Smart Energy',
 	categories: ['Smart energy'],
-	logoColour: '/images/case-studies/colour-logos/comet.svg',
+	logoColor: '/images/case-studies/color-logos/comet.svg',
 
 	hero: {
 		category: 'SMART ENERGY',

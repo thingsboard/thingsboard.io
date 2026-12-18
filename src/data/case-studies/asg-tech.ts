@@ -8,7 +8,7 @@ export const data: CaseStudyData = {
 	pageSlug: 'asg-tech',
 	breadcrumb: 'ASG Tech — Smart IoT Solutions',
 	categories: ['Smart IoT solution'],
-	logoColour: '/images/case-studies/colour-logos/asg-tech.svg',
+	logoColor: '/images/case-studies/color-logos/asg-tech.svg',
 
 	hero: {
 		category: 'SMART IOT SOLUTIONS',

@@ -8,7 +8,7 @@ export const data: CaseStudyData = {
 	pageSlug: 'tektelic',
 	breadcrumb: 'TEKTELIC — Telecom',
 	categories: ['Telecom'],
-	logoColour: '/images/case-studies/colour-logos/tektelic.webp',
+	logoColor: '/images/case-studies/color-logos/tektelic.webp',
 
 	hero: {
 		category: 'TELECOM',

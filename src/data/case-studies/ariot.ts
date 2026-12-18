@@ -8,7 +8,7 @@ export const data: CaseStudyData = {
 	pageSlug: 'ariot',
 	breadcrumb: 'Medline Adana Hospital — Healthcare',
 	categories: ['Cold chain monitoring'],
-	logoColour: '/images/case-studies/colour-logos/ariot.webp',
+	logoColor: '/images/case-studies/color-logos/ariot.webp',
 
 	hero: {
 		category: 'HEALTHCARE',

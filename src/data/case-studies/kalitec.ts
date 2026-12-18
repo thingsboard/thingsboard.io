@@ -8,7 +8,7 @@ export const data: CaseStudyData = {
 	pageSlug: 'kalitec',
 	breadcrumb: 'Kalitec — Smart Infrastructure',
 	categories: ['Smart infrastructure'],
-	logoColour: '/images/case-studies/colour-logos/kalitec.webp',
+	logoColor: '/images/case-studies/color-logos/kalitec.webp',
 
 	hero: {
 		category: 'SMART INFRASTRUCTURE',

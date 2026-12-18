@@ -8,7 +8,7 @@ export const data: CaseStudyData = {
 	pageSlug: 'obb-infra',
 	breadcrumb: 'ÖBB-Infrastruktur AG — Smart Infrastructure',
 	categories: ['Smart infrastructure'],
-	logoColour: '/images/case-studies/colour-logos/obb-infra.webp',
+	logoColor: '/images/case-studies/color-logos/obb-infra.webp',
 
 	hero: {
 		category: 'SMART INFRASTRUCTURE',

@@ -8,7 +8,7 @@ export const data: CaseStudyData = {
 	pageSlug: 'circutor',
 	breadcrumb: 'Circutor — Smart Energy',
 	categories: ['Smart energy'],
-	logoColour: '/images/case-studies/colour-logos/circutor.webp',
+	logoColor: '/images/case-studies/color-logos/circutor.webp',
 
 	hero: {
 		category: 'SMART ENERGY',

@@ -83,8 +83,8 @@ export interface CaseStudyData {
 	 * white-flatten logos (catalog card, contact CTA) render it as-is instead.
 	 */
 	logoIsLightOnDark?: boolean;
-	/** The logo in the company's own colours. The catalog card and contact CTA show it on a white plate. */
-	logoColour?: string;
+	/** The logo in the company's own colours. The catalog card and contact CTA show it on a light plate, in place of the white one. */
+	logoColor?: string;
 
 	hero: {
 		category: string;
@@ -168,7 +168,7 @@ export interface CaseStudyCard {
 	logoAlt: string;
 	/** See CaseStudyData.logoIsLightOnDark. */
 	logoIsLightOnDark?: boolean;
-	/** See CaseStudyData.logoColour. */
-	logoColour?: string;
+	/** See CaseStudyData.logoColor. */
+	logoColor?: string;
 	backgroundImage: string;
 }

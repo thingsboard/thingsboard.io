@@ -18,6 +18,8 @@ export const caseStudyCategories = [
 //   1. Drop a {slug}.ts data file in this folder (export const data: CaseStudyData = …).
 //   2. Add the slug to this array in the position you want it displayed.
 //   3. (Optional) Logo already light-on-dark? Set `logoIsLightOnDark: true` in the data file.
+//   4. (Optional) Colour logo? Put it in public/images/case-studies/color-logos/ and set `logoColor`;
+//      without it the card and the contact block show the white logo on a dark plate.
 export const caseStudyOrder: string[] = [
 	'mcregem',
 	'ibt-systems',
@@ -107,7 +109,7 @@ function toCard(d: CaseStudyData): CaseStudyCard {
 		logo: d.hero.logo,
 		logoAlt: d.hero.logoAlt,
 		logoIsLightOnDark: d.logoIsLightOnDark,
-		logoColour: d.logoColour,
+		logoColor: d.logoColor,
 		backgroundImage: d.hero.backgroundImage,
 	};
 }

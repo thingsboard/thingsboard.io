@@ -18,8 +18,7 @@ export const data: CaseStudyData = {
 	pageSlug: 'mcregem',
 	breadcrumb: 'McRegEm — Smart Infrastructure',
 	categories: ['Smart infrastructure'],
-	logoColour: '/images/case-studies/colour-logos/mcregem.webp',
-	logoIsLightOnDark: true,
+	logoColor: '/images/case-studies/color-logos/mcregem.webp',
 
 	hero: {
 		category: 'SMART INFRASTRUCTURE',

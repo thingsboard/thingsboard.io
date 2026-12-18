@@ -8,7 +8,7 @@ export const data: CaseStudyData = {
 	pageSlug: 'e2cbms',
 	breadcrumb: 'Environmental Energy Controls — Smart Energy',
 	categories: ['Smart energy'],
-	logoColour: '/images/case-studies/colour-logos/e2cbms.webp',
+	logoColor: '/images/case-studies/color-logos/e2cbms.webp',
 
 	hero: {
 		category: 'SMART ENERGY',

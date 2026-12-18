@@ -8,7 +8,7 @@ export const data: CaseStudyData = {
 	pageSlug: 'wiifor',
 	breadcrumb: 'Wiifor — Smart IoT Solutions',
 	categories: ['Smart IoT solution'],
-	logoColour: '/images/case-studies/colour-logos/wiifor.webp',
+	logoColor: '/images/case-studies/color-logos/wiifor.webp',
 
 	hero: {
 		category: 'SMART IOT SOLUTIONS',

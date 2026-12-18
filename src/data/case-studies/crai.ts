@@ -8,7 +8,7 @@ export const data: CaseStudyData = {
 	pageSlug: 'crai',
 	breadcrumb: 'IoT in industrial automation — Industrial Automation',
 	categories: ['Industry 4.0'],
-	logoColour: '/images/case-studies/colour-logos/crai.webp',
+	logoColor: '/images/case-studies/color-logos/crai.webp',
 
 	hero: {
 		category: 'INDUSTRIAL AUTOMATION',

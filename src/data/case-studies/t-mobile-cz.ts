@@ -8,7 +8,7 @@ export const data: CaseStudyData = {
 	pageSlug: 't-mobile-cz',
 	breadcrumb: 'T-Mobile Czech Republic — Telecom',
 	categories: ['Telecom'],
-	logoColour: '/images/case-studies/colour-logos/t-mobile-cz.svg',
+	logoColor: '/images/case-studies/color-logos/t-mobile-cz.svg',
 
 	hero: {
 		category: 'TELECOM',

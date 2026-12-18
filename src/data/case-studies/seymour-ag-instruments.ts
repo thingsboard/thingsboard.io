@@ -9,7 +9,7 @@ export const data: CaseStudyData = {
 	pageSlug: 'seymour-ag-instruments',
 	breadcrumb: 'Seymour Ag Instruments — Smart Agriculture',
 	categories: ['Smart agriculture'],
-	logoColour: '/images/case-studies/colour-logos/seymour-ag-instruments.webp',
+	logoColor: '/images/case-studies/color-logos/seymour-ag-instruments.webp',
 
 	hero: {
 		category: 'SMART AGRICULTURE',

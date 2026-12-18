@@ -8,7 +8,7 @@ export const data: CaseStudyData = {
 	pageSlug: 'awake',
 	breadcrumb: 'Awake — Smart City',
 	categories: ['Smart city'],
-	logoColour: '/images/case-studies/colour-logos/awake.svg',
+	logoColor: '/images/case-studies/color-logos/awake.svg',
 
 	hero: {
 		category: 'SMART CITY',

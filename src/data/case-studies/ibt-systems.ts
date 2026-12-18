@@ -8,7 +8,7 @@ export const data: CaseStudyData = {
 	pageSlug: 'ibt-systems',
 	breadcrumb: 'IBT Systems — Precision Livestock Farming',
 	categories: ['Smart agriculture'],
-	logoColour: '/images/case-studies/colour-logos/ibt-systems.webp',
+	logoColor: '/images/case-studies/color-logos/ibt-systems.webp',
 
 	hero: {
 		category: 'PRECISION LIVESTOCK FARMING',

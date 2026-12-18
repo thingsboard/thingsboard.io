@@ -8,7 +8,7 @@ export const data: CaseStudyData = {
 	pageSlug: 'oxi',
 	breadcrumb: 'OXI TRADE — Smart Energy',
 	categories: ['Smart energy'],
-	logoColour: '/images/case-studies/colour-logos/oxi.svg',
+	logoColor: '/images/case-studies/color-logos/oxi.svg',
 
 	hero: {
 		category: 'SMART ENERGY',
