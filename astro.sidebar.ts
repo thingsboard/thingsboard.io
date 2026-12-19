@@ -473,6 +473,7 @@ const installationItems = (prefix: string) => {
 							`${prefix}/installation/register-community-grant`,
 							`${prefix}/installation/upgrade-from-ce`,
 							`${prefix}/installation/upgrade-instructions/docker-legacy-image-migration`,
+							`${prefix}/installation/upgrade-instructions/move-to-new-server`,
 						],
 					},
 				]
