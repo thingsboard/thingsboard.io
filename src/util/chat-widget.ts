@@ -57,13 +57,17 @@ function whenChatLoaded(): Promise<YourGptApi> {
 /** Settles once the bot's bundle has run or failed; a failed one is added again by the next `whenChatUp`. */
 function watchBundle(tag: HTMLScriptElement): Promise<void> {
 	return new Promise((done, fail) => {
-		tag.onload = () => done();
-		tag.onerror = () => {
-			failedSrc = tag.src;
-			tag.remove();
-			bundle = undefined;
-			fail(new Error('YourGPT bundle failed to load'));
-		};
+		tag.addEventListener('load', () => done(), { once: true });
+		tag.addEventListener(
+			'error',
+			() => {
+				failedSrc = tag.src;
+				tag.remove();
+				bundle = undefined;
+				fail(new Error('YourGPT bundle failed to load'));
+			},
+			{ once: true }
+		);
 	});
 }
 
@@ -80,13 +84,19 @@ function refetchBundle(): Promise<void> {
 
 /**
  * Resolves once the bot has booted, rejects if its bundle failed or it has not booted within 15s of the bundle
- * running (the bot's own requests were blocked). The bundle's download (~700 KB) has no limit: the launcher shows
- * it loading. A `widget:open` queued before the boot is replayed and then overwritten by the bot's own initial
- * state, closed, so commands wait for this. Polled: the boot has no event to wait on.
+ * running (the bot's own requests were blocked). A download still running after 60s is reported too, and the next
+ * call waits on the same download: fetching it again could run the bundle twice. A `widget:open` queued before the
+ * boot is replayed and then overwritten by the bot's own initial state, closed, so commands wait for this. Polled:
+ * the boot has no event to wait on.
  */
 function whenChatUp(): Promise<YourGptApi> {
 	up ??= whenChatLoaded()
-		.then(() => (bundle ??= refetchBundle()))
+		.then(() =>
+			Promise.race([
+				(bundle ??= refetchBundle()),
+				new Promise<never>((_, reject) => setTimeout(() => reject(new Error('YourGPT bundle still loading')), 60_000)),
+			])
+		)
 		.then(
 			() =>
 				new Promise<YourGptApi>((resolve, reject) => {
