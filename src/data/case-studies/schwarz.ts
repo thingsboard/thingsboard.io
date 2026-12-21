@@ -133,7 +133,7 @@ export const data: CaseStudyData = {
 				],
 				images: [
 					{ src: 'https://img.thingsboard.io/case-studies/maps-widgets.webp', alt: 'ThingsBoard maps widgets' },
-					{ src: 'https://img.thingsboard.io/case-studies/scalable-2.webp', alt: 'ThingsBoard widget' },
+					{ src: 'https://img.thingsboard.io/case-studies/scalable-2.webp', alt: 'ThingsBoard supermarkets map widget' },
 				],
 			},
 		],
