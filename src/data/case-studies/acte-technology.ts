@@ -17,7 +17,7 @@ export const data: CaseStudyData = {
 			'ACTE Technology, headquartered across Vietnam and Singapore, specializes in Industrial Control, Building Automation, SCADA, IIoT, and Electronics, delivering end-to-end solutions that help clients control, monitor, automate, and optimize operations while meeting compliance requirements. With flexible usability of most hardware devices (e.g. Schneider), ACTE works across a broad range of devices and platforms.',
 			'With over 10 years of experience, the company has served 30+ clients and delivered 100+ projects within the datacenter, electronics, oil & gas, and industrial industries, backed by strategic partnerships with ThingsBoard and Proxmox.',
 		],
-		logo: '/images/case-studies/acte-technology-logo.png',
+		logo: '/images/case-studies/acte-technology-logo.svg',
 		logoAlt: 'ACTE Technology logo',
 		logoWidth: 85,
 		logoHeight: 79,
@@ -155,7 +155,7 @@ export const data: CaseStudyData = {
 	},
 
 	contact: {
-		companyLogo: '/images/case-studies/acte-technology-logo.png',
+		companyLogo: '/images/case-studies/acte-technology-logo.svg',
 		companyLogoAlt: 'ACTE Technology logo',
 		companyLogoWidth: 85,
 		companyLogoHeight: 79,
