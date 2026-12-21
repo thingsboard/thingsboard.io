@@ -28,6 +28,8 @@ const live: YourGptApi = {
 
 let loaded: Promise<YourGptApi> | undefined;
 let up: Promise<YourGptApi> | undefined;
+let failedSrc = '';
+let bundle: Promise<void> | undefined;
 
 /** Loads their loader on first call. Its queue is up from then: listeners added now hear the boot. */
 function whenChatLoaded(): Promise<YourGptApi> {
@@ -37,7 +39,11 @@ function whenChatLoaded(): Promise<YourGptApi> {
 		script.src = 'https://widget.yourgpt.ai/script.js';
 		// Their loader finds its own tag by this id.
 		script.id = SCRIPT_ID;
-		script.addEventListener('load', () => resolve(live));
+		script.addEventListener('load', () => {
+			const tag = document.querySelector<HTMLScriptElement>('script[src*="/chatbot.js"]');
+			bundle = tag ? watchBundle(tag) : Promise.resolve();
+			resolve(live);
+		});
 		script.addEventListener('error', () => {
 			script.remove();
 			loaded = up = undefined;
@@ -48,28 +54,67 @@ function whenChatLoaded(): Promise<YourGptApi> {
 	return loaded;
 }
 
+/** Settles once the bot's bundle has run or failed; a failed one is added again by the next `whenChatUp`. */
+function watchBundle(tag: HTMLScriptElement): Promise<void> {
+	return new Promise((done, fail) => {
+		tag.addEventListener('load', () => done(), { once: true });
+		tag.addEventListener(
+			'error',
+			() => {
+				failedSrc = tag.src;
+				tag.remove();
+				bundle = undefined;
+				fail(new Error('YourGPT bundle failed to load'));
+			},
+			{ once: true }
+		);
+	});
+}
+
+/** Under another URL: the browser keeps a failed module failed under its own, and their loader runs once. */
+function refetchBundle(): Promise<void> {
+	const url = new URL(failedSrc);
+	url.searchParams.set('retry', String(Date.now()));
+	const tag = document.createElement('script');
+	tag.type = 'module';
+	tag.src = url.href;
+	document.head.appendChild(tag);
+	return watchBundle(tag);
+}
+
 /**
- * Resolves once the bot has booted, rejects if it has not within 15s (their loader ran, the bot's own requests
- * were blocked). A `widget:open` queued before the boot is replayed and then overwritten by the bot's own
- * initial state, closed, so commands wait for this. Polled: the boot has no event to wait on.
+ * Resolves once the bot has booted, rejects if its bundle failed or it has not booted within 15s of the bundle
+ * running (the bot's own requests were blocked). A download still running after 60s is reported too, and the next
+ * call waits on the same download: fetching it again could run the bundle twice. A `widget:open` queued before the
+ * boot is replayed and then overwritten by the bot's own initial state, closed, so commands wait for this. Polled:
+ * the boot has no event to wait on.
  */
 function whenChatUp(): Promise<YourGptApi> {
-	up ??= whenChatLoaded().then(
-		(api) =>
-			new Promise((resolve, reject) => {
-				// Their root element exists before the boot; the rendered bot's own root does not.
-				const booted = () => !Array.isArray(window.$yourgptChatbot?.q) && document.querySelector('.yourgptChatbotRoot');
-				const check = (tries: number) => {
-					if (booted()) return resolve(api);
-					if (tries <= 0) {
-						up = undefined;
-						return reject(new Error('YourGPT widget did not boot'));
-					}
-					setTimeout(() => check(tries - 1), 100);
-				};
-				check(150);
-			})
-	);
+	up ??= whenChatLoaded()
+		.then(() =>
+			Promise.race([
+				(bundle ??= refetchBundle()),
+				new Promise<never>((_, reject) => setTimeout(() => reject(new Error('YourGPT bundle still loading')), 60_000)),
+			])
+		)
+		.then(
+			() =>
+				new Promise<YourGptApi>((resolve, reject) => {
+					// Their root element exists before the boot; the rendered bot's own root does not.
+					const booted = () =>
+						!Array.isArray(window.$yourgptChatbot?.q) && document.querySelector('.yourgptChatbotRoot');
+					const check = (tries: number) => {
+						if (booted()) return resolve(live);
+						if (tries <= 0) return reject(new Error('YourGPT widget did not boot'));
+						setTimeout(() => check(tries - 1), 100);
+					};
+					check(150);
+				})
+		)
+		.catch((error) => {
+			up = undefined;
+			throw error;
+		});
 	return up;
 }
 
