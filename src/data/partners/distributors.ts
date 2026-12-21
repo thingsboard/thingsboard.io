@@ -347,7 +347,7 @@ export const DISTRIBUTORS: Distributor[] = [
 		website: "masterchips.be",
 	},
 	{
-		name: "McRegem Srl",
+		name: "McRegEm Srl",
 		regions: ["Europe"],
 		countries: ["Italy"],
 		email: "info@mcregem.com",
