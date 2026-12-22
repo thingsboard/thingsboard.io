@@ -7,10 +7,8 @@
  * Starlight's <Steps> then receives no child elements and throws:
  *   "The `<Steps>` component expects its content to be a single ordered list
  *    (`<ol>`) but found no child elements."
- * This error only surfaces during llms-full.txt generation, far from the source.
  *
- * Fix: replace the markdown list with explicit <ol>/<li> HTML.
- * See CLAUDE.md "Rules for _includes" for details.
+ * Fix: use <ShowFor> instead of {condition && …}, or write the list as <ol>/<li> HTML.
  *
  * Usage:
  *   pnpm lint:steps
@@ -110,19 +108,28 @@ if (hasErrors) {
 	console.error(`
 Error: the <Steps> component(s) above use a markdown numbered list inside a
 JSX expression {…}. Inside {…} MDX does not process markdown, so the list
-is never compiled to <ol>. Starlight's <Steps> then throws at render time
-with a confusing "no child elements" error during llms-full.txt generation.
+is never compiled to <ol>. Starlight's <Steps> then throws a confusing
+"no child elements" error at render time.
 
-Fix — replace the markdown list with explicit <ol>/<li> HTML:
+Fix — show the block with <ShowFor>, which keeps Markdown working:
+
+  <ShowFor product={props.product} show={[Products.PE]}>
+
+  <Steps>
+  1. First step.
+  2. Second step.
+  </Steps>
+
+  </ShowFor>
+
+If the condition is not about the product, write the list as HTML:
 
   <Steps>
     <ol>
       <li>First step.</li>
       <li>Second step.</li>
     </ol>
-  </Steps>
-
-See CLAUDE.md "Rules for _includes" for details.`);
+  </Steps>`);
 	process.exit(1);
 }
 
