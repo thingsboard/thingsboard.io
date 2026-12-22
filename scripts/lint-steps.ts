@@ -7,10 +7,8 @@
  * Starlight's <Steps> then receives no child elements and throws:
  *   "The `<Steps>` component expects its content to be a single ordered list
  *    (`<ol>`) but found no child elements."
- * This error only surfaces during llms-full.txt generation, far from the source.
  *
- * Fix: replace the markdown list with explicit <ol>/<li> HTML.
- * See CLAUDE.md "Rules for _includes" for details.
+ * Fix: use <ShowFor> instead of {condition && …}, or write the list as <ol>/<li> HTML.
  *
  * Usage:
  *   pnpm lint:steps
@@ -31,7 +29,7 @@ function walkMdx(dir: string): string[] {
 
 /**
  * Counts the net brace depth ({…}) at a given character index in the content,
- * skipping code fences (``` and ~~~) to avoid counting literal braces in code.
+ * skipping literal braces: code fences (``` and ~~~), inline code and escaped braces.
  *
  * This is a best-effort heuristic: it correctly handles all well-formed MDX
  * (balanced braces in JSX expressions and attributes). It does NOT handle
@@ -57,7 +55,8 @@ function braceDepthAt(content: string, index: number): number {
 			continue;
 		}
 
-		for (const ch of line) {
+		const markup = line.replace(/(?<!`)(`+)(?!`).*?(?<!`)\1(?!`)/g, '').replace(/\\[{}]/g, '');
+		for (const ch of markup) {
 			if (ch === '{') depth++;
 			else if (ch === '}') depth--;
 		}
@@ -74,6 +73,8 @@ function stripMdxComments(content: string): string {
 	);
 }
 
+let stepsBlocks = 0;
+
 function checkFile(filePath: string): Array<{ line: number }> {
 	const raw = readFileSync(filePath, 'utf-8');
 	const content = stripMdxComments(raw);
@@ -83,6 +84,7 @@ function checkFile(filePath: string): Array<{ line: number }> {
 	let match: RegExpExecArray | null;
 
 	while ((match = stepsRegex.exec(content)) !== null) {
+		stepsBlocks++;
 		// Only care about <Steps> whose content has markdown numbered list items
 		if (!/^\s*\d+\.\s/m.test(match[1])) continue;
 
@@ -109,20 +111,34 @@ if (hasErrors) {
 	console.error(`
 Error: the <Steps> component(s) above use a markdown numbered list inside a
 JSX expression {…}. Inside {…} MDX does not process markdown, so the list
-is never compiled to <ol>. Starlight's <Steps> then throws at render time
-with a confusing "no child elements" error during llms-full.txt generation.
+is never compiled to <ol>. Starlight's <Steps> then throws a confusing
+"no child elements" error at render time.
 
-Fix — replace the markdown list with explicit <ol>/<li> HTML:
+Fix — show the block with <ShowFor>, which keeps Markdown working:
+
+  <ShowFor product={props.product} show={[Products.PE]}>
+
+  <Steps>
+  1. First step.
+  2. Second step.
+  </Steps>
+
+  </ShowFor>
+
+If the condition is not about the product, write the list as HTML:
 
   <Steps>
     <ol>
       <li>First step.</li>
       <li>Second step.</li>
     </ol>
-  </Steps>
-
-See CLAUDE.md "Rules for _includes" for details.`);
+  </Steps>`);
 	process.exit(1);
 }
 
-console.log('✓ No <Steps>-in-JSX-expression issues found.');
+if (stepsBlocks === 0) {
+	console.error('Error: found no <Steps> blocks in src/content, so nothing was checked.');
+	process.exit(1);
+}
+
+console.log(`✓ No <Steps>-in-JSX-expression issues found in ${stepsBlocks} blocks.`);
