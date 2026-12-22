@@ -1,8 +1,7 @@
 ---
 paths:
-  - "src/data/partners/**"
-  - "src/components/Partners/**"
-  - "src/pages/partners/**"
+  - "src/data/partners/{coverage,distributors,index,regions,types}.ts"
+  - "src/pages/partners/distributors.astro"
 ---
 
 # Distributor Finder

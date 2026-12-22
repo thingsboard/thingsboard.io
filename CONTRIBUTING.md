@@ -11,10 +11,11 @@ Thanks for helping improve the ThingsBoard documentation. This repo holds the so
 ## Local development
 
 1. Fork this repo on GitHub.
-2. Clone your fork:
+2. Clone your fork and add this repository as `upstream`:
    ```bash
    git clone git@github.com:<your-username>/thingsboard.io.git
    cd thingsboard.io
+   git remote add upstream https://github.com/thingsboard/thingsboard.io.git
    ```
 3. Install dependencies and start the dev server:
    ```bash
@@ -27,7 +28,7 @@ Thanks for helping improve the ThingsBoard documentation. This repo holds the so
 
 ## Before you open a PR
 
-Bring your branch up to date with its base branch first: fetch it from this repository and merge the latest `main` or `develop` (see [Which branch and label](#which-branch-and-label)) into your branch. Do it again before every new push if the base has moved. A branch that is behind its base can still merge without conflicts, yet it breaks the CI build caches.
+Bring your branch up to date with its base branch first: run `git fetch upstream` and merge `upstream/main` or `upstream/develop` (see [Which branch and label](#which-branch-and-label)) into your branch. Do it again before every new push if the base has moved. A branch that is behind its base can still merge without conflicts, yet it breaks the CI build caches.
 
 CI runs these checks on every PR. All must pass for the PR to be merged. Run them locally first:
 
@@ -90,7 +91,7 @@ import { Products } from '@models/site.models';
    - `SINGLE_REDIRECTS` — one-off page rename under `/docs/*`.
    - `CATCH_ALL_REDIRECTS` — prefix rename (whole subtree renamed 1:1).
    - `DYNAMIC_REDIRECTS` — splat or `:placeholder` patterns.
-   - `NON_DOCS_REDIRECTS` — anything outside `/docs/*`.
+   - `NON_DOCS_REDIRECTS` — anything outside `/docs/*`, plus `/docs/*` files such as PDFs: `SINGLE_REDIRECTS` and `CATCH_ALL_REDIRECTS` add a trailing slash.
 2. Run `pnpm generate:redirects` — this regenerates `public/_redirects` and `public/redirects.json`.
 3. Commit both the data change and the regenerated output.
 

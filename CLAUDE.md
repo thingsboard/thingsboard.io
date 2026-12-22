@@ -38,8 +38,9 @@ Run the checks for what you changed once, not again after they pass, unless a la
 - `src/content/docs/docs/` holds the docs pages, with one directory per product prefix (`pe/`, `paas/`, `edge/`, …) and CE at the root. The prefixes are in `productDocsPrefix` in `src/models/site.models.ts`. `private-cloud/` has no product and resolves as CE; TBMQ has a prefix but no content directory yet.
 - Most docs pages are thin stubs whose text is in `src/content/_includes/docs/`, shared between products. The rest hold their text themselves.
 - `src/pages/docs/` holds the data-driven docs routes the collection can't express: the per-family releases tables and upgrade instructions.
+- A new marketing landing gets its own social card only if `MARKETING_ALLOWLIST` (`src/util/ogContext.ts`) covers its pathname; add it if no `/*` entry does.
 - The sidebar is `astro.sidebar.ts`; `sidebarTabLinksByPrefix` there sets each product's tabs. It concatenates every product's items, and `src/routeData.ts` filters them per request.
-- `src/components/starlight/` replaces Starlight's own components.
+- `src/components/starlight/` replaces Starlight's own components. `src/components/IotHub/IotHubMarkdown.astro` carries a copy of the `LinkButton` styles, because importing that component puts them on every page; compare the copy with the original when updating Starlight.
 - `config/integrations/llms-txt.ts` writes the `llms.txt` files after a build; `pnpm dev` does not serve them. A key page listed there that stops being indexable fails the build.
 
 Skills in the `docs` plugin cover whole tasks: `edit-doc`, `style-check`, `redirect`, `typography`, `use-case-pages`, `case-study-pages`, `clients-feedback`, `release`. Where a skill and these files differ, these files are right.
@@ -48,6 +49,7 @@ Skills in the `docs` plugin cover whole tasks: `edit-doc`, `style-check`, `redir
 
 - Import through the `@` aliases in `tsconfig.json`, picking the most specific one; `@root/*` is the fallback. Do not use `../../` or the older `~/*` alias in new code. SCSS `@use` takes relative paths.
 - **Exception:** a `src/` file that `scripts/*.ts` imports, directly or through other imports (`src/data/redirects.ts`, `src/util/sign-up-links.ts`, …), uses relative imports with the extension, e.g. `'./cloud-regions.ts'`, because those scripts run in plain Node, which resolves no aliases. Such a file must also not read `window` while it loads. Files that `astro.config.ts` loads, directly or through other imports (`src/models/upgrade-instructions.ts`, `src/models/edge-upgrade-instructions.ts`, …), use relative imports too: the config loads before the aliases apply.
+- Current ThingsBoard product versions in image tags, URLs and commands come from `@data/versions` (upgrade steps use the version lists in `src/models/`), and Edge PE names from `@models/edge-naming`; never type them by hand.
 - Tabs in code files; spaces in JSON, Markdown, MDX, YAML and TOML. Prettier settings are in `.prettierrc`; many existing files are not formatted with it, so format only what you change.
 - Do not mention Figma or its node IDs in comments: most readers cannot open the file, and IDs go stale. Say "the design" and describe what is implemented.
 - `window` globals set by `is:inline` or plain scripts and used site-wide (`dataLayer`, `gtag`, `tbConsent`, `tbCloudRegion`) are typed in `src/global.d.ts`. It stays ambient, with no imports or exports; reference a module's type inline as `import('@util/…').Type`. A global only one component or module uses keeps a `declare global` next to its owner. Fields on `App.Locals` are always declared in `src/global.d.ts`.
@@ -56,5 +58,5 @@ Skills in the `docs` plugin cover whole tasks: `edit-doc`, `style-check`, `redir
 ## Pull requests
 
 - Pick the base branch and labels by the table in [Which branch and label](CONTRIBUTING.md#which-branch-and-label).
-- Before opening a PR and before every push to an open one, fetch the base branch from the `thingsboard/thingsboard.io` remote and check whether it has moved (`git rev-list --count HEAD..<remote>/<base>` is not 0). In a fork that remote is usually `upstream`; `origin` is the fork, which can be behind. Only then merge it into the PR branch; otherwise push as is. A branch that is behind its base still merges cleanly, but it breaks the CI build caches.
+- Before opening a PR and before every push to an open one, fetch the base branch from the `thingsboard/thingsboard.io` remote and check whether it has moved (`git rev-list --count HEAD..<remote>/<base>` is not 0). Only then merge it into the PR branch; otherwise push as is. A branch that is behind its base still merges cleanly, but it breaks the CI build caches. In a fork that remote is usually `upstream`; `origin` is the fork, which can be behind.
 - A renamed or removed page needs a redirect in `src/data/redirects.ts`.
