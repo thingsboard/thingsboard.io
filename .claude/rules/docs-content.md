@@ -25,5 +25,5 @@ src/content/docs/docs/pe/{path}/{page}.mdx     ← PE stub (Products.PE)
 - **Current ThingsBoard product versions** in image tags, download URLs and code blocks come from `@data/versions` (upgrade steps use the version lists in `src/models/`), never typed by hand. Read its comments to pick the right constant: CE and PE are on different branches, and `PE_BRANCH` and `PE_COMPOSE_BRANCH` name different repositories' branches.
 - **Edge PE** image, tag, package and Docker Compose values come from `@models/edge-naming`, because the names change at `EDGE_NEUTRAL_NAMES_FROM_VER`.
 - **Code blocks** take the options `maxLines`, `collapsible`, `wrap` and `download='file.ext'`, added by `config/plugins/expressive-code-max-lines.mjs`.
-- **A new page** also needs an entry in `astro.sidebar.ts`. `guideItems()` and `installationItems()` there build the CE and PE lists together.
+- **A new page** also needs an entry in `astro.sidebar.ts`. `guideItems()` and `installationItems()` there build both the CE and PE lists, so put a PE-only page behind their `isPE` check.
 - Frontmatter schemas are in `src/content.config.ts`. The `edit-doc` skill lists the components for docs pages and their props.

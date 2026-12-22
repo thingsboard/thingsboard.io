@@ -8,6 +8,7 @@ paths:
   - "src/pages/docs/**"
   - "src/models/tbmq.ts"
   - "src/models/careers.ts"
+  - "src/models/upgrade-instructions.ts"
 ---
 
 # Redirects
