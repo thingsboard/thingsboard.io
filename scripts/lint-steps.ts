@@ -73,6 +73,8 @@ function stripMdxComments(content: string): string {
 	);
 }
 
+let stepsBlocks = 0;
+
 function checkFile(filePath: string): Array<{ line: number }> {
 	const raw = readFileSync(filePath, 'utf-8');
 	const content = stripMdxComments(raw);
@@ -82,6 +84,7 @@ function checkFile(filePath: string): Array<{ line: number }> {
 	let match: RegExpExecArray | null;
 
 	while ((match = stepsRegex.exec(content)) !== null) {
+		stepsBlocks++;
 		// Only care about <Steps> whose content has markdown numbered list items
 		if (!/^\s*\d+\.\s/m.test(match[1])) continue;
 
@@ -133,4 +136,9 @@ If the condition is not about the product, write the list as HTML:
 	process.exit(1);
 }
 
-console.log('✓ No <Steps>-in-JSX-expression issues found.');
+if (stepsBlocks === 0) {
+	console.error('Error: found no <Steps> blocks in src/content, so nothing was checked.');
+	process.exit(1);
+}
+
+console.log(`✓ No <Steps>-in-JSX-expression issues found in ${stepsBlocks} blocks.`);
