@@ -4,17 +4,18 @@ Thanks for helping improve the ThingsBoard documentation. This repo holds the so
 
 ## Prerequisites
 
-- Node.js — any recent LTS release.
+- Node.js — a version in the `devEngines.runtime` range of `package.json`; pnpm refuses to run on any other.
 - [pnpm](https://pnpm.io/installation) — the package manager this repo uses.
 - Python 3 — only needed for the configuration-page regeneration task in [Common tasks](#common-tasks).
 
 ## Local development
 
 1. Fork this repo on GitHub.
-2. Clone your fork:
+2. Clone your fork and add this repository as `upstream`:
    ```bash
    git clone git@github.com:<your-username>/thingsboard.io.git
    cd thingsboard.io
+   git remote add upstream https://github.com/thingsboard/thingsboard.io.git
    ```
 3. Install dependencies and start the dev server:
    ```bash
@@ -27,13 +28,16 @@ Thanks for helping improve the ThingsBoard documentation. This repo holds the so
 
 ## Before you open a PR
 
-Bring your branch up to date with its base branch first: `git fetch origin` and merge the latest `origin/main` or `origin/develop` (see [Which branch and label](#which-branch-and-label)) into your branch. Do it again before every new push if the base has moved. A branch that is behind its base can still merge without conflicts, yet it breaks the CI build caches.
+Bring your branch up to date with its base branch first: run `git fetch upstream` and merge `upstream/main` or `upstream/develop` (see [Which branch and label](#which-branch-and-label)) into your branch. Do it again before every new push if the base has moved. A branch that is behind its base can still merge without conflicts, yet it breaks the CI build caches.
 
-CI runs four checks on every PR. All must pass for the PR to be merged. Run them locally first:
+CI runs these checks on every PR. All must pass for the PR to be merged. Run them locally first:
 
 - `pnpm check` — TypeScript and Astro type checking.
 - `pnpm lint:eslint` — ESLint.
 - `pnpm lint:slugcheck` — verifies slugs match across languages.
+- `pnpm lint:steps` — finds numbered lists in `<Steps>` inside a JSX `{…}` block, where Markdown is not parsed.
+- `pnpm lint:redirects` — finds redirects that lead to another redirect.
+- `pnpm generate:redirects` — must leave `public/_redirects` and `public/redirects.json` unchanged; if it changes them, commit the result.
 - `pnpm lint:linkcheck` — full link validation (slow; builds the site first). If you already have a build, `pnpm lint:linkcheck:nobuild` re-checks the links only.
 
 Other commands worth knowing:
@@ -43,7 +47,7 @@ Other commands worth knowing:
 
 ## Content authoring basics
 
-A 30-second orientation. For the full architecture (product system, schemas, redirects, OG cards), see [`CLAUDE.md`](./CLAUDE.md).
+A 30-second orientation. For where things are in the repo, see [`CLAUDE.md`](./CLAUDE.md); for docs content, redirects, component styles and OG cards, see the files in [`.claude/rules/`](./.claude/rules/).
 
 **Where pages live.** Documentation pages are MDX files under `src/content/docs/docs/...`. The site is English only.
 
@@ -87,9 +91,11 @@ import { Products } from '@models/site.models';
    - `SINGLE_REDIRECTS` — one-off page rename under `/docs/*`.
    - `CATCH_ALL_REDIRECTS` — prefix rename (whole subtree renamed 1:1).
    - `DYNAMIC_REDIRECTS` — splat or `:placeholder` patterns.
-   - `NON_DOCS_REDIRECTS` — anything outside `/docs/*`.
+   - `NON_DOCS_REDIRECTS` — anything outside `/docs/*`, plus `/docs/*` files such as PDFs: `SINGLE_REDIRECTS` and `CATCH_ALL_REDIRECTS` add a trailing slash.
 2. Run `pnpm generate:redirects` — this regenerates `public/_redirects` and `public/redirects.json`.
 3. Commit both the data change and the regenerated output.
+
+Run step 2 also after adding, renaming or removing a page in a folder that is a `newPrefix` in `src/data/redirects.ts`, such as `edge/pe/` or `reference/rule-engine/nodes/`: `public/redirects.json` lists those pages, and CI fails when it is out of date.
 
 Do not hand-edit `public/_redirects` or `public/redirects.json` directly — they are rewritten by the generator.
 
@@ -145,7 +151,7 @@ If the feature is not merged into the product repository yet, also add the label
 - Branch naming is loose; descriptive is enough (`fix/mqtt-quickstart-typo`, `add/edge-installation-page`).
 - Use imperative-mood commit messages. Keep the subject brief; add a body if the motivation isn't obvious from the diff.
 - The PR title should describe the change. The body should mention the affected pages and include screenshots if there's a visual change.
-- The four CI checks must pass before merge.
+- All CI checks must pass before merge.
 
 ## Getting help
 
