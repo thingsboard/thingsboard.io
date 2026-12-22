@@ -31,7 +31,9 @@
 - [ ] `pnpm check` passes (Astro / TypeScript)
 - [ ] `pnpm lint:eslint` passes
 - [ ] `pnpm lint:slugcheck` passes
+- [ ] `pnpm lint:steps` and `pnpm lint:redirects` pass
 - [ ] `pnpm lint:linkcheck` passes locally — required to merge; run it before requesting review (use `pnpm lint:linkcheck:nobuild` if you already ran a build)
-- [ ] Renamed/removed pages have a redirect in `src/data/redirects.ts`, and `pnpm generate:redirects` was run
+- [ ] Renamed/removed pages have a redirect in `src/data/redirects.ts`
+- [ ] `pnpm generate:redirects` was run if redirects changed or pages were added, renamed or removed
 - [ ] No hardcoded versions — values come from `src/data/versions.ts`
 - [ ] Screenshots attached for visual changes

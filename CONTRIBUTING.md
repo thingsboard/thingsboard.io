@@ -29,11 +29,14 @@ Thanks for helping improve the ThingsBoard documentation. This repo holds the so
 
 Bring your branch up to date with its base branch first: fetch it from this repository and merge the latest `main` or `develop` (see [Which branch and label](#which-branch-and-label)) into your branch. Do it again before every new push if the base has moved. A branch that is behind its base can still merge without conflicts, yet it breaks the CI build caches.
 
-CI runs four checks on every PR. All must pass for the PR to be merged. Run them locally first:
+CI runs these checks on every PR. All must pass for the PR to be merged. Run them locally first:
 
 - `pnpm check` — TypeScript and Astro type checking.
 - `pnpm lint:eslint` — ESLint.
 - `pnpm lint:slugcheck` — verifies slugs match across languages.
+- `pnpm lint:steps` — finds numbered lists in `<Steps>` inside a JSX `{…}` block, where Markdown is not parsed.
+- `pnpm lint:redirects` — finds redirects that lead to another redirect.
+- `pnpm generate:redirects` — must leave `public/_redirects` and `public/redirects.json` unchanged; if it changes them, commit the result.
 - `pnpm lint:linkcheck` — full link validation (slow; builds the site first). If you already have a build, `pnpm lint:linkcheck:nobuild` re-checks the links only.
 
 Other commands worth knowing:
@@ -91,6 +94,8 @@ import { Products } from '@models/site.models';
 2. Run `pnpm generate:redirects` — this regenerates `public/_redirects` and `public/redirects.json`.
 3. Commit both the data change and the regenerated output.
 
+Run step 2 also after adding, renaming or removing a page in a folder that is a `newPrefix` in `src/data/redirects.ts`, such as `edge/pe/` or `reference/rule-engine/nodes/`: `public/redirects.json` lists those pages, and CI fails when it is out of date.
+
 Do not hand-edit `public/_redirects` or `public/redirects.json` directly — they are rewritten by the generator.
 
 ### Update Edge releases and upgrade instructions
@@ -145,7 +150,7 @@ If the feature is not merged into the product repository yet, also add the label
 - Branch naming is loose; descriptive is enough (`fix/mqtt-quickstart-typo`, `add/edge-installation-page`).
 - Use imperative-mood commit messages. Keep the subject brief; add a body if the motivation isn't obvious from the diff.
 - The PR title should describe the change. The body should mention the affected pages and include screenshots if there's a visual change.
-- The four CI checks must pass before merge.
+- All CI checks must pass before merge.
 
 ## Getting help
 

@@ -6,6 +6,8 @@ paths:
   - "public/redirects.json"
   - "scripts/*redirect*"
   - "src/pages/docs/**"
+  - "src/models/tbmq.ts"
+  - "src/models/careers.ts"
 ---
 
 # Redirects
@@ -21,8 +23,10 @@ paths:
 
 Then run `pnpm generate:redirects` and `pnpm lint:redirects`, and commit the data together with the regenerated `public/_redirects` and `public/redirects.json`.
 
+For a `CATCH_ALL_REDIRECTS` group with empty `entries`, the generator lists the pages in its `newPrefix` folder. Adding, renaming or removing a page there also needs `pnpm generate:redirects`, or CI fails. If the page never had an old URL, add its slug to `excludeSlugs`. Changing a URL in `src/models/tbmq.ts` or `src/models/careers.ts` needs it too, because `redirects.ts` builds targets from them.
+
 - Do not edit `public/redirects.json`, or `public/_redirects` below its auto-generated marker: the generator overwrites them.
 - Do not add `.astro` pages that only call `Astro.redirect()`. They give a meta refresh instead of a real 301.
 - Keep splat and `:placeholder` rules under 100. Cloudflare Pages allows 2,000 static and 100 dynamic rules.
 
-`public/_redirects` gives the real 301s in production, and a matching rule wins even when a file exists at that path. `astro.redirects.ts` makes the old URLs work in `pnpm dev` and `pnpm preview` too, except that for `DYNAMIC_REDIRECTS` patterns only the URLs listed by hand in its `devFallbackRedirects` work there. `scripts/device-library-redirects.json` is a frozen snapshot for dev only; production uses the `devices-library/*` rules in `src/data/redirects.ts`.
+`public/_redirects` gives the real 301s in production, and a matching rule wins even when a file exists at that path. `astro.redirects.ts` makes the old URLs work in `pnpm dev` and `pnpm preview` too, except that `DYNAMIC_REDIRECTS` patterns work there only for the URLs its `devFallbackRedirects` adds. For a prefix rename with empty `entries`, the generator finds only `.mdx` pages, so an old URL of a data-driven page (`src/pages/docs/`) needs its own entry in either file. `scripts/device-library-redirects.json` is a frozen snapshot for dev only; production uses the `devices-library/*` rules in `src/data/redirects.ts`.

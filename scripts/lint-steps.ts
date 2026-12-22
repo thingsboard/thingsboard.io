@@ -31,7 +31,7 @@ function walkMdx(dir: string): string[] {
 
 /**
  * Counts the net brace depth ({…}) at a given character index in the content,
- * skipping code fences (``` and ~~~) to avoid counting literal braces in code.
+ * skipping literal braces: code fences (``` and ~~~), inline code and escaped braces.
  *
  * This is a best-effort heuristic: it correctly handles all well-formed MDX
  * (balanced braces in JSX expressions and attributes). It does NOT handle
@@ -57,7 +57,8 @@ function braceDepthAt(content: string, index: number): number {
 			continue;
 		}
 
-		for (const ch of line) {
+		const markup = line.replace(/(?<!`)(`+)(?!`).*?(?<!`)\1(?!`)/g, '').replace(/\\[{}]/g, '');
+		for (const ch of markup) {
 			if (ch === '{') depth++;
 			else if (ch === '}') depth--;
 		}

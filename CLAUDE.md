@@ -11,7 +11,7 @@ Scripts are in `package.json`. What it does not show:
 - pnpm refuses to install or run anything on a Node.js version outside `devEngines.runtime` in `package.json`.
 - `pnpm build:fast` is the build to verify with: it skips OG image generation. `pnpm build:linkcheck` also skips image optimization.
 - Builds render pages on worker threads, with the count picked from the machine's CPU and RAM. `PRERENDER_WORKERS=0` (or 1) turns that off, 2 or more forces that many. `LINKCHECK_WORKERS` does the same for `lint:linkcheck`.
-- `pnpm generate:redirects` must be run after editing `src/data/redirects.ts`. Builds run `generate:nav-sprite` themselves.
+- `pnpm generate:redirects` must be run after editing `src/data/redirects.ts`, and after adding, renaming or removing a page in a folder that is a `newPrefix` there (`edge/pe/`, `reference/rule-engine/nodes/`, …); see `.claude/rules/redirects.md`. Builds run `generate:nav-sprite` themselves.
 
 **Build policy:** Before running any build, always ask the user: "Run `pnpm build:fast` to verify, or skip?"
 
@@ -19,16 +19,16 @@ Scripts are in `package.json`. What it does not show:
 
 ## Checks
 
-GitHub Actions runs `pnpm check`, `pnpm lint:eslint` and `pnpm lint:slugcheck`. `pnpm lint:linkcheck` runs in a separate pipeline and must also pass before a PR can merge; run it when a change adds, renames or removes pages, changes redirects, or edits internal links. If this session already made a build, `pnpm lint:linkcheck:nobuild` checks that one.
+GitHub Actions runs `pnpm check`, `pnpm lint:eslint`, `pnpm lint:slugcheck`, `pnpm lint:steps` (lists in `<Steps>` inside JSX `{…}` blocks, where Markdown is not parsed) and `pnpm lint:redirects` (redirect chains). It also fails when the generated redirect files are out of date.
 
-These run in no pipeline, so run them by hand when the change touches what they cover. The last three need a build. The defects they catch build, typecheck and lint clean.
+`pnpm lint:linkcheck` runs in a separate pipeline and must also pass before a PR can merge; run it when a change adds, renames or removes pages, changes redirects, or edits internal links. If this session already made a build, `pnpm lint:linkcheck:nobuild` checks that one.
+
+These run in no pipeline, so run them by hand when the change touches what they cover. All three need a build. The defects they catch build, typecheck and lint clean.
 
 | Command | Run it after changing |
 |---|---|
-| `pnpm lint:steps` | `<Steps>` in an `.mdx` file: finds lists inside JSX `{…}` blocks, where Markdown is not parsed |
-| `pnpm lint:redirects` | `src/data/redirects.ts`: finds redirect chains |
 | `pnpm lint:dualrender` | IoT Hub listing cards, their clone templates, or `iot-hub-listing-card-bind.ts`: checks that the server render and the client-cloned render still agree |
-| `pnpm lint:landmarks` | pages or layouts, marketing comparison tables, the site-wide tags in `starlight/SkipLink.astro`, a `firstFrameAfter` id or its marker. Starlight already emits the page's one `<main>`, so a page never adds its own |
+| `pnpm lint:landmarks` | pages or layouts, links to a Cloud or License Portal sign-up (such a page must load the `UtmTracker.astro` script), marketing comparison tables, the site-wide tags in `starlight/SkipLink.astro`, a `firstFrameAfter` id or its marker. Starlight already emits the page's one `<main>`, so a page never adds its own |
 | `pnpm lint:css` | a component with a large `<style>`, or `starlight/Head.astro` |
 
 Run the checks for what you changed once, not again after they pass, unless a later edit could have changed the result.
@@ -38,16 +38,16 @@ Run the checks for what you changed once, not again after they pass, unless a la
 - `src/content/docs/docs/` holds the docs pages, with one directory per product prefix (`pe/`, `paas/`, `edge/`, …) and CE at the root. The prefixes are in `productDocsPrefix` in `src/models/site.models.ts`. `private-cloud/` has no product and resolves as CE; TBMQ has a prefix but no content directory yet.
 - Most docs pages are thin stubs whose text is in `src/content/_includes/docs/`, shared between products. The rest hold their text themselves.
 - `src/pages/docs/` holds the data-driven docs routes the collection can't express: the per-family releases tables and upgrade instructions.
-- The sidebar is `astro.sidebar.ts`. It concatenates every product's items, and `src/routeData.ts` filters them per request.
+- The sidebar is `astro.sidebar.ts`; `sidebarTabLinksByPrefix` there sets each product's tabs. It concatenates every product's items, and `src/routeData.ts` filters them per request.
 - `src/components/starlight/` replaces Starlight's own components.
 - `config/integrations/llms-txt.ts` writes the `llms.txt` files after a build; `pnpm dev` does not serve them. A key page listed there that stops being indexable fails the build.
 
-Skills in the `docs` plugin cover whole tasks: `edit-doc`, `typography`, `use-case-pages`, `case-study-pages`, `release`.
+Skills in the `docs` plugin cover whole tasks: `edit-doc`, `style-check`, `redirect`, `typography`, `use-case-pages`, `case-study-pages`, `clients-feedback`, `release`. Where a skill and these files differ, these files are right.
 
 ## Code style
 
 - Import through the `@` aliases in `tsconfig.json`, picking the most specific one; `@root/*` is the fallback. Do not use `../../` or the older `~/*` alias in new code. SCSS `@use` takes relative paths.
-- **Exception:** a `src/` file that `scripts/*.ts` imports, directly or through other imports (`src/data/redirects.ts`, `src/util/sign-up-links.ts`, …), uses relative imports with the extension, e.g. `'./cloud-regions.ts'`, because those scripts run in plain Node, which resolves no aliases. Such a file must also not read `window` while it loads. Files that `astro.config.ts` loads, directly or through other imports (`src/models/upgrade-instructions.ts`, `src/models/edge-naming.ts`, …), use relative imports too: the config loads before the aliases apply.
+- **Exception:** a `src/` file that `scripts/*.ts` imports, directly or through other imports (`src/data/redirects.ts`, `src/util/sign-up-links.ts`, …), uses relative imports with the extension, e.g. `'./cloud-regions.ts'`, because those scripts run in plain Node, which resolves no aliases. Such a file must also not read `window` while it loads. Files that `astro.config.ts` loads, directly or through other imports (`src/models/upgrade-instructions.ts`, `src/models/edge-upgrade-instructions.ts`, …), use relative imports too: the config loads before the aliases apply.
 - Tabs in code files; spaces in JSON, Markdown, MDX, YAML and TOML. Prettier settings are in `.prettierrc`; many existing files are not formatted with it, so format only what you change.
 - Do not mention Figma or its node IDs in comments: most readers cannot open the file, and IDs go stale. Say "the design" and describe what is implemented.
 - `window` globals set by `is:inline` or plain scripts and used site-wide (`dataLayer`, `gtag`, `tbConsent`, `tbCloudRegion`) are typed in `src/global.d.ts`. It stays ambient, with no imports or exports; reference a module's type inline as `import('@util/…').Type`. A global only one component or module uses keeps a `declare global` next to its owner. Fields on `App.Locals` are always declared in `src/global.d.ts`.
