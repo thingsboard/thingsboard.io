@@ -4,7 +4,7 @@ Thanks for helping improve the ThingsBoard documentation. This repo holds the so
 
 ## Prerequisites
 
-- Node.js — any recent LTS release.
+- Node.js — a version in the `devEngines.runtime` range of `package.json`; pnpm refuses to run on any other.
 - [pnpm](https://pnpm.io/installation) — the package manager this repo uses.
 - Python 3 — only needed for the configuration-page regeneration task in [Common tasks](#common-tasks).
 
@@ -27,7 +27,7 @@ Thanks for helping improve the ThingsBoard documentation. This repo holds the so
 
 ## Before you open a PR
 
-Bring your branch up to date with its base branch first: `git fetch origin` and merge the latest `origin/main` or `origin/develop` (see [Which branch and label](#which-branch-and-label)) into your branch. Do it again before every new push if the base has moved. A branch that is behind its base can still merge without conflicts, yet it breaks the CI build caches.
+Bring your branch up to date with its base branch first: fetch it from this repository and merge the latest `main` or `develop` (see [Which branch and label](#which-branch-and-label)) into your branch. Do it again before every new push if the base has moved. A branch that is behind its base can still merge without conflicts, yet it breaks the CI build caches.
 
 CI runs four checks on every PR. All must pass for the PR to be merged. Run them locally first:
 
@@ -43,7 +43,7 @@ Other commands worth knowing:
 
 ## Content authoring basics
 
-A 30-second orientation. For the full architecture (product system, schemas, redirects, OG cards), see [`CLAUDE.md`](./CLAUDE.md).
+A 30-second orientation. For where things are in the repo, see [`CLAUDE.md`](./CLAUDE.md); for docs content, redirects, component styles and OG cards, see the files in [`.claude/rules/`](./.claude/rules/).
 
 **Where pages live.** Documentation pages are MDX files under `src/content/docs/docs/...`. The site is English only.
 
