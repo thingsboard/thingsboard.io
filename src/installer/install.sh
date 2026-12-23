@@ -325,8 +325,9 @@ start_docker() {
 		say "Waiting for Docker ..."
 		wait_for_docker 120 || true
 	elif [ "$WSL" = 0 ] && can_be_root && command -v systemctl >/dev/null 2>&1; then
-		consent "Docker is not running. Start it (uses sudo)?" || return 0
-		as_root systemctl start docker </dev/null || true
+		# "enable": on RHEL and its relatives Docker does not start with the system by default.
+		consent "Docker is not running. Start it now and with the system (uses sudo)?" || return 0
+		as_root systemctl enable --now docker </dev/null || true
 	fi
 }
 
@@ -395,7 +396,7 @@ This group gives the same rights as root."
 			die "Docker is not running. Open Docker Desktop (or the Docker app you use), wait until it has started, and run this command again."
 		fi
 		die "Docker is not running. Start it and run this command again:
-  sudo systemctl start docker"
+  sudo systemctl enable --now docker"
 		;;
 	esac
 	ensure_compose

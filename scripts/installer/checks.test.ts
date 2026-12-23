@@ -125,7 +125,7 @@ describe('Docker', { concurrency: true }, () => {
 		stops(['--yes'], missing({ commands: { ...mac, brew: ':' } }), /brew install --cask docker-desktop/));
 	test('missing on macOS without Homebrew', () =>
 		stops(['--yes'], missing({ commands: mac }), /docs\.docker\.com\/desktop/, /orbstack\.dev/));
-	test('stopped on Linux', () => stops(['--yes'], { docker: { server: 'stopped' } }, /sudo systemctl start docker/));
+	test('stopped on Linux', () => stops(['--yes'], { docker: { server: 'stopped' } }, /sudo systemctl enable --now docker/));
 	test('stopped on macOS', () =>
 		stops(['--yes'], { docker: { server: 'stopped' }, commands: mac }, /open Docker Desktop/i));
 	test('permission denied', () =>
@@ -252,7 +252,7 @@ describe('setting up Docker', { concurrency: true }, () => {
 	test('stopped on Linux', async () => {
 		const r = await runScript(['--yes'], { commands: linux, docker: { server: 'until-started' } });
 		assert.equal(r.code, 0, r.stdout + r.stderr);
-		assert.match(calls(r), /sudo systemctl start docker/);
+		assert.match(calls(r), /sudo systemctl enable --now docker/);
 	});
 	test('not in the docker group', async () => {
 		const r = await runScript(['--yes'], { commands: linux, docker: { server: 'denied' } });
