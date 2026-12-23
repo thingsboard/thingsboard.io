@@ -139,10 +139,11 @@ function Initialize-Docker([scriptblock]$Ask, [bool]$AssumeYes) {
 		if (-not (Get-Command winget -ErrorAction SilentlyContinue) -or -not (& $Ask 'Docker is not installed. Install Docker Desktop with winget?')) {
 			throw "Docker is not installed. Install Docker Desktop, start it, and run this command again: $link"
 		}
-		$options = @('install', '--exact', '--id', 'Docker.DockerDesktop')
+		$options = @('install', '--exact', '--id', 'Docker.DockerDesktop', '--source', 'winget')
 		if ($AssumeYes) { $options += @('--accept-package-agreements', '--accept-source-agreements') }
-		Invoke-Native { winget @options } | Out-Host
-		if ($LASTEXITCODE -ne 0) { throw "winget could not install Docker Desktop. Install it from $link" }
+		# Not in a pipeline: there every step of its progress bar is a new line.
+		$winget = Start-Process -FilePath 'winget' -ArgumentList $options -NoNewWindow -Wait -PassThru
+		if ($winget.ExitCode -ne 0) { throw "winget could not install Docker Desktop. Install it from $link" }
 		Write-Host ''
 		Write-Host 'Docker Desktop is installed. Restart Windows, start Docker Desktop, and run this command again.'
 		return $false

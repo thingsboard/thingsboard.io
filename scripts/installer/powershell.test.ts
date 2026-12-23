@@ -314,16 +314,20 @@ function Get-NetUDPEndpoint { [pscustomobject]@{ LocalAddress = '0.0.0.0'; Local
 	});
 
 	test('no Docker', async () => {
-		const winget = `function winget { Add-Content -LiteralPath (Join-Path $env:USERPROFILE 'calls') -Value "winget $args"; $global:LASTEXITCODE = 0 }`;
-		const [consent, no, none] = await Promise.all([
+		// Started as a process of its own: in a pipeline its progress bar becomes hundreds of lines.
+		const winget = `function winget { throw 'winget must not run in a pipeline' }
+function Start-Process { Add-Content -LiteralPath (Join-Path $env:USERPROFILE 'calls') -Value "start $($args | ForEach-Object { $_ })"; [pscustomobject]@{ ExitCode = $(if ($env:WINGET_FAILS) { 1 } else { 0 }) } }`;
+		const [consent, no, none, failed] = await Promise.all([
 			runPs('', { noDocker: true, setup: winget, answers: 'y\n' }),
 			runPs('', { noDocker: true, setup: winget, answers: 'n\n' }),
 			runPs('-Yes', { noDocker: true }),
+			runPs('-Yes', { noDocker: true, setup: winget, env: { WINGET_FAILS: '1' } }),
 		]);
 		ok(consent);
-		assert.match(calls(consent), /winget install .*Docker\.DockerDesktop/);
+		assert.match(calls(consent), /winget .*install .*Docker\.DockerDesktop .*--source winget/);
+		assert.doesNotMatch(calls(consent), /accept/);
 		assert.match(consent.stdout, /restart/i);
-		for (const r of [no, none]) stops(r, /desktop\/setup\/install\/windows-install/);
+		for (const r of [no, none, failed]) stops(r, /desktop\/setup\/install\/windows-install/);
 		assert.equal(calls(no), '');
 	});
 	test('Docker Desktop is stopped', async () => {
