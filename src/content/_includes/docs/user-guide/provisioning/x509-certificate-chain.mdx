@@ -34,7 +34,7 @@ When a device opens an MQTT connection over TLS and presents its certificate cha
 
 Step 4 makes certificate renewal automatic: a device that presents a new certificate with the same CN, issued by the same CA, is re-bound without any action in ThingsBoard. It also means that a device whose credentials are not X.509, for example a device created with the default access token, is rejected even if its name matches.
 
-A [revoked](#revocation) certificate is rejected at every step.
+A [revoked](#revocation) certificate is always rejected, even if it is stored in the device credentials.
 
 ## Set up ThingsBoard
 
@@ -140,38 +140,40 @@ ThingsBoard checks the validity period of the device certificate on every connec
 
 <ShowFor product={props.product} show={[Products.PE]}>
 
-This check can be turned off with `MQTT_SSL_SKIP_VALIDITY_CHECK_FOR_CLIENT_CERT=true` on the MQTT transport. Keep the default value, `false`. With the check off, expired certificates keep working, and you must also turn off the clean-up of [expired revocations](#expired-certificates).
+This check can be turned off with `MQTT_SSL_SKIP_VALIDITY_CHECK_FOR_CLIENT_CERT=true` on the MQTT transport. Keep the default value, `false`. Otherwise, expired certificates keep working, including revoked ones whose [revocation has been removed](#expired-certificates).
 
 </ShowFor>
 
 ## Revocation
 
-A tenant administrator can revoke a device certificate, for example when a device is stolen or its private key leaks. ThingsBoard then:
+A tenant administrator can revoke a device certificate, for example when a device is stolen or its private key leaks. ThingsBoard closes the active sessions of the device and rejects every new connection with this certificate over MQTT, CoAP and LwM2M.
 
-- rejects every connection with this certificate over MQTT, CoAP and LwM2M;
-- closes the active sessions of the device that uses it;
-- does not bind the certificate to a device again and does not create a device for it.
+The device keeps its name and data. With X.509 Certificate Chain provisioning, a new certificate with the same CN, issued by the same CA, is bound when the device connects.
 
-The device keeps its name, data and credentials. A new certificate with the same CN, issued by the same CA, is bound on the next connection.
+ThingsBoard keeps its own list of revoked certificates for each tenant and does not check the certificate revocation lists (CRLs) or OCSP responders of your PKI. A certificate revoked only in your PKI still works in ThingsBoard.
 
-ThingsBoard keeps its own list of revoked certificates for each tenant. It does not check the certificate revocation lists (CRLs) or OCSP responders of your PKI.
+Revoking and restoring require the **Write Credentials** permission for devices.
+
+### If a certificate is compromised
+
+<Steps>
+1. Revoke the certificate in ThingsBoard: [from the device](#revoke-the-certificate-of-a-device) or [by its PEM](#revoke-a-certificate-by-its-pem).
+2. Revoke it in your PKI, so it cannot be used to obtain a new certificate.
+3. Enroll the device again with a new key pair and the same CN. The new certificate is bound when the device connects.
+</Steps>
 
 ### Revoke the certificate of a device
 
-This revokes the certificate stored in the device credentials: the one the device connected with last.
+Use this when the certificate to revoke is the one the device last connected with. ThingsBoard stores it in the device credentials.
 
 <Steps>
 1. Go to **Devices & assets &#8702; Devices** and open the device.
 2. Click **Manage credentials**.
-3. Click **Revoke certificate**. The dialog shows the serial number and validity period of the certificate.
+3. Click **Revoke certificate**. The dialog shows the serial number and validity period of the certificate. After a leak, compare the serial number with that of the leaked certificate. If they differ, cancel and [revoke the leaked certificate by its PEM](#revoke-a-certificate-by-its-pem).
 4. Optionally, enter a **Reason**. Click **Revoke**.
 </Steps>
 
 The device is disconnected. The **Device Credentials** dialog now shows the revocation date and the reason.
-
-<Aside type="note">
-  If the device has connected with another certificate since the leak, the stored certificate is not the leaked one. Compare the serial number in the dialog. If it differs, revoke the leaked certificate by its PEM.
-</Aside>
 
 ### Revoke a certificate by its PEM
 
@@ -179,23 +181,23 @@ Use the PEM to revoke a certificate that is not stored in device credentials, su
 
 <Steps>
 1. Go to **Security &#8702; Revoked certificates** and click **Revoke certificate**.
-2. Drop the certificate file (`.pem`, `.crt` or `.cer`) or paste the certificate into **Certificate in PEM format**. Provide one certificate, not a chain.
+2. Drag and drop the certificate file (`.pem`, `.crt` or `.cer`, in PEM format) or paste its content into **Certificate in PEM format**. Provide one certificate, not a chain.
 3. Optionally, enter a **Reason**. Click **Revoke**.
 </Steps>
 
 If a device uses the certificate, it is disconnected and appears in the **Device** column. Otherwise, the column shows *Not bound to a device*.
 
-A CA certificate cannot be revoked. To stop trusting a CA, change the certificate on the device profile.
+CA certificates cannot be revoked.
 
 ### Restore a certificate
 
-**Security &#8702; Revoked certificates** lists the revoked certificates of the tenant. To accept a certificate again, click **Restore** in its row and confirm.
+**Security &#8702; Revoked certificates** lists the revoked certificates of the tenant. To accept a certificate again, click the **Restore** icon in its row and confirm with **Yes**.
 
-A revoked certificate cannot be saved as device credentials until you restore it. Revoking and restoring are recorded in the <DocLink product={props.product} path='user-guide/security/audit-log'>audit log</DocLink>.
+A revoked certificate cannot be saved as device credentials until you restore it. The <DocLink product={props.product} path='user-guide/security/audit-log'>audit log</DocLink> records these actions as **Certificate revoked** and **Certificate revocation removed**.
 
 ### Expired certificates
 
-ThingsBoard rejects an expired certificate anyway (see [Expiry](#expiry)), so it removes the revocation from the list seven days after the certificate expires. Until then, the **Expires** column shows *Expired*.
+An expired certificate is rejected anyway (see [Expiry](#expiry)), so ThingsBoard removes its revocation seven days after the certificate expires. Until then, the **Expires** column shows *Expired*.
 
 <ShowFor product={props.product} show={[Products.PE]}>
 
@@ -204,31 +206,21 @@ ThingsBoard rejects an expired certificate anyway (see [Expiry](#expiry)), so it
 | `SQL_TTL_DEVICE_CERTIFICATE_REVOCATIONS_ENABLED` | `true` | Removes the revocations of expired certificates. |
 | `SQL_TTL_DEVICE_CERTIFICATE_REVOCATIONS_SECS` | `604800` | Time after the certificate expires, in seconds. |
 
-Set `SQL_TTL_DEVICE_CERTIFICATE_REVOCATIONS_ENABLED` to `false` if any transport skips the validity check of client certificates, for example with `MQTT_SSL_SKIP_VALIDITY_CHECK_FOR_CLIENT_CERT=true`. Otherwise, a removed revocation makes the expired certificate usable again.
+If a transport that runs as a separate service skips the validity check of client certificates (for example, `MQTT_SSL_SKIP_VALIDITY_CHECK_FOR_CLIENT_CERT=true`), set `SQL_TTL_DEVICE_CERTIFICATE_REVOCATIONS_ENABLED=false` on the ThingsBoard node. Otherwise, an expired certificate works again after its revocation is removed.
 
 </ShowFor>
 
 ### REST API
 
-These requests need a tenant administrator.
-
 | Request | Description |
 |---------|-------------|
 | `POST /api/device/{deviceId}/credentials/revoke` | Revokes the certificate stored in the device credentials. Optional body: `{"reason": "..."}`. |
-| `GET /api/device/{deviceId}/credentials/certificate` | Returns the stored certificate's details and its revocation, if any. Also available to customer users. |
+| `GET /api/device/{deviceId}/credentials/certificate` | Returns the details of the stored certificate and its revocation, if any. |
 | `POST /api/deviceCertificateRevocation` | Revokes a certificate by its PEM. Body: `{"certificate": "<PEM>", "reason": "..."}`; `reason` is optional. |
 | `GET /api/deviceCertificateRevocations?pageSize=10&page=0` | Returns a page of revoked certificates. |
 | `DELETE /api/deviceCertificateRevocation/{revocationId}` | Restores the certificate. |
 
-### If a certificate is compromised
-
-<Steps>
-1. Revoke the certificate in ThingsBoard.
-2. Revoke it in your PKI, so it cannot be used to obtain a new certificate.
-3. Enroll the device again with a new key pair and the same CN. The new certificate is bound when the device connects.
-</Steps>
-
-Short certificate lifetimes limit the damage of a leak that nobody notices.
+All requests except the second one are for tenant administrators only.
 
 ## Troubleshooting
 
