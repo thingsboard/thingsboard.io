@@ -43,6 +43,7 @@ describe('options', { concurrency: true }, () => {
 		[['--port', '0'], /port/],
 		[['--port', '70000'], /port/],
 		[['--port', 'abc'], /port/],
+		...['1883', '8883', '7070', '9090'].map((port) => [['--port', port], /device/]),
 		[['--version', '4.3.1'], /4\.4/],
 		[['--version', '4.4.2;id'], /4\.4/],
 		[['--dir', ''], /--dir needs a value/],
@@ -51,6 +52,14 @@ describe('options', { concurrency: true }, () => {
 			const r = await stops([...args, '--yes'], {}, message);
 			assert.deepEqual(r.dockerCalls, []);
 		});
+
+	test('no HOME, as under cloud-init', async () => {
+		const env = { HOME: undefined };
+		assert.equal((await runScript(['--help'], { env })).code, 0);
+		const r = await runScript(['--yes'], { env });
+		assert.notEqual(r.code, 0);
+		assert.match(r.stderr, /--dir/);
+	});
 
 	test('--help explains and does nothing', async () => {
 		const r = await runScript(['--help']);
@@ -90,7 +99,7 @@ describe('Docker', { concurrency: true }, () => {
 	const missing = (rest: Scenario = {}): Scenario => ({ ...rest, commands: { docker: null, ...rest.commands } });
 	const mac = { uname: 'case "$1" in -m) echo arm64 ;; -r) echo 24.0.0 ;; *) echo Darwin ;; esac' };
 
-	for (const id of ['ubuntu', 'debian', 'raspbian', 'fedora', '"centos"', 'rhel'])
+	for (const id of ['ubuntu', 'debian', 'fedora', '"centos"', 'rhel'])
 		test(`missing on ${id}`, () =>
 			stops(
 				['--yes'],
@@ -121,6 +130,18 @@ describe('Docker', { concurrency: true }, () => {
 		stops(['--yes'], { docker: { server: 'stopped' }, commands: mac }, /open Docker Desktop/i));
 	test('permission denied', () =>
 		stops(['--yes'], { docker: { server: 'denied' } }, /usermod -aG docker/, /log in again/, /root/));
+	test('permission denied and sudo cannot run', async () => {
+		const commands = { sudo: 'echo "Sorry, a password is required" >&2; exit 1' };
+		const r = await stops(
+			['--yes'],
+			{ docker: { server: 'denied' }, commands },
+			/usermod -aG docker/,
+			/password is required/
+		);
+		assert.doesNotMatch(r.stderr, /not running/);
+	});
+	test('32-bit system on a 64-bit kernel', () =>
+		stops(['--yes'], missing({ osRelease: 'ID=raspbian\n', commands: { getconf: 'echo 32' } }), /64-bit/));
 	test('no Compose', () => stops(['--yes'], { docker: { compose: false } }, /docs\.docker\.com\/compose\/install/));
 	test('snap', () => stops(['--yes'], { binDir: 'snap/bin' }, /snap/));
 	test('32-bit ARM', () =>

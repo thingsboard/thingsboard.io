@@ -6,13 +6,12 @@ import { join } from 'node:path';
 import { describe, test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { renderInstaller } from '../../src/installer/render.ts';
-import { compose, prepare, run, type Result, type Scenario } from './harness.ts';
+import { compose, prepare, run, VERSION, withVersion, type Result, type Scenario } from './harness.ts';
 
 const PWSH = process.env.TB_TEST_PWSH ?? 'pwsh';
 const available = spawnSync(PWSH, ['-NoProfile', '-Command', 'exit 0']).status === 0;
 const template = new URL('../../src/installer/install.ps1', import.meta.url);
-const script = existsSync(template) ? renderInstaller(readFileSync(template, 'utf8'), compose) : '';
-const VERSION = script.match(/^\$ScriptVersion = '(.*)'\r?$/m)?.[1] ?? '';
+const script = withVersion(renderInstaller(readFileSync(template, 'utf8'), compose));
 const FAMILY = VERSION.split('.').slice(0, 2).join('.');
 const VOLUMES = ['tb-installer-postgres-data', 'tb-installer-license-data'];
 
@@ -49,7 +48,7 @@ async function runPs(args: string, scenario: PsScenario = {}): Promise<Result> {
 $env:PATH = "$env:SystemRoot\\System32"
 ${scenario.noDocker ? '' : `function docker { & ${quote(process.execPath)} ${fake} @args }`}
 $answers = [Collections.Queue]@(${answers})
-function Read-Host { if ($answers.Count) { $answers.Dequeue() } }
+function Read-Host { [Console]::Out.WriteLine("$args"); if ($answers.Count) { $answers.Dequeue() } }
 function Start-Sleep {}
 function Start-Process { Add-Content -LiteralPath ${quote(join(home, 'calls'))} -Value "start $args" }
 function Get-NetTCPConnection {}
@@ -178,11 +177,12 @@ describe('PowerShell', { concurrency: true, skip: available ? false : 'PowerShel
 		const results = await Promise.all([
 			runPs('-Yes -Prot 1'),
 			runPs('-Yes -Port 70000'),
+			runPs('-Yes -Port 9090'),
 			runPs('-Yes -Expose domain'),
 			runPs('-Yes -Version 4.3.1'),
 			runPs(''),
 		]);
-		const messages = [/Prot/, /port/i, /local.*network/, /4\.4/, /-Yes/];
+		const messages = [/Prot/, /port/i, /device/, /local.*network/, /4\.4/, /-Yes/];
 		results.forEach((r, i) => {
 			stops(r, messages[i]);
 			assert.deepEqual(r.dockerCalls, []);
@@ -226,10 +226,59 @@ function Get-NetUDPEndpoint { [pscustomobject]@{ LocalAddress = '0.0.0.0'; Local
 		stops(foreign, /-Dir/);
 		stops(windowsContainers, /Linux containers/);
 
-		stops(await runPs('-Yes', { after: install, docker: { install: 'ok' } }), /not finished/);
+		const unattended = await runPs('-Yes', { after: install, docker: { install: 'ok' } });
+		assert.match(unattended.stderr, /THROWN.*not finished/);
+		assert.ok(!unattended.dockerCalls.some((c) => /down|volume rm/.test(c)));
 		const again = await runPs('', { after: install, docker: { install: 'ok' }, answers: 'y\n' });
 		ok(again);
 		assert.ok(changes(again).includes('volume rm tb-installer-postgres-data'));
+	});
+
+	test('data of an earlier installation is safe', async () => {
+		const unfinished = (users: number | 'error') =>
+			installed(VERSION, {
+				files: { '.installer': 'FORMAT=1\nDB_INITIALIZED=0\n' },
+				docker: { users, running: false },
+				answers: 'y\n',
+			});
+		const custom = "TB_POSTGRES_PASSWORD='pa$$word #1'";
+		const lost = env(VERSION).replace(/TB_POSTGRES_PASSWORD.*\n/, '');
+		const [used, unknown, list, gone, noPassword, kept] = await Promise.all([
+			runPs('', unfinished(1)),
+			runPs('', unfinished('error')),
+			runPs('-Yes', installed(VERSION, { docker: { volumeList: 'fail' } })),
+			runPs('-Yes', installed(VERSION, { docker: { volumes: [], running: false } })),
+			runPs('-Yes', installed(VERSION, { files: { '.env': lost } })),
+			runPs(
+				'-Yes',
+				installed(VERSION, {
+					files: {
+						'.env': env(VERSION)
+							.replace('TB_POSTGRES_PASSWORD=secret', () => custom)
+							.replace('UI_BIND=127.0.0.1', 'UI_BIND=10.0.0.5'),
+					},
+				})
+			),
+		]);
+		ok(used);
+		assert.match(used.file('.installer'), /^DB_INITIALIZED=1$/m);
+		assert.match(unknown.stderr, /THROWN/);
+		for (const r of [used, unknown]) assert.ok(!r.dockerCalls.some((c) => /down|volume rm|INSTALL_TB/.test(c)));
+		stops(list);
+		stops(gone, /database/);
+		stops(noPassword, /password/);
+		ok(kept);
+		assert.ok(kept.file('.env').includes(`${custom}\n`));
+		assert.match(kept.file('.env'), /^TB_UI_BIND=10\.0\.0\.5$/m);
+	});
+
+	test('the update question names both versions', async () => {
+		const r = await runPs('', installed(`${FAMILY}.0`, { answers: 'n\n' }));
+		assert.match(r.stdout, /from 4\.4\.0 to 4\.4\.2\.1\?/);
+	});
+
+	test('the printed command does not remove data of another folder', async () => {
+		assert.match((await runPs('-Yes')).stdout, /cd '.*' -ErrorAction Stop; docker compose down --volumes/);
 	});
 
 	test('second run', async () => {
@@ -245,7 +294,7 @@ function Get-NetUDPEndpoint { [pscustomobject]@{ LocalAddress = '0.0.0.0'; Local
 				runPs('-Yes -Port 9000', installed()),
 				runPs('-Yes -Reconfigure -Expose network', installed()),
 				runPs('-Yes', { docker: { volumes: VOLUMES }, files: { '.installer': 'FORMAT=1\nDB_INITIALIZED=1\n' } }),
-				runPs('-Yes', installed(VERSION, { docker: { volumes: [], running: false } })),
+				runPs('', installed(VERSION, { docker: { volumes: [], running: false }, answers: 'y\n1\n' })),
 			]);
 		for (const r of [same, announced, updated, reconfigured, emptied]) ok(r);
 		assert.deepEqual(changes(same), [`compose up -d #${VERSION}`]);

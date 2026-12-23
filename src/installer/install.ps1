@@ -103,9 +103,23 @@ function Invoke-Compose([string]$Directory, [string[]]$Arguments) {
 	try { Invoke-Native { docker compose @Arguments } } finally { Pop-Location }
 }
 
+# "Unknown" must not look like "no".
 function Test-DockerVolume([string]$Name) {
-	$names = @(Invoke-Native { docker volume ls -q --filter name=tb-installer- 2>$null })
+	$names = @(Invoke-Native { docker volume ls -q --filter name=tb-installer- })
+	if ($LASTEXITCODE -ne 0) { throw 'Docker cannot list its volumes. Nothing was changed.' }
 	$names -contains $Name
+}
+
+# An unfinished installation: did the setup go on without the script, and is the database in use?
+# Prints yes, no, or unknown when PostgreSQL does not answer.
+function Get-DatabaseUse([string]$Directory) {
+	$null = Invoke-Compose $Directory @('up', '-d', '--wait', 'postgres') 2>&1
+	if ($LASTEXITCODE -ne 0) { return 'unknown' }
+	$query = @('exec', '-T', 'postgres', 'psql', '-U', 'postgres', '-d', 'thingsboard', '-Atc', 'SELECT count(*) FROM tb_user')
+	$users = ((Invoke-Compose $Directory $query 2>&1 | ForEach-Object { "$_" }) -join "`n").Trim()
+	if ($users -eq '0' -or $users -match 'tb_user\W+does not exist') { return 'no' }
+	if ($users -match '^\d+$') { return 'yes' }
+	'unknown'
 }
 
 function Test-DockerRunning {
@@ -242,6 +256,7 @@ function Install-ThingsBoard {
 	if ($Port -and ($Port -notmatch '^\d{1,5}$' -or [int]$Port -lt 1 -or [int]$Port -gt 65535)) {
 		throw '-Port must be a number from 1 to 65535.'
 	}
+	if (@('1883', '8883', '7070', '9090') -contains $Port) { throw "Port $Port is for device connections. Choose another one for -Port." }
 	$family = Get-VersionFamily $ScriptVersion
 	if ($Version -and (-not (Test-Version $Version) -or (Get-VersionFamily $Version) -ne $family)) {
 		throw "This script installs ThingsBoard $family.x, for example -Version $ScriptVersion."
@@ -290,11 +305,27 @@ function Install-ThingsBoard {
 			throw "$Dir was created by a newer installer."
 		} elseif (-not (Test-Path -LiteralPath $envFile)) {
 			if ($hasDatabase) { throw "$envFile is missing. It has the database password; restore it from a copy." }
-		} elseif ($hasDatabase) {
+		} elseif (-not $hasDatabase) {
+			# Removed by the user, or this is another Docker (context) than the one with the data.
+			if ((Read-KeyValue $stateFile 'DB_INITIALIZED') -eq '1') {
+				$missing = "The database of $Dir does not exist in this Docker."
+				if ($Yes) { throw "$missing To create a new one, run this command without -Yes." }
+				if ((Read-Host "$missing Create a new, empty one? [y/N]") -notmatch '^y(es)?$') { throw 'Nothing was changed.' }
+			}
+		} else {
+			if (-not (Read-KeyValue $envFile 'TB_POSTGRES_PASSWORD')) {
+				throw "TB_POSTGRES_PASSWORD is missing in $envFile. It is the password of the existing database; restore it from a copy."
+			}
 			$installed = Read-KeyValue $envFile 'TB_VERSION'
 			if (-not (Test-Version $installed)) { throw "TB_VERSION in $envFile is not a version: `"$installed`"." }
-			$state = 'unfinished'
-			if ((Read-KeyValue $stateFile 'DB_INITIALIZED') -eq '1') { $state = 'installed' }
+			$state = 'installed'
+			if ((Read-KeyValue $stateFile 'DB_INITIALIZED') -ne '1') {
+				switch (Get-DatabaseUse $Dir) {
+					'yes' { Write-KeyValues $stateFile ([ordered]@{ DB_INITIALIZED = '1' }) }
+					'no' { $state = 'unfinished' }
+					default { throw "The previous installation in $Dir was not finished, and its database does not answer, so it may have data. Nothing was removed." }
+				}
+			}
 		}
 
 		# --- Settings: options, then earlier settings, then a question or the defaults ---
@@ -347,7 +378,7 @@ function Install-ThingsBoard {
 					$action = 'update'
 				} elseif ($Yes) {
 					Write-Host "ThingsBoard $target is available; $installed stays. To update, add -Upgrade."
-				} elseif ((Read-Host "Update ThingsBoard from $installed to $target? [y/N]") -match '^y(es)?$') {
+				} elseif ((Read-Host "Update ThingsBoard from $installed to ${target}? [y/N]") -match '^y(es)?$') {
 					$action = 'update'
 				}
 			}
@@ -356,12 +387,15 @@ function Install-ThingsBoard {
 
 		# --- Checks: our own running containers hold the ports, except a newly chosen one ---
 
-		$running = ''
-		if ($state -eq 'installed') { $running = "$(Invoke-Compose $Dir @('ps', '-q', 'thingsboard') 2>$null)".Trim() }
+		# Not "compose ps": it needs valid Compose files, and this run may have to repair them.
+		$labels = 'project=tb-installer', 'service=thingsboard', 'oneoff=False' | ForEach-Object { '--filter', "label=com.docker.compose.$_" }
+		$running = "$(Invoke-Native { docker ps -q @labels })".Trim()
 		$busy = @(Get-BusyPorts $Expose ([int]$Port))
 		if ($running) { $busy = @($busy | Where-Object { $Port -ne $oldPort -and $_.StartsWith("$Port/") }) }
 		if ($busy.Count) {
-			throw "These ports are used by other programs: $($busy -join ', '). Stop those programs, or choose another port for the web interface with -Port."
+			$option = '-Port'
+			if ($state -ne 'new') { $option = '-Reconfigure -Port' }
+			throw "These ports are used by other programs: $($busy -join ', '). Stop those programs, or choose another port for the web interface with $option."
 		}
 		if ($action -ne 'start') { Show-ResourceWarnings }
 
@@ -369,20 +403,32 @@ function Install-ThingsBoard {
 
 		$uiBind = '127.0.0.1'
 		if ($Expose -eq 'network') { $uiBind = '0.0.0.0' }
-		$password = Read-KeyValue $envFile 'TB_POSTGRES_PASSWORD'
-		if (-not $password) { $password = New-RandomPassword }
+		$deviceBind = $uiBind
+		if ($state -ne 'new' -and -not $Reconfigure) {
+			# The user may have chosen other addresses in .env, for example behind a proxy.
+			$kept = Read-KeyValue $envFile 'TB_UI_BIND'
+			if ($kept) { $uiBind = $kept }
+			$kept = Read-KeyValue $envFile 'TB_DEVICE_BIND'
+			if ($kept) { $deviceBind = $kept }
+		}
+		$uiHost = '127.0.0.1'
+		if ($uiBind -ne '0.0.0.0') { $uiHost = $uiBind }
 		$settings = [ordered]@{
 			TB_VERSION = $target
 			TB_EXPOSE = $Expose
 			TB_UI_BIND = $uiBind
 			TB_UI_PORT = $Port
-			TB_DEVICE_BIND = $uiBind
-			TB_POSTGRES_PASSWORD = $password
+			TB_DEVICE_BIND = $deviceBind
 		}
+		# A password that is there stays exactly as it is written.
+		if (-not (Read-KeyValue $envFile 'TB_POSTGRES_PASSWORD')) { $settings['TB_POSTGRES_PASSWORD'] = New-RandomPassword }
+		$stageSettings = [ordered]@{}
+		foreach ($key in $settings.Keys) { $stageSettings[$key] = $settings[$key] }
+		if (-not $stageSettings.Contains('TB_POSTGRES_PASSWORD')) { $stageSettings['TB_POSTGRES_PASSWORD'] = 'unused' }
 		if ($action -ne 'start') {
 			$stage = Join-Path ([IO.Path]::GetTempPath()) "tb-installer-$([guid]::NewGuid().ToString('N'))"
 			$null = New-Item -ItemType Directory -Path $stage
-			Write-InstallFiles $stage $settings
+			Write-InstallFiles $stage $stageSettings
 			Write-Host "Downloading ThingsBoard $target ..."
 			Invoke-Compose $stage @('pull') | Out-Host
 			if ($LASTEXITCODE -ne 0) {
@@ -432,13 +478,14 @@ function Install-ThingsBoard {
 
 		# --- Wait for the web interface ---
 
-		$prefix = "cd '$($Dir.Replace("'", "''"))'; docker compose"
+		# -ErrorAction Stop: after a failed cd, the command must not run in another folder.
+		$prefix = "cd '$($Dir.Replace("'", "''"))' -ErrorAction Stop; docker compose"
 		if ($Dir -match '[\[\]*?]') { $prefix = $prefix -replace '^cd ', 'cd -LiteralPath ' }
 		Write-Host 'Waiting for the web interface ...'
 		$setup = ''
 		for ($i = 0; $i -lt 100 -and -not $setup; $i++) {
 			try {
-				$setup = (Invoke-RestMethod -UseBasicParsing -TimeoutSec 5 "http://127.0.0.1:$Port/api/noauth/setup/state").status
+				$setup = (Invoke-RestMethod -UseBasicParsing -TimeoutSec 5 "http://${uiHost}:$Port/api/noauth/setup/state").status
 			} catch {
 				$setup = ''
 			}

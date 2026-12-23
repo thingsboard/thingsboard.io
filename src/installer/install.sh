@@ -72,7 +72,8 @@ ask_yes() {
 # read_kv FILE KEY: prints the value, or nothing.
 read_kv() {
 	[ -f "$1" ] || return 0
-	tr -d '\r' <"$1" | sed -n "s/^$2=//p" | tail -n 1 | sed -e 's/^"\(.*\)"$/\1/' -e "s/^'\(.*\)'\$/\1/"
+	# LC_ALL=C: tools on macOS stop at bytes that are not UTF-8, and the rest of the file would be lost.
+	LC_ALL=C tr -d '\r' <"$1" | LC_ALL=C sed -n "s/^$2=//p" | tail -n 1 | LC_ALL=C sed -e 's/^"\(.*\)"$/\1/' -e "s/^'\(.*\)'\$/\1/"
 }
 
 # set_kv FILE KEY VALUE: replaces or appends one line, keeps the others.
@@ -80,7 +81,7 @@ set_kv() {
 	local tmp="$1.tmp.$$"
 	(
 		umask 077
-		{ [ ! -f "$1" ] || tr -d '\r' <"$1"; } | KV_KEY="$2" KV_VALUE="$3" awk '
+		{ [ ! -f "$1" ] || LC_ALL=C tr -d '\r' <"$1"; } | LC_ALL=C KV_KEY="$2" KV_VALUE="$3" awk '
 			index($0, ENVIRON["KV_KEY"] "=") == 1 { if (!done) print ENVIRON["KV_KEY"] "=" ENVIRON["KV_VALUE"]; done = 1; next }
 			{ print }
 			END { if (!done) print ENVIRON["KV_KEY"] "=" ENVIRON["KV_VALUE"] }' >"$tmp"
@@ -119,7 +120,8 @@ decide_action() {
 # --- Options ----------------------------------------------------------------
 
 parse_args() {
-	TB_DIR="${TB_HOME:-$HOME/thingsboard}"
+	# cloud-init runs scripts without HOME.
+	TB_DIR="${TB_HOME:-${HOME:+$HOME/thingsboard}}"
 	TB_TARGET="${TB_VERSION:-}"
 	TB_EXPOSE='' TB_UI_PORT=''
 	ASSUME_YES=0 ALLOW_UPGRADE=0 RECONFIGURE=0 NO_OPEN=0
@@ -159,6 +161,8 @@ parse_args() {
 		is_version "$TB_TARGET" && [ "$(family "$TB_TARGET")" = "$(family "$SCRIPT_VERSION")" ] ||
 			die "This script installs ThingsBoard $(family "$SCRIPT_VERSION").x, for example --version $SCRIPT_VERSION."
 	fi
+	case "$TB_UI_PORT" in 1883 | 8883 | 7070 | 9090) die "Port $TB_UI_PORT is for device connections. Choose another one for --port." ;; esac
+	[ -n "$TB_DIR" ] || die "HOME is not set. Name the directory for ThingsBoard with --dir."
 	case "$TB_DIR" in /*) ;; *) TB_DIR="$PWD/$TB_DIR" ;; esac
 }
 
@@ -182,6 +186,8 @@ detect_system() {
 	x86_64 | amd64 | aarch64 | arm64) ;;
 	*) die "ThingsBoard images need a 64-bit system (x86-64 or ARM64); this one is $(uname -m)." ;;
 	esac
+	# Raspberry Pi OS may combine a 64-bit kernel with a 32-bit system.
+	[ "$(getconf LONG_BIT 2>/dev/null)" != 32 ] || die "ThingsBoard images need a 64-bit system; this one is 32-bit with a 64-bit kernel."
 }
 
 # Every Docker call goes through here. DOCKER_COMMAND is "docker" or "sudo docker".
@@ -215,7 +221,7 @@ no_docker() {
 		fi
 	else
 		case "$DISTRO" in
-		ubuntu | debian | raspbian | fedora | centos | rhel)
+		ubuntu | debian | fedora | centos | rhel)
 			how="Install it with Docker's own script:
   curl -fsSL https://get.docker.com | sudo sh"
 			;;
@@ -245,7 +251,7 @@ install_docker() {
 		install_docker_macos
 		return
 	fi
-	case "$DISTRO" in ubuntu | debian | raspbian | fedora | centos | rhel) ;; *) no_docker ;; esac
+	case "$DISTRO" in ubuntu | debian | fedora | centos | rhel) ;; *) no_docker ;; esac
 	if [ "$WSL" = 1 ]; then
 		# --yes does not say which of the two the user wants.
 		[ "$ASSUME_YES" = 0 ] || [ "${TB_INSTALL_DOCKER:-}" = 1 ] || no_docker
@@ -372,7 +378,8 @@ Remove it and install Docker from https://docs.docker.com/engine/install/"
 	fi
 	if [ "$state" = denied ] && command -v sudo >/dev/null 2>&1; then
 		DOCKER_COMMAND='sudo docker'
-		state="$(docker_state)"
+		# Docker runs, so a failure here is about sudo: no password without a terminal, or not allowed.
+		if dk version >/dev/null </dev/null; then state=ok; fi
 		[ "$state" != ok ] || warn "Your user may not use Docker, so this script uses sudo. To use Docker without it, run
   sudo usermod -aG docker \"\$USER\"
 and log in again. This group gives the same rights as root."
@@ -423,7 +430,8 @@ ports_in_use() {
 
 # check_ports RUNNING: our own running containers hold the ports, except a newly chosen one.
 check_ports() {
-	local busy
+	local busy option='--port'
+	[ "$STATE" = new ] || option='--reconfigure --port'
 	busy="$(ports_in_use)"
 	if [ -n "$1" ]; then
 		[ "$TB_UI_PORT" != "$OLD_PORT" ] || return 0
@@ -431,7 +439,7 @@ check_ports() {
 	fi
 	[ -z "$busy" ] || die "These ports are used by other programs:
 $(printf '%s\n' "$busy" | sed 's/^/  /')
-Stop those programs, or choose another port for the web interface with --port."
+Stop those programs, or choose another port for the web interface with $option."
 }
 
 check_resources() {
@@ -453,33 +461,67 @@ check_resources() {
 
 # --- The installation directory ---------------------------------------------
 
-volume_exists() { dk volume ls -q --filter name=tb-installer- 2>/dev/null </dev/null | grep -qx "$1"; }
+# Sets HAS_DB: whether the database volume exists. "Unknown" must not look like "no".
+find_database() {
+	local volumes
+	volumes="$(dk volume ls -q --filter name=tb-installer- </dev/null)" || die "Docker cannot list its volumes. Nothing was changed."
+	HAS_DB=0
+	! printf '%s\n' "$volumes" | grep -qx "$DB_VOLUME" || HAS_DB=1
+}
+
+# An unfinished installation: did the setup go on without the script, and is the database in use?
+# Prints yes, no, or nothing when PostgreSQL does not answer.
+database_in_use() {
+	local users
+	compose up -d --wait postgres >/dev/null 2>&1 || return 0
+	users="$(compose exec -T postgres psql -U postgres -d thingsboard -Atc 'SELECT count(*) FROM tb_user' 2>&1)"
+	case "$users" in
+	0 | *'"tb_user" does not exist'*) echo no ;;
+	'' | *[!0-9]*) ;;
+	*) echo yes ;;
+	esac
+}
 
 # Sets STATE (new, unfinished or installed) and, unless new, INSTALLED_VERSION.
 # Stops when the directory or the volumes belong to something else.
 inspect_dir() {
 	INSTALLED_VERSION=''
 	STATE=new
+	find_database
 	if [ ! -f "$TB_DIR/.installer" ]; then
 		if [ -e "$TB_DIR" ] && { [ ! -d "$TB_DIR" ] || [ -n "$(ls -A "$TB_DIR")" ]; }; then
 			die "$TB_DIR already has files that this installer did not create. Nothing was changed.
 Choose another directory with --dir."
 		fi
-		! volume_exists "$DB_VOLUME" || die "This computer already has a ThingsBoard database from this installer, but not in $TB_DIR.
+		[ "$HAS_DB" = 0 ] || die "This computer already has a ThingsBoard database from this installer, but not in $TB_DIR.
 If it is in another directory, name it with --dir. Only one installation per computer is supported."
 		return
 	fi
 	[ "$(read_kv "$TB_DIR/.installer" FORMAT)" = 1 ] || die "$TB_DIR was created by a newer installer."
 	if [ ! -f "$TB_DIR/.env" ]; then
-		! volume_exists "$DB_VOLUME" || die "$TB_DIR/.env is missing. It has the database password; restore it from a copy."
+		[ "$HAS_DB" = 0 ] || die "$TB_DIR/.env is missing. It has the database password; restore it from a copy."
 		return
 	fi
-	# Without the database there is nothing to keep but the settings.
-	volume_exists "$DB_VOLUME" || return 0
+	if [ "$HAS_DB" = 0 ]; then
+		# Removed by the user, or this is another Docker (context) than the one with the data.
+		if [ "$(read_kv "$TB_DIR/.installer" DB_INITIALIZED)" = 1 ]; then
+			[ "$ASSUME_YES" = 0 ] || die "The database of $TB_DIR does not exist in this Docker. To create a new one, run this command without --yes."
+			ask_yes "The database of $TB_DIR does not exist in this Docker. Create a new, empty one?" || die "Nothing was changed."
+		fi
+		return
+	fi
+	[ -n "$(read_kv "$TB_DIR/.env" TB_POSTGRES_PASSWORD)" ] ||
+		die "TB_POSTGRES_PASSWORD is missing in $TB_DIR/.env. It is the password of the existing database; restore it from a copy."
 	INSTALLED_VERSION="$(read_kv "$TB_DIR/.env" TB_VERSION)"
 	is_version "$INSTALLED_VERSION" || die "TB_VERSION in $TB_DIR/.env is not a version: \"$INSTALLED_VERSION\"."
 	STATE=installed
-	[ "$(read_kv "$TB_DIR/.installer" DB_INITIALIZED)" = 1 ] || STATE=unfinished
+	[ "$(read_kv "$TB_DIR/.installer" DB_INITIALIZED)" = 1 ] && return
+	case "$(database_in_use)" in
+	yes) set_kv "$TB_DIR/.installer" DB_INITIALIZED 1 ;;
+	no) STATE=unfinished ;;
+	*) die "The previous installation in $TB_DIR was not finished, and its database does not answer, so it may have data.
+Nothing was removed. Look at the logs: cd $(printf '%q' "$TB_DIR") && $DOCKER_COMMAND compose logs postgres" ;;
+	esac
 }
 
 # Fills TB_EXPOSE and TB_UI_PORT from the options, the earlier settings, a question or the defaults.
@@ -559,23 +601,32 @@ random_password() {
 
 # Prepares the files in STAGE, a temporary directory. Nothing in TB_DIR changes until write_files.
 stage_files() {
-	local ui=127.0.0.1 device=127.0.0.1 password
+	local ui=127.0.0.1 device=127.0.0.1 kept
 	if [ "$TB_EXPOSE" = network ]; then ui=0.0.0.0 device=0.0.0.0; fi
+	if [ "$STATE" != new ] && [ "$RECONFIGURE" = 0 ]; then
+		# The user may have chosen other addresses in .env, for example behind a proxy.
+		kept="$(read_kv "$TB_DIR/.env" TB_UI_BIND)" && ui="${kept:-$ui}"
+		kept="$(read_kv "$TB_DIR/.env" TB_DEVICE_BIND)" && device="${kept:-$device}"
+	fi
+	UI_HOST=127.0.0.1
+	[ "$ui" = 0.0.0.0 ] || UI_HOST="$ui"
 	STAGE="$(mktemp -d "${TMPDIR:-/tmp}/tb-installer.XXXXXX")" || die "Cannot create a temporary directory."
 	trap 'rm -rf "$STAGE"' EXIT
 	trap 'exit 130' INT
 	trap 'exit 143' TERM HUP
 	compose_file >"$STAGE/docker-compose.yml"
 	[ ! -f "$TB_DIR/.env" ] || (umask 077 && cat "$TB_DIR/.env" >"$STAGE/.env")
-	password="$(read_kv "$STAGE/.env" TB_POSTGRES_PASSWORD)"
-	[ -n "$password" ] || password="$(random_password)"
-	[ -n "$password" ] || die "Cannot create a password for the database."
+	# A password that is there stays exactly as it is written.
+	if [ -z "$(read_kv "$STAGE/.env" TB_POSTGRES_PASSWORD)" ]; then
+		kept="$(random_password)"
+		[ -n "$kept" ] || die "Cannot create a password for the database."
+		set_kv "$STAGE/.env" TB_POSTGRES_PASSWORD "$kept"
+	fi
 	set_kv "$STAGE/.env" TB_VERSION "$TARGET"
 	set_kv "$STAGE/.env" TB_EXPOSE "$TB_EXPOSE"
 	set_kv "$STAGE/.env" TB_UI_BIND "$ui"
 	set_kv "$STAGE/.env" TB_UI_PORT "$TB_UI_PORT"
 	set_kv "$STAGE/.env" TB_DEVICE_BIND "$device"
-	set_kv "$STAGE/.env" TB_POSTGRES_PASSWORD "$password"
 }
 
 pull_images() {
@@ -645,7 +696,7 @@ wait_for_ui() {
 	local left="$1" answer
 	SETUP_STATE=''
 	while [ "$left" -gt 0 ]; do
-		answer="$(http_get "http://127.0.0.1:$TB_UI_PORT/api/noauth/setup/state")"
+		answer="$(http_get "http://$UI_HOST:$TB_UI_PORT/api/noauth/setup/state")"
 		case "$answer" in
 		*'"status"'*)
 			SETUP_STATE="$(printf '%s' "$answer" | sed 's/.*"status" *: *"\([A-Z_]*\)".*/\1/')"
@@ -718,7 +769,8 @@ open_browser() {
 		opener=xdg-open
 	fi
 	[ -n "$opener" ] && command -v "$opener" >/dev/null 2>&1 || return 0
-	"$opener" "$url" >/dev/null 2>&1 </dev/null || true
+	# In the background: on some desktops xdg-open runs until the browser is closed.
+	("$opener" "$url" >/dev/null 2>&1 </dev/null &)
 }
 
 # --- Main -------------------------------------------------------------------
@@ -737,7 +789,9 @@ main() {
 	choose_action
 
 	local running=''
-	[ "$STATE" != installed ] || running="$(compose ps -q thingsboard 2>/dev/null)"
+	# Not "compose ps": it needs valid Compose files, and this run may have to repair them.
+	running="$(dk ps -q --filter label=com.docker.compose.project=tb-installer --filter label=com.docker.compose.service=thingsboard \
+		--filter label=com.docker.compose.oneoff=False </dev/null)"
 	check_ports "$running"
 	[ "$ACTION" = start ] || check_resources
 

@@ -4,15 +4,17 @@ import { existsSync, mkdtempSync, readdirSync, statSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, test } from 'node:test';
-import { compose, runScript, script, type Result, type Scenario } from './harness.ts';
+import { compose, runScript, script, VERSION, type Result, type Scenario } from './harness.ts';
 
-const VERSION = script.match(/^SCRIPT_VERSION='(.*)'$/m)![1];
 const VOLUMES = ['tb-installer-postgres-data', 'tb-installer-license-data'];
 
 /** Docker calls that change something. */
 const changes = (r: Result) => r.dockerCalls.filter((c) => /^(compose (pull|up|run|stop|down)|volume rm)/.test(c));
 const env = (version: string, rest = '') =>
 	`TB_VERSION=${version}\nTB_EXPOSE=local\nTB_UI_BIND=127.0.0.1\nTB_UI_PORT=8080\nTB_DEVICE_BIND=127.0.0.1\nTB_POSTGRES_PASSWORD=secret\n${rest}`;
+
+/** Docker calls that lose data. */
+const removals = (r: Result) => r.dockerCalls.filter((c) => /^(compose down|volume rm)/.test(c));
 
 /** An earlier installation in ~/thingsboard. */
 const installed = (version = VERSION, rest: Scenario = {}): Scenario => ({
@@ -54,10 +56,13 @@ describe('first install', { concurrency: true }, () => {
 	test('variables of the shell do not reach Compose', async () => {
 		const r = await runScript(['--yes'], {
 			env: { TB_POSTGRES_PASSWORD: 'leaked', COMPOSE_FILE: '/x.yml', TB_UI_BIND: '0.0.0.0', TB_EXPOSE: 'network' },
-			commands: { ip: 'env >&2' },
 		});
 		ok(r);
 		assert.doesNotMatch(r.file('.env'), /leaked|0\.0\.0\.0|network/);
+		assert.deepEqual(
+			r.dockerCalls.filter((c) => c.includes('LEAKED')),
+			[]
+		);
 	});
 
 	test('questions: network', async () => {
@@ -127,7 +132,7 @@ describe('unfinished install', { concurrency: true }, () => {
 		const r = await runScript(['--yes'], { after: await failed(), docker: { install: 'ok' } });
 		assert.notEqual(r.code, 0);
 		assert.match(r.stderr, /not finished/);
-		assert.deepEqual(changes(r), []);
+		assert.deepEqual(removals(r), []);
 	});
 	test('a clean start after a yes keeps the settings', async () => {
 		const before = await failed();
@@ -136,6 +141,7 @@ describe('unfinished install', { concurrency: true }, () => {
 		assert.deepEqual(
 			changes(r).map((c) => c.replace(/ #.*/, '')),
 			[
+				'compose up -d --wait postgres',
 				'compose pull',
 				'compose down --remove-orphans',
 				'volume rm tb-installer-postgres-data',
@@ -149,7 +155,21 @@ describe('unfinished install', { concurrency: true }, () => {
 	test('a no changes nothing', async () => {
 		const r = await runScript([], { after: await failed(), docker: { install: 'ok' }, answers: 'n\n' });
 		assert.notEqual(r.code, 0);
-		assert.deepEqual(changes(r), []);
+		assert.deepEqual(removals(r), []);
+	});
+	test('the setup went on without the script and the database is in use', async () => {
+		for (const args of [['--yes'], []]) {
+			const r = await runScript(args, { after: await failed(), docker: { install: 'ok', users: 2 }, answers: 'y\n' });
+			ok(r);
+			assert.deepEqual(removals(r), []);
+			assert.ok(!changes(r).some((c) => c.includes('INSTALL_TB')));
+			assert.match(r.file('.installer'), /^DB_INITIALIZED=1$/m);
+		}
+	});
+	test('a database that cannot be checked is not removed', async () => {
+		const r = await runScript([], { after: await failed(), docker: { install: 'ok', users: 'error' }, answers: 'y\n' });
+		assert.notEqual(r.code, 0);
+		assert.deepEqual(removals(r), []);
 	});
 	test('stopped before the database existed', async () => {
 		const r = await runScript(['--yes'], {
@@ -175,6 +195,7 @@ describe('second run', { concurrency: true }, () => {
 		ok(await runScript(['--yes'], installed(VERSION, { commands: { ss } })));
 		const stopped = await runScript(['--yes'], installed(VERSION, { commands: { ss }, docker: { running: false } }));
 		assert.match(stopped.stderr, /8080\/tcp/);
+		assert.match(stopped.stderr, /--reconfigure --port/);
 	});
 	test('update without --upgrade is only announced', async () => {
 		const r = await runScript(['--yes'], installed(older));
@@ -261,8 +282,44 @@ describe('second run', { concurrency: true }, () => {
 			assert.notEqual(r.code, 0);
 			assert.deepEqual(changes(r), []);
 		});
-	test('all data was removed, the files stayed', async () => {
+	test('own bind addresses stay until --reconfigure', async () => {
+		const files = {
+			'.env': env(VERSION)
+				.replace('EXPOSE=local', 'EXPOSE=network')
+				.replace('DEVICE_BIND=127.0.0.1', 'DEVICE_BIND=10.0.0.5'),
+		};
+		const kept = await runScript(['--yes'], installed(VERSION, { files }));
+		ok(kept);
+		assert.match(kept.file('.env'), /^TB_UI_BIND=127\.0\.0\.1$/m);
+		assert.match(kept.file('.env'), /^TB_DEVICE_BIND=10\.0\.0\.5$/m);
+		const again = await runScript(['--yes', '--reconfigure'], installed(VERSION, { files }));
+		assert.match(again.file('.env'), /^TB_UI_BIND=0\.0\.0\.0$/m);
+	});
+	test('the password line is not rewritten', async () => {
+		const line = "TB_POSTGRES_PASSWORD='pa$$word #1'";
+		const files = { '.env': env(VERSION).replace('TB_POSTGRES_PASSWORD=secret', () => line) };
+		assert.ok((await runScript(['--yes'], installed(VERSION, { files }))).file('.env').includes(`${line}\n`));
+	});
+	test('a lost password stops', async () => {
+		const files = { '.env': env(VERSION).replace(/TB_POSTGRES_PASSWORD.*\n/, '') };
+		const r = await runScript(['--yes'], installed(VERSION, { files }));
+		assert.notEqual(r.code, 0);
+		assert.match(r.stderr, /password/);
+		assert.deepEqual(changes(r), []);
+	});
+	test('Docker does not list the volumes', async () => {
+		const r = await runScript(['--yes'], installed(VERSION, { docker: { volumeList: 'fail' } }));
+		assert.notEqual(r.code, 0);
+		assert.deepEqual(changes(r), []);
+		assert.match(r.file('.installer'), /^DB_INITIALIZED=1$/m);
+	});
+	test('all data was removed, --yes does not decide', async () => {
 		const r = await runScript(['--yes'], installed(VERSION, { docker: { volumes: [], running: false } }));
+		assert.notEqual(r.code, 0);
+		assert.deepEqual(changes(r), []);
+	});
+	test('all data was removed, the files stayed', async () => {
+		const r = await runScript([], installed(VERSION, { docker: { volumes: [], running: false }, answers: 'y\n1\n' }));
 		ok(r);
 		assert.ok(changes(r).some((c) => c.includes('INSTALL_TB')));
 		assert.match(r.file('.env'), /^TB_POSTGRES_PASSWORD=secret$/m);
@@ -309,7 +366,11 @@ describe('final message', { concurrency: true }, () => {
 		assert.match(r.stderr, /docker compose logs/);
 	});
 	test('opens the browser only in local mode and only when asked by a person', async () => {
-		const xdg = { commands: { 'xdg-open': 'echo "opened $1" >>"$HOME/opened"' }, env: { DISPLAY: ':0' } };
+		// Some desktops keep xdg-open running until the browser closes; the script must not wait.
+		const xdg = {
+			commands: { 'xdg-open': 'echo "opened $1" >>"$HOME/opened"; while kill -0 $PPID 2>/dev/null; do :; done' },
+			env: { DISPLAY: ':0' },
+		};
 		const opened = (r: Result) => existsSync(join(r.home, 'opened'));
 		assert.equal(opened(await runScript([], { ...xdg, answers: '1\n' })), true);
 		assert.equal(opened(await runScript(['--no-open'], { ...xdg, answers: '1\n' })), false);

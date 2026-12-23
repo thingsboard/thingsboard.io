@@ -53,6 +53,9 @@ TB_INSTALL_TTY="$WORK/yes" installer --no-open --version "$previous" || fail "cl
 curl -fsS "$STATE_URL" | grep LICENSE_REQUIRED || fail "setup state"
 
 step "published ports"
+for service in postgres tb-web-report thingsboard; do
+	[ -n "$(compose ps -q $service)" ] || fail "$service does not run"
+done
 [ -z "$(docker port "$(compose ps -q postgres)")" ] || fail "PostgreSQL is published"
 [ -z "$(docker port "$(compose ps -q tb-web-report)")" ] || fail "tb-web-report is published"
 docker port "$(compose ps -q thingsboard)" | grep -v '127\.0\.0\.1:' && fail "a port is open to the network"
@@ -66,7 +69,14 @@ if [ "$previous" != "$current" ]; then
 	step "update from $previous to $current"
 	installer --yes --upgrade || fail "update"
 	docker inspect -f '{{.Config.Image}}' "$(compose ps -q thingsboard)" | grep -q ":$current\$" || fail "version after the update"
-	compose exec -T postgres psql -U postgres -d thingsboard -Atc 'select schema_version from tb_schema_settings'
+	# ThingsBoard updates the database in the background after it has started: 4.4.2.1 is 4004002001.
+	expected="$(echo "$current.0.0" | awk -F. '{ printf "%d%03d%03d%03d", $1, $2, $3, $4 }')"
+	for _ in $(seq 60); do
+		schema="$(compose exec -T postgres psql -U postgres -d thingsboard -Atc 'select schema_version from tb_schema_settings')"
+		[ "$schema" = "$expected" ] && break
+		sleep 2
+	done
+	[ "$schema" = "$expected" ] || fail "the database is at $schema, not $expected"
 fi
 
 echo

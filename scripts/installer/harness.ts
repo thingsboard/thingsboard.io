@@ -17,7 +17,11 @@ import { renderInstaller } from '../../src/installer/render.ts';
 
 const read = (path: string) => readFileSync(new URL(path, import.meta.url), 'utf8');
 export const compose = read('../../src/installer/docker-compose.yml');
-export const script = renderInstaller(read('../../src/installer/install.sh'), compose);
+/** The tests compare versions, so they run with a fixed one and do not depend on the next release. */
+export const VERSION = '4.4.2.1';
+export const withVersion = (text: string) =>
+	text.replace(/^(\$ScriptVersion = |SCRIPT_VERSION=)'.*'/m, `$1'${VERSION}'`);
+export const script = withVersion(renderInstaller(read('../../src/installer/install.sh'), compose));
 
 /** What the fake `docker` finds and does. */
 export interface DockerState {
@@ -29,6 +33,9 @@ export interface DockerState {
 	memory: number;
 	pull: 'ok' | 'fail' | 'limit';
 	install: 'ok' | 'fail';
+	/** Accounts in the database: a number, no such table, or PostgreSQL does not answer. */
+	users: number | 'missing' | 'error';
+	volumeList: 'ok' | 'fail';
 }
 
 export interface Scenario {
@@ -39,7 +46,7 @@ export interface Scenario {
 	commands?: Record<string, string | null>;
 	/** What the user types, one answer per line. Without it there is no terminal. */
 	answers?: string;
-	env?: Record<string, string>;
+	env?: Record<string, string | undefined>;
 	osRelease?: string;
 	/** `docker` appears only once the directory ~/docker-on has it. */
 	dockerLater?: boolean;
@@ -105,6 +112,8 @@ export function prepare(scenario: Scenario) {
 		memory: 16e9,
 		pull: 'ok',
 		install: 'ok',
+		users: 'missing',
+		volumeList: 'ok',
 		...earlier,
 		...scenario.docker,
 	};
@@ -126,7 +135,12 @@ export async function run(
 	env: NodeJS.ProcessEnv,
 	input = ''
 ): Promise<Result> {
-	const child = spawn(command, args, { cwd: world.work, env: { ...env, ...world.env } });
+	const child = spawn(command, args, {
+		cwd: world.work,
+		env: { ...env, ...world.env },
+		timeout: 40_000,
+		killSignal: 'SIGKILL',
+	});
 	let stdout = '';
 	let stderr = '';
 	child.stdout.on('data', (chunk) => (stdout += chunk));
