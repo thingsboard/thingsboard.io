@@ -159,7 +159,9 @@ function Initialize-Docker([scriptblock]$Ask, [bool]$AssumeYes) {
 	if (-not (Test-DockerRunning) -and (Test-Path -LiteralPath $desktop) -and (& $Ask 'Docker is not running. Start Docker Desktop?')) {
 		Start-Process $desktop
 		Write-Host 'Waiting for Docker ...'
-		for ($i = 0; $i -lt 60 -and -not (Test-DockerRunning); $i++) { Start-Sleep -Seconds 2 }
+		# By the clock: while Docker Desktop is down, one check can take several seconds.
+		$deadline = (Get-Date).AddMinutes(2)
+		for ($i = 0; $i -lt 60 -and (Get-Date) -lt $deadline -and -not (Test-DockerRunning); $i++) { Start-Sleep -Seconds 2 }
 	}
 	if (-not (Test-DockerRunning)) {
 		throw "Docker is not running. Start Docker Desktop, wait until it is ready, and run this command again.$(Get-WslAdvice)"
