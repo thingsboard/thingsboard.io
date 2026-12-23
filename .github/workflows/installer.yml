@@ -1,0 +1,86 @@
+name: Installer
+
+on:
+  pull_request:
+    paths:
+      - "src/installer/**"
+      - "scripts/installer/**"
+      - "src/pages/install.*.ts"
+      - ".github/workflows/installer.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    name: Test on ${{ matrix.name }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: Linux
+            os: ubuntu-latest
+            command: pnpm test:installer
+          - name: macOS (bash 3.2)
+            os: macos-latest
+            command: pnpm test:installer
+            bash: /bin/bash
+          - name: Windows PowerShell 5.1
+            os: windows-latest
+            command: node --test --experimental-transform-types scripts/installer/powershell.test.ts
+            pwsh: powershell
+          - name: Windows PowerShell 7
+            os: windows-latest
+            command: node --test --experimental-transform-types scripts/installer/powershell.test.ts
+            pwsh: pwsh
+    env:
+      TB_TEST_BASH: ${{ matrix.bash || 'bash' }}
+      TB_TEST_PWSH: ${{ matrix.pwsh || 'pwsh' }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+
+      - name: Install Tools & Dependencies
+        uses: ./.github/actions/install
+
+      - name: Run tests
+        run: ${{ matrix.command }}
+
+  lint:
+    name: ShellCheck and PSScriptAnalyzer
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout
+        uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+
+      - name: ShellCheck
+        run: shellcheck --shell=bash --exclude=SC2015 src/installer/install.sh scripts/installer/e2e.sh
+
+      - name: PSScriptAnalyzer
+        shell: pwsh
+        run: |
+          Install-Module PSScriptAnalyzer -RequiredVersion 1.24.0 -Force -Scope CurrentUser
+          Invoke-ScriptAnalyzer src/installer/install.ps1 -Severity Error, Warning -ExcludeRule PSAvoidUsingWriteHost, PSUseSingularNouns, PSUseShouldProcessForStateChangingFunctions -EnableExit
+
+  docker:
+    name: Install with real Docker
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Checkout
+        uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+
+      - name: Install Tools & Dependencies
+        uses: ./.github/actions/install
+
+      - name: Install, break, start over, update
+        run: |
+          node --experimental-transform-types scripts/installer/render-cli.ts install.sh > "$RUNNER_TEMP/install.sh"
+          bash scripts/installer/e2e.sh "$RUNNER_TEMP/install.sh"

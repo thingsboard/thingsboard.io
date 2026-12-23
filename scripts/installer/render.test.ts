@@ -10,7 +10,7 @@ const compose = readFileSync(new URL('../../src/installer/docker-compose.yml', i
 function portsOf(service: string): string[] {
 	const block = compose.match(new RegExp(`^  ${service}:\\n((?:    .*\\n)+)`, 'm'))?.[1];
 	assert.ok(block, `no service ${service}`);
-	const list = block.match(/^    ports:\n((?: {6}- .*\n)+)/m)?.[1] ?? '';
+	const list = block.match(/^ {4}ports:\n((?: {6}- .*\n)+)/m)?.[1] ?? '';
 	return [...list.matchAll(/- "(.*)"/g)].map((m) => m[1]);
 }
 

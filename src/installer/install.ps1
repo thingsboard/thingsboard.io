@@ -114,14 +114,14 @@ function Test-DockerRunning {
 }
 
 # Returns $true when Docker can be used now, and $false after installing it, when Windows must restart.
-function Initialize-Docker([scriptblock]$Confirm, [bool]$AssumeYes) {
+function Initialize-Docker([scriptblock]$Ask, [bool]$AssumeYes) {
 	$link = 'https://docs.docker.com/desktop/setup/install/windows-install/'
 	$desktop = Join-Path $env:ProgramFiles 'Docker\Docker\Docker Desktop.exe'
 	if (-not (Get-Command docker -ErrorAction SilentlyContinue)) {
 		if (Test-Path -LiteralPath $desktop) {
 			throw 'Docker Desktop is installed, but this window does not know it yet. Open a new PowerShell window and run this command again.'
 		}
-		if (-not (Get-Command winget -ErrorAction SilentlyContinue) -or -not (& $Confirm 'Docker is not installed. Install Docker Desktop with winget?')) {
+		if (-not (Get-Command winget -ErrorAction SilentlyContinue) -or -not (& $Ask 'Docker is not installed. Install Docker Desktop with winget?')) {
 			throw "Docker is not installed. Install Docker Desktop, start it, and run this command again: $link"
 		}
 		$options = @('install', '--exact', '--id', 'Docker.DockerDesktop')
@@ -132,7 +132,7 @@ function Initialize-Docker([scriptblock]$Confirm, [bool]$AssumeYes) {
 		Write-Host 'Docker Desktop is installed. Restart Windows, start Docker Desktop, and run this command again.'
 		return $false
 	}
-	if (-not (Test-DockerRunning) -and (Test-Path -LiteralPath $desktop) -and (& $Confirm 'Docker is not running. Start Docker Desktop?')) {
+	if (-not (Test-DockerRunning) -and (Test-Path -LiteralPath $desktop) -and (& $Ask 'Docker is not running. Start Docker Desktop?')) {
 		Start-Process $desktop
 		Write-Host 'Waiting for Docker ...'
 		for ($i = 0; $i -lt 60 -and -not (Test-DockerRunning); $i++) { Start-Sleep -Seconds 2 }
