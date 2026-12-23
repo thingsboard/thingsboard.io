@@ -25,6 +25,8 @@ Installs or updates ThingsBoard on Docker.
   --expose local|network  Who can reach ThingsBoard: only this computer (default),
                           or every device in the network
   --port <number>         Port of the web interface (default: 8080)
+  --integrations-port <number>
+                          Port for remote integrations (default: 9090)
   --version <x.y.z>       ThingsBoard version (default: $SCRIPT_VERSION)
   --dir <path>            Where to keep the files (default: ~/thingsboard)
   --yes                   Do not ask; use the options and the defaults
@@ -38,6 +40,9 @@ EOF_HELP
 }
 
 # --- Messages and questions -------------------------------------------------
+
+NEWLINE='
+'
 
 say() { printf '%s\n' "$*"; }
 warn() { printf 'Warning: %s\n' "$*" >&2; }
@@ -119,24 +124,35 @@ decide_action() {
 
 # --- Options ----------------------------------------------------------------
 
+# check_port_option OPTION VALUE: an empty value means that the option was not given.
+check_port_option() {
+	case "$2" in
+	'') return 0 ;;
+	*[!0-9]* | 0* | ??????*) die "$1 must be a number from 1 to 65535." ;;
+	1883 | 8883 | 7070) die "Port $2 is for device connections. Choose another one for $1." ;;
+	esac
+	[ "$2" -le 65535 ] || die "$1 must be a number from 1 to 65535."
+}
+
 parse_args() {
 	# cloud-init runs scripts without HOME.
 	TB_DIR="${TB_HOME:-${HOME:+$HOME/thingsboard}}"
 	TB_TARGET="${TB_VERSION:-}"
-	TB_EXPOSE='' TB_UI_PORT=''
+	TB_EXPOSE='' TB_UI_PORT='' TB_INTEGRATIONS_PORT=''
 	ASSUME_YES=0 ALLOW_UPGRADE=0 RECONFIGURE=0 NO_OPEN=0
 	# Compose prefers variables of the shell to .env, so none of these may leak in.
 	unset TB_VERSION TB_UI_BIND TB_DEVICE_BIND TB_POSTGRES_PASSWORD
 	unset COMPOSE_FILE COMPOSE_PROJECT_NAME COMPOSE_PROFILES COMPOSE_ENV_FILES
-	export -n TB_EXPOSE TB_UI_PORT
+	export -n TB_EXPOSE TB_UI_PORT TB_INTEGRATIONS_PORT
 
 	while [ $# -gt 0 ]; do
 		case "$1" in
-		--expose | --port | --version | --dir)
+		--expose | --port | --integrations-port | --version | --dir)
 			case "${2:-}" in '' | --*) die "$1 needs a value." ;; esac
 			case "$1" in
 			--expose) TB_EXPOSE="$2" ;;
 			--port) TB_UI_PORT="$2" ;;
+			--integrations-port) TB_INTEGRATIONS_PORT="$2" ;;
 			--version) TB_TARGET="$2" ;;
 			--dir) TB_DIR="$2" ;;
 			esac
@@ -152,16 +168,16 @@ parse_args() {
 	done
 
 	case "$TB_EXPOSE" in '' | local | network) ;; *) die "--expose must be local or network." ;; esac
-	case "$TB_UI_PORT" in
-	'') ;;
-	*[!0-9]* | ??????*) die "--port must be a number from 1 to 65535." ;;
-	*) [ "$TB_UI_PORT" -ge 1 ] && [ "$TB_UI_PORT" -le 65535 ] || die "--port must be a number from 1 to 65535." ;;
-	esac
+	check_port_option --port "$TB_UI_PORT"
+	check_port_option --integrations-port "$TB_INTEGRATIONS_PORT"
 	if [ -n "$TB_TARGET" ]; then
 		is_version "$TB_TARGET" && [ "$(family "$TB_TARGET")" = "$(family "$SCRIPT_VERSION")" ] ||
 			die "This script installs ThingsBoard $(family "$SCRIPT_VERSION").x, for example --version $SCRIPT_VERSION."
 	fi
-	case "$TB_UI_PORT" in 1883 | 8883 | 7070 | 9090) die "Port $TB_UI_PORT is for device connections. Choose another one for --port." ;; esac
+	[ "$TB_UI_PORT" != 9090 ] || [ -n "$TB_INTEGRATIONS_PORT" ] ||
+		die "Port 9090 is for device connections. Choose another one for --port."
+	[ -z "$TB_UI_PORT" ] || [ "$TB_UI_PORT" != "$TB_INTEGRATIONS_PORT" ] ||
+		die "--port and --integrations-port must be different; both are $TB_UI_PORT."
 	[ -n "$TB_DIR" ] || die "HOME is not set. Name the directory for ThingsBoard with --dir."
 	case "$TB_DIR" in /*) ;; *) TB_DIR="$PWD/$TB_DIR" ;; esac
 }
@@ -417,8 +433,8 @@ list_listeners() {
 
 # ports_in_use: one line per busy port that the chosen settings need, like "8080/tcp java".
 ports_in_use() {
-	list_listeners | awk -v ui="$TB_UI_PORT" -v expose="$TB_EXPOSE" '
-		BEGIN { n = split(ui "/tcp 1883/tcp 8883/tcp 9090/tcp 7070/tcp 5683/udp 5684/udp 5685/udp 5686/udp 5687/udp 5688/udp", need, " ") }
+	list_listeners | awk -v ui="$TB_UI_PORT" -v integrations="$TB_INTEGRATIONS_PORT" -v expose="$TB_EXPOSE" '
+		BEGIN { n = split(ui "/tcp " integrations "/tcp 1883/tcp 8883/tcp 7070/tcp 5683/udp 5684/udp 5685/udp 5686/udp 5687/udp 5688/udp", need, " ") }
 		{
 			port = $2; sub(/.*:/, "", port)
 			address = substr($2, 1, length($2) - length(port) - 1); sub(/%.*/, "", address)
@@ -429,24 +445,26 @@ ports_in_use() {
 		END { for (i = 1; i <= n; i++) if (need[i] in busy) print need[i] (busy[need[i]] == "" ? "" : " " busy[need[i]]) }'
 }
 
-# check_ports RUNNING: our own running containers hold the ports, except a newly chosen one.
+# check_ports RUNNING: our own running containers hold the ports, except newly chosen ones.
 check_ports() {
-	local busy advice='Stop those programs and run this command again.' option='--port'
-	[ "$STATE" = new ] || option='--reconfigure --port'
+	local busy new='' advice='Stop those programs and run this command again.' option=''
+	[ "$STATE" = new ] || option='--reconfigure '
 	busy="$(ports_in_use)"
 	if [ -n "$1" ]; then
-		[ "$TB_UI_PORT" != "$OLD_PORT" ] || return 0
-		busy="$(printf '%s\n' "$busy" | grep "^$TB_UI_PORT/")"
+		[ "$TB_UI_PORT" = "$OLD_PORT" ] || new="$(printf '%s\n' "$busy" | grep "^$TB_UI_PORT/")"
+		[ "$TB_INTEGRATIONS_PORT" = "$OLD_INTEGRATIONS_PORT" ] ||
+			new="$new${new:+$NEWLINE}$(printf '%s\n' "$busy" | grep "^$TB_INTEGRATIONS_PORT/")"
+		busy="$new"
 	fi
 	[ -n "$busy" ] || return 0
-	# Only the port of the web interface can be changed.
-	case "
-$busy" in *"
-$TB_UI_PORT/"*) advice="Stop those programs, or choose another port for the web interface with $option." ;; esac
-	# On CentOS and RHEL the web console of the server has this port by default.
-	case "$busy" in *9090/tcp*)
-		! systemctl is-active --quiet cockpit.socket 2>/dev/null || advice="$advice
-Port 9090 belongs to Cockpit, the web console of this server. If you do not need it, turn it off:
+	case "$NEWLINE$busy" in *"$NEWLINE$TB_UI_PORT/"*) advice="$advice
+For the web interface you can choose another port: $option--port <number>" ;; esac
+	case "$NEWLINE$busy" in *"$NEWLINE$TB_INTEGRATIONS_PORT/"*)
+		advice="$advice
+For remote integrations you can choose another port: $option--integrations-port $((TB_INTEGRATIONS_PORT < 65535 ? TB_INTEGRATIONS_PORT + 1 : 9091))"
+		# On CentOS and RHEL the web console of the server has port 9090 by default.
+		[ "$TB_INTEGRATIONS_PORT" != 9090 ] || ! systemctl is-active --quiet cockpit.socket 2>/dev/null || advice="$advice
+Port 9090 belongs to Cockpit, the web console of this server. If you do not need it, you can turn it off instead:
   sudo systemctl disable --now cockpit.socket"
 		;;
 	esac
@@ -537,15 +555,18 @@ Nothing was removed. Look at the logs: cd $(printf '%q' "$TB_DIR") && $DOCKER_CO
 	esac
 }
 
-# Fills TB_EXPOSE and TB_UI_PORT from the options, the earlier settings, a question or the defaults.
+# Fills TB_EXPOSE, TB_UI_PORT and TB_INTEGRATIONS_PORT from the options, the earlier settings, a question or the defaults.
 choose_settings() {
 	local expose port answer='' current=1
 	OLD_PORT="$(read_kv "$TB_DIR/.env" TB_UI_PORT)"
 	expose="$(read_kv "$TB_DIR/.env" TB_EXPOSE)"
 	port="$OLD_PORT"
+	OLD_INTEGRATIONS_PORT="$(read_kv "$TB_DIR/.env" TB_INTEGRATIONS_PORT)"
+	OLD_INTEGRATIONS_PORT="${OLD_INTEGRATIONS_PORT:-9090}"
 	if [ "$STATE" != new ] && [ "$RECONFIGURE" = 0 ]; then
-		if [ "${TB_EXPOSE:-$expose}" != "$expose" ] || [ "${TB_UI_PORT:-$port}" != "$port" ]; then
-			die "ThingsBoard in $TB_DIR has other settings (--expose $expose --port $port).
+		if [ "${TB_EXPOSE:-$expose}" != "$expose" ] || [ "${TB_UI_PORT:-$port}" != "$port" ] ||
+			[ "${TB_INTEGRATIONS_PORT:-$OLD_INTEGRATIONS_PORT}" != "$OLD_INTEGRATIONS_PORT" ]; then
+			die "ThingsBoard in $TB_DIR has other settings (--expose $expose --port $port --integrations-port $OLD_INTEGRATIONS_PORT).
 To change them, add --reconfigure."
 		fi
 	elif [ -z "$TB_EXPOSE" ] && [ "$ASSUME_YES" = 0 ]; then
@@ -565,6 +586,8 @@ To change them, add --reconfigure."
 	fi
 	TB_EXPOSE="${TB_EXPOSE:-${expose:-local}}"
 	TB_UI_PORT="${TB_UI_PORT:-${port:-8080}}"
+	TB_INTEGRATIONS_PORT="${TB_INTEGRATIONS_PORT:-$OLD_INTEGRATIONS_PORT}"
+	[ "$TB_UI_PORT" != "$TB_INTEGRATIONS_PORT" ] || die "--port and --integrations-port must be different; both are $TB_UI_PORT."
 }
 
 # Sets ACTION (install, update or start) and TARGET, the version to run.
@@ -640,6 +663,7 @@ stage_files() {
 	set_kv "$STAGE/.env" TB_UI_BIND "$ui"
 	set_kv "$STAGE/.env" TB_UI_PORT "$TB_UI_PORT"
 	set_kv "$STAGE/.env" TB_DEVICE_BIND "$device"
+	set_kv "$STAGE/.env" TB_INTEGRATIONS_PORT "$TB_INTEGRATIONS_PORT"
 }
 
 pull_images() {
@@ -755,7 +779,7 @@ print_summary() {
 	say ""
 	if [ "$TB_EXPOSE" = network ]; then
 		say "The connection is plain HTTP; use it in a network you trust."
-		say "On a cloud server, open TCP $TB_UI_PORT, 1883, 8883, 7070, 9090 and UDP 5683-5688 in the provider's"
+		say "On a cloud server, open TCP $TB_UI_PORT, 1883, 8883, 7070, $TB_INTEGRATIONS_PORT and UDP 5683-5688 in the provider's"
 		say "firewall. Note that ufw does not block ports published by Docker."
 		[ "$WSL" = 0 ] || say "On WSL, other computers may not reach these ports unless you use Docker Desktop."
 	else

@@ -19,6 +19,8 @@ Installs or updates ThingsBoard on Docker.
   -Expose local|network  Who can reach ThingsBoard: only this computer (default),
                          or every device in the network
   -Port <number>         Port of the web interface (default: 8080)
+  -IntegrationsPort <number>
+                         Port for remote integrations (default: 9090)
   -Version <x.y.z>       ThingsBoard version (default: $ScriptVersion)
   -Dir <path>            Where to keep the files (default: %USERPROFILE%\thingsboard)
   -Yes                   Do not ask; use the options and the defaults
@@ -176,8 +178,8 @@ function Initialize-Docker([scriptblock]$Ask, [bool]$AssumeYes) {
 
 # --- Checks ---
 
-function Get-BusyPorts([string]$Expose, [int]$UiPort) {
-	$needed = @("$UiPort/tcp", '1883/tcp', '8883/tcp', '9090/tcp', '7070/tcp') + (5683..5688 | ForEach-Object { "$_/udp" })
+function Get-BusyPorts([string]$Expose, [int]$UiPort, [int]$IntegrationsPort) {
+	$needed = @("$UiPort/tcp", "$IntegrationsPort/tcp", '1883/tcp', '8883/tcp', '7070/tcp') + (5683..5688 | ForEach-Object { "$_/udp" })
 	$listeners = @()
 	if (Get-Command Get-NetTCPConnection -ErrorAction SilentlyContinue) {
 		$listeners += @(Get-NetTCPConnection -State Listen -ErrorAction SilentlyContinue | Select-Object *, @{ n = 'Kind'; e = { 'tcp' } })
@@ -248,6 +250,7 @@ function Install-ThingsBoard {
 	param(
 		[string]$Expose,
 		[string]$Port,
+		[string]$IntegrationsPort,
 		[string]$Version = $env:TB_VERSION,
 		[string]$Dir = $env:TB_HOME,
 		[switch]$Yes,
@@ -265,10 +268,14 @@ function Install-ThingsBoard {
 	# --- Options ---
 
 	if ($Expose -and @('local', 'network') -notcontains $Expose) { throw '-Expose must be local or network.' }
-	if ($Port -and ($Port -notmatch '^\d{1,5}$' -or [int]$Port -lt 1 -or [int]$Port -gt 65535)) {
-		throw '-Port must be a number from 1 to 65535.'
+	foreach ($option in @(@('-Port', $Port), @('-IntegrationsPort', $IntegrationsPort))) {
+		$name, $value = $option
+		if (-not $value) { continue }
+		if ($value -notmatch '^[1-9]\d{0,4}$' -or [int]$value -gt 65535) { throw "$name must be a number from 1 to 65535." }
+		if (@('1883', '8883', '7070') -contains $value) { throw "Port $value is for device connections. Choose another one for $name." }
 	}
-	if (@('1883', '8883', '7070', '9090') -contains $Port) { throw "Port $Port is for device connections. Choose another one for -Port." }
+	if ($Port -eq '9090' -and -not $IntegrationsPort) { throw 'Port 9090 is for device connections. Choose another one for -Port.' }
+	if ($Port -and $Port -eq $IntegrationsPort) { throw "-Port and -IntegrationsPort must be different; both are $Port." }
 	$family = Get-VersionFamily $ScriptVersion
 	if ($Version -and (-not (Test-Version $Version) -or (Get-VersionFamily $Version) -ne $family)) {
 		throw "This script installs ThingsBoard $family.x, for example -Version $ScriptVersion."
@@ -286,7 +293,7 @@ function Install-ThingsBoard {
 
 	# Compose prefers variables of the session to .env, so hide those that could leak in.
 	$hidden = @{}
-	$names = 'TB_VERSION', 'TB_EXPOSE', 'TB_UI_BIND', 'TB_UI_PORT', 'TB_DEVICE_BIND', 'TB_POSTGRES_PASSWORD',
+	$names = 'TB_VERSION', 'TB_EXPOSE', 'TB_UI_BIND', 'TB_UI_PORT', 'TB_DEVICE_BIND', 'TB_INTEGRATIONS_PORT', 'TB_POSTGRES_PASSWORD',
 		'COMPOSE_FILE', 'COMPOSE_PROJECT_NAME', 'COMPOSE_PROFILES', 'COMPOSE_ENV_FILES'
 	foreach ($name in $names) {
 		$value = [Environment]::GetEnvironmentVariable($name)
@@ -344,9 +351,12 @@ function Install-ThingsBoard {
 
 		$oldExpose = Read-KeyValue $envFile 'TB_EXPOSE'
 		$oldPort = Read-KeyValue $envFile 'TB_UI_PORT'
+		$oldIntegrationsPort = Read-KeyValue $envFile 'TB_INTEGRATIONS_PORT'
+		if (-not $oldIntegrationsPort) { $oldIntegrationsPort = '9090' }
 		if ($state -ne 'new' -and -not $Reconfigure) {
-			if (($Expose -and $Expose -ne $oldExpose) -or ($Port -and $Port -ne $oldPort)) {
-				throw "ThingsBoard in $Dir has other settings (-Expose $oldExpose -Port $oldPort). To change them, add -Reconfigure."
+			if (($Expose -and $Expose -ne $oldExpose) -or ($Port -and $Port -ne $oldPort) -or
+				($IntegrationsPort -and $IntegrationsPort -ne $oldIntegrationsPort)) {
+				throw "ThingsBoard in $Dir has other settings (-Expose $oldExpose -Port $oldPort -IntegrationsPort $oldIntegrationsPort). To change them, add -Reconfigure."
 			}
 		} elseif (-not $Expose -and -not $Yes) {
 			$current = '1'
@@ -366,6 +376,8 @@ function Install-ThingsBoard {
 		if (-not $Expose) { $Expose = 'local' }
 		if (-not $Port) { $Port = $oldPort }
 		if (-not $Port) { $Port = '8080' }
+		if (-not $IntegrationsPort) { $IntegrationsPort = $oldIntegrationsPort }
+		if ($Port -eq $IntegrationsPort) { throw "-Port and -IntegrationsPort must be different; both are $Port." }
 
 		# --- What to do: install, update or start ---
 
@@ -397,20 +409,27 @@ function Install-ThingsBoard {
 			if ($action -ne 'update') { $target = $installed }
 		}
 
-		# --- Checks: our own running containers hold the ports, except a newly chosen one ---
+		# --- Checks: our own running containers hold the ports, except newly chosen ones ---
 
 		# Not "compose ps": it needs valid Compose files, and this run may have to repair them.
 		$labels = 'project=tb-installer', 'service=thingsboard', 'oneoff=False' | ForEach-Object { '--filter', "label=com.docker.compose.$_" }
 		$running = "$(Invoke-Native { docker ps -q @labels })".Trim()
-		$busy = @(Get-BusyPorts $Expose ([int]$Port))
-		if ($running) { $busy = @($busy | Where-Object { $Port -ne $oldPort -and $_.StartsWith("$Port/") }) }
+		$busy = @(Get-BusyPorts $Expose ([int]$Port) ([int]$IntegrationsPort))
+		if ($running) {
+			$busy = @($busy | Where-Object {
+					($Port -ne $oldPort -and $_.StartsWith("$Port/")) -or
+					($IntegrationsPort -ne $oldIntegrationsPort -and $_.StartsWith("$IntegrationsPort/"))
+				})
+		}
 		if ($busy.Count) {
-			# Only the port of the web interface can be changed.
 			$advice = 'Stop those programs and run this command again.'
-			if ("$busy " -match "(^| )$Port/") {
-				$option = '-Port'
-				if ($state -ne 'new') { $option = '-Reconfigure -Port' }
-				$advice = "Stop those programs, or choose another port for the web interface with $option."
+			$option = ''
+			if ($state -ne 'new') { $option = '-Reconfigure ' }
+			if ("$busy" -match "(^| )$Port/") { $advice += "`nFor the web interface you can choose another port: $option-Port <number>" }
+			if ("$busy" -match "(^| )$IntegrationsPort/") {
+				$free = 9091
+				if ([int]$IntegrationsPort -lt 65535) { $free = [int]$IntegrationsPort + 1 }
+				$advice += "`nFor remote integrations you can choose another port: $option-IntegrationsPort $free"
 			}
 			throw "These ports are used by other programs: $($busy -join ', '). $advice"
 		}
@@ -436,6 +455,7 @@ function Install-ThingsBoard {
 			TB_UI_BIND = $uiBind
 			TB_UI_PORT = $Port
 			TB_DEVICE_BIND = $deviceBind
+			TB_INTEGRATIONS_PORT = $IntegrationsPort
 		}
 		# A password that is there stays exactly as it is written.
 		if (-not (Read-KeyValue $envFile 'TB_POSTGRES_PASSWORD')) { $settings['TB_POSTGRES_PASSWORD'] = New-RandomPassword }
@@ -529,7 +549,7 @@ function Install-ThingsBoard {
 		$lines += ''
 		if ($Expose -eq 'network') {
 			$lines += 'The connection is plain HTTP; use it in a network you trust.'
-			$lines += "Open TCP $Port, 1883, 8883, 7070, 9090 and UDP 5683-5688 in the Windows firewall and, on a cloud"
+			$lines += "Open TCP $Port, 1883, 8883, 7070, $IntegrationsPort and UDP 5683-5688 in the Windows firewall and, on a cloud"
 			$lines += "server, in the provider's firewall."
 		} else {
 			$lines += 'Only this computer can reach it. To connect devices, run this script again with'

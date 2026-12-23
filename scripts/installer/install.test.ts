@@ -56,10 +56,16 @@ describe('first install', { concurrency: true }, () => {
 
 	test('variables of the shell do not reach Compose', async () => {
 		const r = await runScript(['--yes'], {
-			env: { TB_POSTGRES_PASSWORD: 'leaked', COMPOSE_FILE: '/x.yml', TB_UI_BIND: '0.0.0.0', TB_EXPOSE: 'network' },
+			env: {
+				TB_POSTGRES_PASSWORD: 'leaked',
+				COMPOSE_FILE: '/x.yml',
+				TB_UI_BIND: '0.0.0.0',
+				TB_EXPOSE: 'network',
+				TB_INTEGRATIONS_PORT: '9999',
+			},
 		});
 		ok(r);
-		assert.doesNotMatch(r.file('.env'), /leaked|0\.0\.0\.0|network/);
+		assert.doesNotMatch(r.file('.env'), /leaked|0\.0\.0\.0|network|9999/);
 		assert.deepEqual(
 			r.dockerCalls.filter((c) => c.includes('LEAKED')),
 			[]
@@ -283,6 +289,24 @@ describe('second run', { concurrency: true }, () => {
 			assert.notEqual(r.code, 0);
 			assert.deepEqual(changes(r), []);
 		});
+	test('the port for integrations', async () => {
+		const usual = await runScript(['--yes'], installed(VERSION));
+		assert.match(usual.file('.env'), /^TB_INTEGRATIONS_PORT=9090$/m);
+		const files = { '.env': `${env(VERSION)}TB_INTEGRATIONS_PORT=9091\n` };
+		const kept = await runScript(['--yes'], installed(VERSION, { files }));
+		assert.match(kept.file('.env'), /^TB_INTEGRATIONS_PORT=9091$/m);
+		const refused = await runScript(['--yes', '--integrations-port', '9092'], installed(VERSION, { files }));
+		assert.notEqual(refused.code, 0);
+		assert.match(refused.stderr, /--reconfigure/);
+		const args = ['--yes', '--reconfigure', '--integrations-port', '9092'];
+		assert.match((await runScript(args, installed(VERSION, { files }))).file('.env'), /^TB_INTEGRATIONS_PORT=9092$/m);
+		// While ThingsBoard runs, only the new port must be free.
+		const ss = `case "$1" in *t*) printf 'LISTEN 0 9 *:9092 *:*\\nLISTEN 0 9 *:1883 *:*\\n' ;; esac`;
+		const busy = await runScript(args, installed(VERSION, { files, commands: { ss } }));
+		assert.notEqual(busy.code, 0);
+		assert.match(busy.stderr, /9092\/tcp/);
+		assert.doesNotMatch(busy.stderr, /1883/);
+	});
 	test('own bind addresses stay until --reconfigure', async () => {
 		const files = {
 			'.env': env(VERSION)

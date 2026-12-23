@@ -15,7 +15,9 @@ const fail = (message, code = 1) => {
 // The version Compose would use comes from .env in the current directory.
 const version = existsSync('.env') ? (readFileSync('.env', 'utf8').match(/^TB_VERSION=(\S+)/m)?.[1] ?? '') : '';
 // Compose prefers these variables to .env, so the installer must not pass them on.
-const leaked = Object.keys(process.env).filter((n) => /^(TB_(VERSION|EXPOSE|UI_|DEVICE_|POSTGRES_)|COMPOSE_)/.test(n));
+const leaked = Object.keys(process.env).filter((n) =>
+	/^(TB_(VERSION|EXPOSE|UI_|DEVICE_|INTEGRATIONS_|POSTGRES_)|COMPOSE_)/.test(n)
+);
 if (leaked.length) line += ` LEAKED:${leaked}`;
 appendFileSync(process.env.FAKE_DOCKER_CALLS, line + (args[0] === 'compose' && version ? ` #${version}` : '') + '\n');
 

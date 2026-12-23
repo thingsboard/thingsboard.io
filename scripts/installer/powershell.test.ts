@@ -178,11 +178,13 @@ describe('PowerShell', { concurrency: true, skip: available ? false : 'PowerShel
 			runPs('-Yes -Prot 1'),
 			runPs('-Yes -Port 70000'),
 			runPs('-Yes -Port 9090'),
+			runPs('-Yes -IntegrationsPort 7070'),
+			runPs('-Yes -Port 9000 -IntegrationsPort 9000'),
 			runPs('-Yes -Expose domain'),
 			runPs('-Yes -Version 4.3.1'),
 			runPs(''),
 		]);
-		const messages = [/Prot/, /port/i, /device/, /local.*network/, /4\.4/, /-Yes/];
+		const messages = [/Prot/, /port/i, /device/, /-IntegrationsPort/, /different/, /local.*network/, /4\.4/, /-Yes/];
 		results.forEach((r, i) => {
 			stops(r, messages[i]);
 			assert.deepEqual(r.dockerCalls, []);
@@ -196,13 +198,17 @@ describe('PowerShell', { concurrency: true, skip: available ? false : 'PowerShel
 	});
 
 	test('variables of the session do not reach Compose and come back', async () => {
-		const setup = `$env:TB_POSTGRES_PASSWORD = 'leaked'; $env:COMPOSE_FILE = 'x.yml'
+		const setup = `$env:TB_POSTGRES_PASSWORD = 'leaked'; $env:COMPOSE_FILE = 'x.yml'; $env:TB_INTEGRATIONS_PORT = '9999'
 function Invoke-RestMethod { [Console]::Error.WriteLine("inside: $env:COMPOSE_FILE$env:TB_POSTGRES_PASSWORD."); [pscustomobject]@{ status = 'READY' } }`;
 		const r = await runPs('-Yes; "after: $env:COMPOSE_FILE"', { setup });
 		ok(r);
 		assert.match(r.stderr, /inside: \./);
 		assert.match(r.stdout, /after: x\.yml/);
 		assert.doesNotMatch(r.file('.env'), /leaked/);
+		assert.deepEqual(
+			r.dockerCalls.filter((c) => c.includes('LEAKED')),
+			[]
+		);
 	});
 
 	test('failures', async () => {
@@ -227,6 +233,7 @@ function Get-NetUDPEndpoint { [pscustomobject]@{ LocalAddress = '0.0.0.0'; Local
 		assert.match(install.stderr, /install\.log/);
 		stops(busy, /8080\/tcp/, /5685\/udp/, /-Port/);
 		stops(deviceBusy, /9090\/tcp/);
+		assert.match(deviceBusy.stderr, /-IntegrationsPort 9091/);
 		assert.doesNotMatch(deviceBusy.stderr, /-Port/);
 		stops(foreign, /-Dir/);
 		stops(windowsContainers, /Linux containers/);
@@ -275,6 +282,20 @@ function Get-NetUDPEndpoint { [pscustomobject]@{ LocalAddress = '0.0.0.0'; Local
 		ok(kept);
 		assert.ok(kept.file('.env').includes(`${custom}\n`));
 		assert.match(kept.file('.env'), /^TB_UI_BIND=10\.0\.0\.5$/m);
+	});
+
+	test('the port for integrations', async () => {
+		const files = { '.env': `${env(VERSION)}TB_INTEGRATIONS_PORT=9091\n` };
+		const [fresh, usual, kept, refused, changed] = await Promise.all([
+			runPs('-Yes -IntegrationsPort 9091'),
+			runPs('-Yes', installed(VERSION)),
+			runPs('-Yes', installed(VERSION, { files })),
+			runPs('-Yes -IntegrationsPort 9092', installed(VERSION, { files })),
+			runPs('-Yes -Reconfigure -IntegrationsPort 9092', installed(VERSION, { files })),
+		]);
+		const port = (r: Result) => r.file('.env').match(/^TB_INTEGRATIONS_PORT=(.*)$/m)?.[1];
+		assert.deepEqual([fresh, usual, kept, refused, changed].map(port), ['9091', '9090', '9091', '9091', '9092']);
+		stops(refused, /-Reconfigure/);
 	});
 
 	test('the update question names both versions', async () => {

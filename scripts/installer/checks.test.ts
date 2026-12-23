@@ -44,6 +44,11 @@ describe('options', { concurrency: true }, () => {
 		[['--port', '70000'], /port/],
 		[['--port', 'abc'], /port/],
 		...['1883', '8883', '7070', '9090'].map((port) => [['--port', port], /device/]),
+		...['1883', '8883', '7070', '0', '65536', 'x'].map((port) => [
+			['--integrations-port', port],
+			/--integrations-port/,
+		]),
+		[['--port', '9000', '--integrations-port', '9000'], /different/],
 		[['--version', '4.3.1'], /4\.4/],
 		[['--version', '4.4.2;id'], /4\.4/],
 		[['--dir', ''], /--dir needs a value/],
@@ -61,6 +66,12 @@ describe('options', { concurrency: true }, () => {
 		assert.match(r.stderr, /--dir/);
 	});
 
+	test('the integrations port must differ from the default web port', async () => {
+		const r = await runScript(['--yes', '--integrations-port', '8080']);
+		assert.notEqual(r.code, 0);
+		assert.match(r.stderr, /different/);
+		assert.ok(!r.dockerCalls.some((c) => /pull|up|run/.test(c)));
+	});
 	test('--help explains and does nothing', async () => {
 		const r = await runScript(['--help']);
 		assert.equal(r.code, 0);
@@ -165,8 +176,18 @@ describe('ports, memory, disk', { concurrency: true }, () => {
 	});
 	test('Cockpit on port 9090, as on CentOS', async () => {
 		const commands = { ss: ss('LISTEN 0 4096 *:9090 *:*'), systemctl: '[ "$*" = "is-active --quiet cockpit.socket" ]' };
-		const r = await stops(['--yes'], { commands }, /9090\/tcp/, /Cockpit/, /systemctl disable --now cockpit\.socket/);
+		const r = await stops(
+			['--yes'],
+			{ commands },
+			/9090\/tcp/,
+			/Cockpit/,
+			/systemctl disable --now cockpit\.socket/,
+			/--integrations-port 9091/
+		);
 		assert.doesNotMatch(r.stderr, /--port/);
+		const moved = await runScript(['--yes', '--integrations-port', '9091'], { commands });
+		assert.equal(moved.code, 0, moved.stderr);
+		assert.match(moved.file('.env'), /^TB_INTEGRATIONS_PORT=9091$/m);
 	});
 	test('--port avoids the conflict', async () => {
 		const r = await runScript(['--yes', '--port', '9000'], { commands: { ss: ss(java) } });
