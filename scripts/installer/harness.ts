@@ -1,5 +1,15 @@
 import { spawn } from 'node:child_process';
-import { accessSync, chmodSync, constants, existsSync, mkdirSync, mkdtempSync, readFileSync, symlinkSync, writeFileSync } from 'node:fs';
+import {
+	accessSync,
+	chmodSync,
+	constants,
+	existsSync,
+	mkdirSync,
+	mkdtempSync,
+	readFileSync,
+	symlinkSync,
+	writeFileSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
 import { delimiter, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -13,7 +23,8 @@ export const script = renderInstaller(read('../../src/installer/install.sh'), co
 export interface DockerState {
 	volumes: string[];
 	running: boolean;
-	server: 'ok' | 'stopped' | 'denied';
+	/** `until-started`: stopped until the file ~/docker-running exists. `denied`: only root may connect. */
+	server: 'ok' | 'stopped' | 'denied' | 'until-started';
 	compose: boolean;
 	memory: number;
 	pull: 'ok' | 'fail' | 'limit';
@@ -30,6 +41,8 @@ export interface Scenario {
 	answers?: string;
 	env?: Record<string, string>;
 	osRelease?: string;
+	/** `docker` appears only once the directory ~/docker-on has it. */
+	dockerLater?: boolean;
 	/** Directory of the commands, relative to a temporary one. */
 	binDir?: string;
 	/** Run in the home directory of an earlier run, with its Docker state. */
@@ -52,7 +65,7 @@ const SHELL = process.env.TB_TEST_BASH ?? 'bash';
 
 // The scripts see only these commands, so a Docker or Homebrew on the test machine cannot leak in.
 const TOOLS =
-	'sh bash env cat sed grep awk mktemp mv cp rm rmdir chmod mkdir tr head tail od ls cut sort dirname date tee touch id openssl true false printf wc'.split(
+	'sh bash env cat sed grep awk mktemp mv cp rm rmdir chmod mkdir tr head tail od ls cut sort dirname date tee touch ln id openssl true false printf wc'.split(
 		' '
 	);
 
@@ -78,22 +91,10 @@ function which(tool: string): string | undefined {
 	}
 }
 
-export async function runScript(args: string[], scenario: Scenario = {}): Promise<Result> {
+/** Creates the home directory, the files in it and the state of the fake Docker. */
+export function prepare(scenario: Scenario) {
 	const home = scenario.after?.home ?? mkdtempSync(join(tmpdir(), 'tb-installer-test-'));
 	const work = mkdtempSync(join(tmpdir(), 'tb-installer-bin-'));
-	const bin = join(work, scenario.binDir ?? 'bin');
-	mkdirSync(bin, { recursive: true });
-	const commands = { ...DEFAULT_COMMANDS, ...scenario.commands };
-	for (const tool of TOOLS) {
-		const path = which(tool);
-		if (path && !(tool in commands)) symlinkSync(path, join(bin, tool));
-	}
-	for (const [name, body] of Object.entries(commands)) {
-		if (body === null) continue;
-		writeFileSync(join(bin, name), `#!/bin/sh\n${body}\n`);
-		chmodSync(join(bin, name), 0o755);
-	}
-
 	const stateFile = join(home, '.fake-docker.json');
 	const earlier = existsSync(stateFile) ? (JSON.parse(readFileSync(stateFile, 'utf8')) as DockerState) : undefined;
 	const state: DockerState = {
@@ -110,35 +111,28 @@ export async function runScript(args: string[], scenario: Scenario = {}): Promis
 	writeFileSync(stateFile, JSON.stringify(state));
 	const callsFile = join(work, 'calls');
 	writeFileSync(callsFile, '');
-	const osRelease = join(work, 'os-release');
-	writeFileSync(osRelease, scenario.osRelease ?? 'ID=ubuntu\n');
 	if (scenario.files) {
 		mkdirSync(join(home, 'thingsboard'), { recursive: true });
 		for (const [name, text] of Object.entries(scenario.files)) writeFileSync(join(home, 'thingsboard', name), text);
 	}
-	const terminal = join(work, 'terminal');
-	if (scenario.answers !== undefined) writeFileSync(terminal, scenario.answers);
+	return { home, work, env: { FAKE_DOCKER_STATE: stateFile, FAKE_DOCKER_CALLS: callsFile } };
+}
 
-	const child = spawn(SHELL, ['-s', '--', ...args], {
-		cwd: work,
-		env: {
-			PATH: bin,
-			HOME: home,
-			TMPDIR: work,
-			LC_ALL: 'C',
-			FAKE_DOCKER_STATE: stateFile,
-			FAKE_DOCKER_CALLS: callsFile,
-			TB_INSTALL_TTY: terminal,
-			TB_INSTALL_OS_RELEASE: osRelease,
-			...scenario.env,
-		},
-	});
+/** Runs a program to its end. */
+export async function run(
+	world: ReturnType<typeof prepare>,
+	command: string,
+	args: string[],
+	env: NodeJS.ProcessEnv,
+	input = ''
+): Promise<Result> {
+	const child = spawn(command, args, { cwd: world.work, env: { ...env, ...world.env } });
 	let stdout = '';
 	let stderr = '';
 	child.stdout.on('data', (chunk) => (stdout += chunk));
 	child.stderr.on('data', (chunk) => (stderr += chunk));
 	child.stdin.on('error', () => {}); // the script may end before it is read in full
-	child.stdin.end(scenario.source ?? script);
+	child.stdin.end(input);
 	const code = await new Promise<number>((resolve, reject) => {
 		child.on('error', reject);
 		child.on('close', (exit) => resolve(exit ?? -1));
@@ -147,10 +141,48 @@ export async function runScript(args: string[], scenario: Scenario = {}): Promis
 		code,
 		stdout,
 		stderr,
-		home,
-		dockerCalls: readFileSync(callsFile, 'utf8').split('\n').filter(Boolean),
-		file: (name) => readFileSync(join(home, 'thingsboard', name), 'utf8'),
+		home: world.home,
+		dockerCalls: readFileSync(world.env.FAKE_DOCKER_CALLS, 'utf8').split('\n').filter(Boolean),
+		file: (name) => readFileSync(join(world.home, 'thingsboard', name), 'utf8'),
 	};
+}
+
+export async function runScript(args: string[], scenario: Scenario = {}): Promise<Result> {
+	const world = prepare(scenario);
+	const { home, work } = world;
+	const bin = join(work, scenario.binDir ?? 'bin');
+	mkdirSync(bin, { recursive: true });
+	const commands = { ...DEFAULT_COMMANDS, ...scenario.commands };
+	for (const tool of TOOLS) {
+		const path = which(tool);
+		if (path && !(tool in commands)) symlinkSync(path, join(bin, tool));
+	}
+	for (const [name, body] of Object.entries(commands)) {
+		if (body === null) continue;
+		if (name === 'docker' && scenario.dockerLater) {
+			writeFileSync(join(work, 'docker-later'), `#!/bin/sh\n${body}\n`);
+			chmodSync(join(work, 'docker-later'), 0o755);
+			continue;
+		}
+		writeFileSync(join(bin, name), `#!/bin/sh\n${body}\n`);
+		chmodSync(join(bin, name), 0o755);
+	}
+
+	const osRelease = join(work, 'os-release');
+	writeFileSync(osRelease, scenario.osRelease ?? 'ID=ubuntu\n');
+	const terminal = join(work, 'terminal');
+	if (scenario.answers !== undefined) writeFileSync(terminal, scenario.answers);
+
+	const env = {
+		PATH: scenario.dockerLater ? `${bin}${delimiter}${join(home, 'docker-on')}` : bin,
+		HOME: home,
+		TMPDIR: work,
+		LC_ALL: 'C',
+		TB_INSTALL_TTY: terminal,
+		TB_INSTALL_OS_RELEASE: osRelease,
+		...scenario.env,
+	};
+	return run(world, SHELL, ['-s', '--', ...args], env, scenario.source ?? script);
 }
 
 /** Runs one line of shell with the functions of the script, without starting the installation. */

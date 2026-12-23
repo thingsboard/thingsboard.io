@@ -17,11 +17,16 @@ const version = existsSync('.env') ? (readFileSync('.env', 'utf8').match(/^TB_VE
 appendFileSync(process.env.FAKE_DOCKER_CALLS, line + (args[0] === 'compose' && version ? ` #${version}` : '') + '\n');
 
 if (line.startsWith('compose version')) {
-	if (!state.compose) fail("docker: 'compose' is not a docker command.");
+	if (!state.compose && !existsSync(`${process.env.HOME}/compose-on`))
+		fail("docker: 'compose' is not a docker command.");
 	console.log('2.40.0');
 	process.exit(0);
 }
-if (state.server === 'stopped') fail('Cannot connect to the Docker daemon at unix:///var/run/docker.sock.');
+if (
+	state.server === 'stopped' ||
+	(state.server === 'until-started' && !existsSync(`${process.env.HOME}/docker-running`))
+)
+	fail('Cannot connect to the Docker daemon at unix:///var/run/docker.sock.');
 if (state.server === 'denied' && !process.env.FAKE_ROOT)
 	fail('permission denied while trying to connect to the Docker daemon socket');
 
