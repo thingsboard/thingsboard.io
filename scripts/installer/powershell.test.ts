@@ -44,8 +44,12 @@ async function runPs(args: string, scenario: PsScenario = {}): Promise<Result> {
 	writeFileSync(
 		join(work, 'driver.ps1'),
 		`
-# No real Docker or winget of the test machine; icacls stays.
-$env:PATH = "$env:SystemRoot\\System32"
+# No programs of the test machine, which may have Docker even in System32; icacls stays.
+$icacls = "$env:SystemRoot\\System32\\icacls.exe"
+if (Test-Path -LiteralPath $icacls) { Set-Alias icacls $icacls }
+$env:PATH = ${quote(join(work, 'no-programs'))}
+# Windows sets this one itself for every new process.
+$env:ProgramFiles = ${quote(programs)}
 ${scenario.noDocker ? '' : `function docker { & ${quote(process.execPath)} ${fake} @args }`}
 $answers = [Collections.Queue]@(${answers})
 function Read-Host { [Console]::Out.WriteLine("$args"); if ($answers.Count) { $answers.Dequeue() } }
@@ -65,7 +69,6 @@ catch { [Console]::Error.WriteLine("THROWN: $_") }
 		...process.env,
 		HOME: home,
 		USERPROFILE: home,
-		ProgramFiles: programs,
 		TEMP: work,
 		TMPDIR: work,
 		TB_INSTALL_INTERACTIVE: scenario.answers === undefined ? '0' : '1',

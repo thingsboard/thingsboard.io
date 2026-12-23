@@ -111,19 +111,20 @@ describe('Docker', { concurrency: true }, () => {
 	const mac = { uname: 'case "$1" in -m) echo arm64 ;; -r) echo 24.0.0 ;; *) echo Darwin ;; esac' };
 
 	for (const id of ['ubuntu', 'debian', 'fedora', '"centos"', 'rhel'])
-		test(`missing on ${id}`, () =>
-			stops(
+		test(`missing on ${id}`, async () => {
+			await stops(
 				['--yes'],
 				missing({ osRelease: `NAME=x\nID=${id}\n` }),
 				/curl -fsSL https:\/\/get\.docker\.com \| sudo sh/
-			));
+			);
+		});
 	for (const id of ['rocky', 'arch'])
 		test(`missing on ${id}`, async () => {
 			const r = await stops(['--yes'], missing({ osRelease: `ID=${id}\n` }), /docs\.docker\.com\/engine\/install/);
 			assert.doesNotMatch(r.stderr, /get\.docker\.com/);
 		});
-	test('missing on WSL', () =>
-		stops(
+	test('missing on WSL', async () => {
+		await stops(
 			['--yes'],
 			missing({
 				commands: {
@@ -131,17 +132,23 @@ describe('Docker', { concurrency: true }, () => {
 				},
 			}),
 			/WSL integration/
-		));
-	test('missing on macOS with Homebrew', () =>
-		stops(['--yes'], missing({ commands: { ...mac, brew: ':' } }), /brew install --cask docker-desktop/));
-	test('missing on macOS without Homebrew', () =>
-		stops(['--yes'], missing({ commands: mac }), /docs\.docker\.com\/desktop/, /orbstack\.dev/));
-	test('stopped on Linux', () =>
-		stops(['--yes'], { docker: { server: 'stopped' } }, /sudo systemctl enable --now docker/));
-	test('stopped on macOS', () =>
-		stops(['--yes'], { docker: { server: 'stopped' }, commands: mac }, /open Docker Desktop/i));
-	test('permission denied', () =>
-		stops(['--yes'], { docker: { server: 'denied' } }, /usermod -aG docker/, /log in again/, /root/));
+		);
+	});
+	test('missing on macOS with Homebrew', async () => {
+		await stops(['--yes'], missing({ commands: { ...mac, brew: ':' } }), /brew install --cask docker-desktop/);
+	});
+	test('missing on macOS without Homebrew', async () => {
+		await stops(['--yes'], missing({ commands: mac }), /docs\.docker\.com\/desktop/, /orbstack\.dev/);
+	});
+	test('stopped on Linux', async () => {
+		await stops(['--yes'], { docker: { server: 'stopped' } }, /sudo systemctl enable --now docker/);
+	});
+	test('stopped on macOS', async () => {
+		await stops(['--yes'], { docker: { server: 'stopped' }, commands: mac }, /open Docker Desktop/i);
+	});
+	test('permission denied', async () => {
+		await stops(['--yes'], { docker: { server: 'denied' } }, /usermod -aG docker/, /log in again/, /root/);
+	});
 	test('permission denied and sudo cannot run', async () => {
 		const commands = { sudo: 'echo "Sorry, a password is required" >&2; exit 1' };
 		const r = await stops(
@@ -152,14 +159,21 @@ describe('Docker', { concurrency: true }, () => {
 		);
 		assert.doesNotMatch(r.stderr, /not running/);
 	});
-	test('32-bit system on a 64-bit kernel', () =>
-		stops(['--yes'], missing({ osRelease: 'ID=raspbian\n', commands: { getconf: 'echo 32' } }), /64-bit/));
-	test('no Compose', () => stops(['--yes'], { docker: { compose: false } }, /docs\.docker\.com\/compose\/install/));
-	test('snap', () => stops(['--yes'], { binDir: 'snap/bin' }, /snap/));
-	test('32-bit ARM', () =>
-		stops(['--yes'], { commands: { uname: 'case "$1" in -m) echo armv7l ;; *) echo Linux ;; esac' } }, /64-bit/));
-	test('Git Bash on Windows', () =>
-		stops(['--yes'], { commands: { uname: 'echo MINGW64_NT-10.0' } }, /docker-windows/));
+	test('32-bit system on a 64-bit kernel', async () => {
+		await stops(['--yes'], missing({ osRelease: 'ID=raspbian\n', commands: { getconf: 'echo 32' } }), /64-bit/);
+	});
+	test('no Compose', async () => {
+		await stops(['--yes'], { docker: { compose: false } }, /docs\.docker\.com\/compose\/install/);
+	});
+	test('snap', async () => {
+		await stops(['--yes'], { binDir: 'snap/bin' }, /snap/);
+	});
+	test('32-bit ARM', async () => {
+		await stops(['--yes'], { commands: { uname: 'case "$1" in -m) echo armv7l ;; *) echo Linux ;; esac' } }, /64-bit/);
+	});
+	test('Git Bash on Windows', async () => {
+		await stops(['--yes'], { commands: { uname: 'echo MINGW64_NT-10.0' } }, /docker-windows/);
+	});
 });
 
 describe('ports, memory, disk', { concurrency: true }, () => {
@@ -168,8 +182,9 @@ describe('ports, memory, disk', { concurrency: true }, () => {
 	const java = 'LISTEN 0 100 0.0.0.0:8080 0.0.0.0:* users:(("java",pid=7,fd=9))\\n';
 	const coap = 'UNCONN 0 0 *:5685 *:*\\n';
 
-	test('lists all busy ports at once', () =>
-		stops(['--yes'], { commands: { ss: ss(java, coap) } }, /8080\/tcp java/, /5685\/udp/, /--port/));
+	test('lists all busy ports at once', async () => {
+		await stops(['--yes'], { commands: { ss: ss(java, coap) } }, /8080\/tcp java/, /5685\/udp/, /--port/);
+	});
 	test('a busy device port: --port would not help', async () => {
 		const r = await stops(['--yes'], { commands: { ss: ss('', coap) } }, /5685\/udp/);
 		assert.doesNotMatch(r.stderr, /--port|Cockpit/);
@@ -198,8 +213,8 @@ describe('ports, memory, disk', { concurrency: true }, () => {
 		assert.equal((await runScript(['--yes'], other)).code, 0);
 		await stops(['--yes', '--expose', 'network'], other, /1883\/tcp/);
 	});
-	test('macOS uses lsof', () =>
-		stops(
+	test('macOS uses lsof', async () => {
+		await stops(
 			['--yes'],
 			{
 				commands: {
@@ -209,7 +224,8 @@ describe('ports, memory, disk', { concurrency: true }, () => {
 				},
 			},
 			/7070\/tcp node/
-		));
+		);
+	});
 	test('no tool to look at ports', async () =>
 		assert.equal((await runScript(['--yes'], { commands: { ss: null } })).code, 0));
 	test('little memory only warns', async () => {
@@ -308,12 +324,13 @@ describe('setting up Docker', { concurrency: true }, () => {
 			assert.equal(r.code, 0, r.stdout + r.stderr);
 			assert.match(calls(r), new RegExp(`apt-get install -y ${wanted}`));
 		});
-	test('no Compose, Docker from another source', () =>
-		stops(
+	test('no Compose, Docker from another source', async () => {
+		await stops(
 			['--yes'],
 			{ commands: { ...linux, 'dpkg-query': 'exit 1' }, docker: { compose: false } },
 			/compose\/install/
-		));
+		);
+	});
 
 	test('macOS with Homebrew', async () => {
 		const commands = {
@@ -349,6 +366,7 @@ describe('setting up Docker', { concurrency: true }, () => {
 		assert.equal(r.code, 0, r.stdout + r.stderr);
 		assert.match(calls(r), /colima start/);
 	});
-	test('macOS, Docker does not start in time', () =>
-		stops(['--yes'], { commands: { ...mac, open: ':' }, docker: { server: 'until-started' } }, /not running/));
+	test('macOS, Docker does not start in time', async () => {
+		await stops(['--yes'], { commands: { ...mac, open: ':' }, docker: { server: 'until-started' } }, /not running/);
+	});
 });

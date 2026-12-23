@@ -10,7 +10,7 @@ import {
 	symlinkSync,
 	writeFileSync,
 } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { availableParallelism, tmpdir } from 'node:os';
 import { delimiter, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { renderInstaller } from '../../src/installer/render.ts';
@@ -127,8 +127,24 @@ export function prepare(scenario: Scenario) {
 	return { home, work, env: { FAKE_DOCKER_STATE: stateFile, FAKE_DOCKER_CALLS: callsFile } };
 }
 
-/** Runs a program to its end. */
-export async function run(
+// The tests start dozens of shells at once; on a small CI machine they would all run into the timeout.
+let free = availableParallelism();
+const waiting: (() => void)[] = [];
+
+/** Runs a program to its end, when it is its turn. */
+export async function run(...args: Parameters<typeof runNow>): Promise<Result> {
+	if (free > 0) free--;
+	else await new Promise<void>((resolve) => waiting.push(resolve));
+	try {
+		return await runNow(...args);
+	} finally {
+		const next = waiting.shift();
+		if (next) next();
+		else free++;
+	}
+}
+
+async function runNow(
 	world: ReturnType<typeof prepare>,
 	command: string,
 	args: string[],
