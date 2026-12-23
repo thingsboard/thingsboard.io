@@ -125,7 +125,8 @@ describe('Docker', { concurrency: true }, () => {
 		stops(['--yes'], missing({ commands: { ...mac, brew: ':' } }), /brew install --cask docker-desktop/));
 	test('missing on macOS without Homebrew', () =>
 		stops(['--yes'], missing({ commands: mac }), /docs\.docker\.com\/desktop/, /orbstack\.dev/));
-	test('stopped on Linux', () => stops(['--yes'], { docker: { server: 'stopped' } }, /sudo systemctl enable --now docker/));
+	test('stopped on Linux', () =>
+		stops(['--yes'], { docker: { server: 'stopped' } }, /sudo systemctl enable --now docker/));
 	test('stopped on macOS', () =>
 		stops(['--yes'], { docker: { server: 'stopped' }, commands: mac }, /open Docker Desktop/i));
 	test('permission denied', () =>
@@ -158,6 +159,15 @@ describe('ports, memory, disk', { concurrency: true }, () => {
 
 	test('lists all busy ports at once', () =>
 		stops(['--yes'], { commands: { ss: ss(java, coap) } }, /8080\/tcp java/, /5685\/udp/, /--port/));
+	test('a busy device port: --port would not help', async () => {
+		const r = await stops(['--yes'], { commands: { ss: ss('', coap) } }, /5685\/udp/);
+		assert.doesNotMatch(r.stderr, /--port|Cockpit/);
+	});
+	test('Cockpit on port 9090, as on CentOS', async () => {
+		const commands = { ss: ss('LISTEN 0 4096 *:9090 *:*'), systemctl: '[ "$*" = "is-active --quiet cockpit.socket" ]' };
+		const r = await stops(['--yes'], { commands }, /9090\/tcp/, /Cockpit/, /systemctl disable --now cockpit\.socket/);
+		assert.doesNotMatch(r.stderr, /--port/);
+	});
 	test('--port avoids the conflict', async () => {
 		const r = await runScript(['--yes', '--port', '9000'], { commands: { ss: ss(java) } });
 		assert.equal(r.code, 0, r.stderr);

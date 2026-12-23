@@ -431,16 +431,28 @@ ports_in_use() {
 
 # check_ports RUNNING: our own running containers hold the ports, except a newly chosen one.
 check_ports() {
-	local busy option='--port'
+	local busy advice='Stop those programs and run this command again.' option='--port'
 	[ "$STATE" = new ] || option='--reconfigure --port'
 	busy="$(ports_in_use)"
 	if [ -n "$1" ]; then
 		[ "$TB_UI_PORT" != "$OLD_PORT" ] || return 0
 		busy="$(printf '%s\n' "$busy" | grep "^$TB_UI_PORT/")"
 	fi
-	[ -z "$busy" ] || die "These ports are used by other programs:
+	[ -n "$busy" ] || return 0
+	# Only the port of the web interface can be changed.
+	case "
+$busy" in *"
+$TB_UI_PORT/"*) advice="Stop those programs, or choose another port for the web interface with $option." ;; esac
+	# On CentOS and RHEL the web console of the server has this port by default.
+	case "$busy" in *9090/tcp*)
+		! systemctl is-active --quiet cockpit.socket 2>/dev/null || advice="$advice
+Port 9090 belongs to Cockpit, the web console of this server. If you do not need it, turn it off:
+  sudo systemctl disable --now cockpit.socket"
+		;;
+	esac
+	die "These ports are used by other programs:
 $(printf '%s\n' "$busy" | sed 's/^/  /')
-Stop those programs, or choose another port for the web interface with $option."
+$advice"
 }
 
 check_resources() {

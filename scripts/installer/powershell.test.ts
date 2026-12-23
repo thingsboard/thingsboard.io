@@ -206,13 +206,16 @@ function Invoke-RestMethod { [Console]::Error.WriteLine("inside: $env:COMPOSE_FI
 	});
 
 	test('failures', async () => {
-		const [pull, limit, install, busy, foreign, windowsContainers] = await Promise.all([
+		const [pull, limit, install, busy, deviceBusy, foreign, windowsContainers] = await Promise.all([
 			runPs('-Yes', { docker: { pull: 'fail' } }),
 			runPs('-Yes', { docker: { pull: 'limit' } }),
 			runPs('-Yes', { docker: { install: 'fail' } }),
 			runPs('-Yes', {
 				setup: `function Get-NetTCPConnection { [pscustomobject]@{ LocalAddress = '::'; LocalPort = 8080; OwningProcess = 0 } }
 function Get-NetUDPEndpoint { [pscustomobject]@{ LocalAddress = '0.0.0.0'; LocalPort = 5685; OwningProcess = 0 } }`,
+			}),
+			runPs('-Yes', {
+				setup: `function Get-NetTCPConnection { [pscustomobject]@{ LocalAddress = '::'; LocalPort = 9090; OwningProcess = 0 } }`,
 			}),
 			runPs('-Yes', { files: { 'docker-compose.yml': 'mine' } }),
 			runPs('-Yes', { setup: `function docker { $global:LASTEXITCODE = 0; 'windows' }` }),
@@ -222,7 +225,9 @@ function Get-NetUDPEndpoint { [pscustomobject]@{ LocalAddress = '0.0.0.0'; Local
 		assert.match(limit.stderr, /docker login/);
 		assert.match(install.file('.installer'), /^DB_INITIALIZED=0$/m);
 		assert.match(install.stderr, /install\.log/);
-		stops(busy, /8080\/tcp/, /5685\/udp/);
+		stops(busy, /8080\/tcp/, /5685\/udp/, /-Port/);
+		stops(deviceBusy, /9090\/tcp/);
+		assert.doesNotMatch(deviceBusy.stderr, /-Port/);
 		stops(foreign, /-Dir/);
 		stops(windowsContainers, /Linux containers/);
 

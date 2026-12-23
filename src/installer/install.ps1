@@ -395,9 +395,14 @@ function Install-ThingsBoard {
 		$busy = @(Get-BusyPorts $Expose ([int]$Port))
 		if ($running) { $busy = @($busy | Where-Object { $Port -ne $oldPort -and $_.StartsWith("$Port/") }) }
 		if ($busy.Count) {
-			$option = '-Port'
-			if ($state -ne 'new') { $option = '-Reconfigure -Port' }
-			throw "These ports are used by other programs: $($busy -join ', '). Stop those programs, or choose another port for the web interface with $option."
+			# Only the port of the web interface can be changed.
+			$advice = 'Stop those programs and run this command again.'
+			if ("$busy " -match "(^| )$Port/") {
+				$option = '-Port'
+				if ($state -ne 'new') { $option = '-Reconfigure -Port' }
+				$advice = "Stop those programs, or choose another port for the web interface with $option."
+			}
+			throw "These ports are used by other programs: $($busy -join ', '). $advice"
 		}
 		if ($action -ne 'start') { Show-ResourceWarnings }
 
