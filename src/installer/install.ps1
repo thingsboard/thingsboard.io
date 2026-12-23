@@ -98,9 +98,10 @@ function Invoke-Native([scriptblock]$Command) {
 	& $Command
 }
 
+# With an empty input: `compose run` would otherwise wait for the keyboard.
 function Invoke-Compose([string]$Directory, [string[]]$Arguments) {
 	Push-Location -LiteralPath $Directory
-	try { Invoke-Native { docker compose @Arguments } } finally { Pop-Location }
+	try { Invoke-Native { $null | docker compose @Arguments } } finally { Pop-Location }
 }
 
 # "Unknown" must not look like "no".
