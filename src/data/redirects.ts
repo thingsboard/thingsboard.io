@@ -1459,6 +1459,9 @@ export const NON_DOCS_REDIRECTS: Record<string, string> = {
 	// Removed marketing page
 	'/community/': '/',
 
+	// `curl -fsSL https://thingsboard.io/install | bash`; the script is src/pages/install.sh.ts
+	'/install/': '/install.sh',
+
 	// Services
 	'/services/support/': '/services/',
 
