@@ -299,7 +299,8 @@ function Install-ThingsBoard {
 		$value = [Environment]::GetEnvironmentVariable($name)
 		if ($null -ne $value) {
 			$hidden[$name] = $value
-			[Environment]::SetEnvironmentVariable($name, $null)
+			# Not SetEnvironmentVariable with $null: from PowerShell 7.5 on it leaves an empty variable.
+			Remove-Item -LiteralPath "Env:$name"
 		}
 	}
 	$stage = $null
