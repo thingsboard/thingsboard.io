@@ -23,6 +23,27 @@ export const withVersion = (text: string) =>
 	text.replace(/^(\$ScriptVersion = |SCRIPT_VERSION=)'.*'/m, `$1'${VERSION}'`);
 export const script = withVersion(renderInstaller(read('../../src/installer/install.sh'), compose));
 
+/** The `ports` entries of a service, read by indentation: the repo has no YAML parser. */
+export function portsOf(service: string): string[] {
+	const block = compose.match(new RegExp(`^  ${service}:\\n((?:    .*\\n)+)`, 'm'))?.[1];
+	if (!block) throw new Error(`no service ${service}`);
+	const list = block.match(/^ {4}ports:\n((?: {6}- .*\n)+)/m)?.[1] ?? '';
+	return [...list.matchAll(/- "(.*)"/g)].map((m) => m[1]);
+}
+
+/** Every port that ThingsBoard publishes with the default settings, like `8080/tcp`, sorted. */
+export const PUBLISHED = portsOf('thingsboard')
+	.flatMap((entry) => {
+		const [, host, , kind = 'tcp'] =
+			entry
+				.replace('${TB_UI_PORT}', '8080')
+				.replace('${TB_INTEGRATIONS_PORT}', '9090')
+				.match(/^\$\{\w+\}:([\d-]+):([\d-]+)(?:\/(\w+))?$/) ?? [];
+		const [first, last = first] = host.split('-').map(Number);
+		return Array.from({ length: last - first + 1 }, (_, i) => `${first + i}/${kind}`);
+	})
+	.sort();
+
 /** What the fake `docker` finds and does. */
 export interface DockerState {
 	volumes: string[];
@@ -72,7 +93,7 @@ const SHELL = process.env.TB_TEST_BASH ?? 'bash';
 
 // The scripts see only these commands, so a Docker or Homebrew on the test machine cannot leak in.
 const TOOLS =
-	'sh bash env cat sed grep awk mktemp mv cp rm rmdir chmod mkdir tr head tail od ls cut sort dirname date tee touch ln id openssl true false printf wc'.split(
+	'sh bash env cat sed grep awk mktemp mv rm mkdir tr head tail od ls cut touch ln id openssl true false printf'.split(
 		' '
 	);
 

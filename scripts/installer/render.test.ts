@@ -3,16 +3,7 @@ import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { PE_FULL_VER } from '../../src/data/versions.ts';
 import { renderInstaller } from '../../src/installer/render.ts';
-
-const compose = readFileSync(new URL('../../src/installer/docker-compose.yml', import.meta.url), 'utf8');
-
-/** The `ports` entries of a service, read by indentation: the repo has no YAML parser. */
-function portsOf(service: string): string[] {
-	const block = compose.match(new RegExp(`^  ${service}:\\n((?:    .*\\n)+)`, 'm'))?.[1];
-	assert.ok(block, `no service ${service}`);
-	const list = block.match(/^ {4}ports:\n((?: {6}- .*\n)+)/m)?.[1] ?? '';
-	return [...list.matchAll(/- "(.*)"/g)].map((m) => m[1]);
-}
+import { portsOf } from './harness.ts';
 
 test('fills every placeholder', () =>
 	assert.equal(renderInstaller('v=@@TB_VERSION@@\n@@COMPOSE@@', 'services: {}'), `v=${PE_FULL_VER}\nservices: {}`));
@@ -21,6 +12,12 @@ test('fails on an unknown placeholder', () => assert.throws(() => renderInstalle
 
 test('keeps $ sequences of the compose file', () =>
 	assert.equal(renderInstaller('@@COMPOSE@@', "a: ${X} $& $'"), "a: ${X} $& $'"));
+
+// Cloudflare Pages compares the path exactly, and nothing else adds the slash to an address without a page.
+test('/install leads to the script, with and without a slash', () => {
+	const rules = readFileSync(new URL('../../public/_redirects', import.meta.url), 'utf8').split('\n');
+	for (const path of ['/install', '/install/']) assert.ok(rules.includes(`${path} /install.sh 301`), path);
+});
 
 test('compose: database and reports publish nothing', () => {
 	assert.deepEqual(portsOf('postgres'), []);

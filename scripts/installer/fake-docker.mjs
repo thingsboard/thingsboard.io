@@ -7,9 +7,9 @@ const state = JSON.parse(readFileSync(file, 'utf8'));
 const args = process.argv.slice(2);
 let line = args.join(' ');
 const save = () => writeFileSync(file, JSON.stringify(state));
-const fail = (message, code = 1) => {
+const fail = (message) => {
 	console.error(message);
-	process.exit(code);
+	process.exit(1);
 };
 
 // The version Compose would use comes from .env in the current directory.

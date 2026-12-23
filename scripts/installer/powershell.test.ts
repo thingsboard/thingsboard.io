@@ -6,7 +6,7 @@ import { join } from 'node:path';
 import { describe, test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { renderInstaller } from '../../src/installer/render.ts';
-import { compose, prepare, run, VERSION, withVersion, type Result, type Scenario } from './harness.ts';
+import { compose, prepare, PUBLISHED, run, VERSION, withVersion, type Result, type Scenario } from './harness.ts';
 
 const PWSH = process.env.TB_TEST_PWSH ?? 'pwsh';
 const available = spawnSync(PWSH, ['-NoProfile', '-Command', 'exit 0']).status === 0;
@@ -25,6 +25,7 @@ interface PsScenario extends Scenario {
 	piped?: boolean;
 }
 
+const COMMAND = '& ([scriptblock]::Create((irm https://thingsboard.io/install.ps1)))';
 const quote = (text: string) => `'${text.replaceAll("'", "''")}'`;
 
 /** Runs the script the way a user does; stdout ends with ALIVE if the session survived it. */
@@ -187,7 +188,16 @@ describe('PowerShell', { concurrency: true, skip: available ? false : 'PowerShel
 			runPs('-Yes -Version 4.3.1'),
 			runPs(''),
 		]);
-		const messages = [/Prot/, /port/i, /device/, /-IntegrationsPort/, /different/, /local.*network/, /4\.4/, /-Yes/];
+		const messages = [
+			/Prot/,
+			/port/i,
+			/remote integrations/,
+			/-IntegrationsPort/,
+			/different/,
+			/local.*network/,
+			/4\.4/,
+			/-Yes/,
+		];
 		results.forEach((r, i) => {
 			stops(r, messages[i]);
 			assert.deepEqual(r.dockerCalls, []);
@@ -214,6 +224,34 @@ function Invoke-RestMethod { [Console]::Error.WriteLine("inside: $env:COMPOSE_FI
 		);
 	});
 
+	test('looks at every port of docker-compose.yml', async () => {
+		const listeners = (kind: string) =>
+			PUBLISHED.filter((p) => p.endsWith(kind))
+				.map((p) => `[pscustomobject]@{ LocalAddress = '::'; LocalPort = ${p.split('/')[0]}; OwningProcess = 0 }`)
+				.join('; ');
+		const setup = `function Get-NetTCPConnection { ${listeners('tcp')} }
+function Get-NetUDPEndpoint { ${listeners('udp')} }
+function Get-Process {}`;
+		const r = await runPs('', { setup, call: "Get-BusyPorts 'network' 8080 9090" });
+		assert.deepEqual(r.stdout.trim().split(/\r?\n/).slice(0, -1).sort(), PUBLISHED);
+	});
+
+	test('whole commands, base URL, and variables that do not count', async () => {
+		const ready = `function Invoke-RestMethod { [pscustomobject]@{ status = 'READY' } }`;
+		const [local, changed, same, help] = await Promise.all([
+			runPs('-Yes', { env: { TB_HOME: '/nonexistent', TB_VERSION: '4.4.0' } }),
+			runPs('-Yes -Reconfigure -Expose network', installed(VERSION, { setup: ready })),
+			runPs('-Yes', installed(VERSION, { setup: ready })),
+			runPs('-Help'),
+		]);
+		ok(local);
+		assert.ok(local.stdout.includes(`${COMMAND} -Reconfigure -Expose network`), local.stdout);
+		assert.ok(local.file('.env').includes(`TB_VERSION=${VERSION}`));
+		assert.match(changed.stdout, /base URL.*http:/i);
+		assert.doesNotMatch(same.stdout, /base URL/i);
+		assert.match(help.stdout, /-Yes[^-]*agree\s+to install or start Docker/);
+	});
+
 	test('failures', async () => {
 		const [pull, limit, install, busy, deviceBusy, foreign, windowsContainers] = await Promise.all([
 			runPs('-Yes', { docker: { pull: 'fail' } }),
@@ -234,10 +272,15 @@ function Get-NetUDPEndpoint { [pscustomobject]@{ LocalAddress = '0.0.0.0'; Local
 		assert.match(limit.stderr, /docker login/);
 		assert.match(install.file('.installer'), /^DB_INITIALIZED=0$/m);
 		assert.match(install.stderr, /install\.log/);
-		stops(busy, /8080\/tcp/, /5685\/udp/, /-Port/);
+		assert.match(install.stderr, /again, without -Yes/);
+		stops(busy, /8080\/tcp/, /5685\/udp/);
+		assert.ok(busy.stderr.includes(`${COMMAND} -Port 8081 -Yes`), busy.stderr);
 		stops(deviceBusy, /9090\/tcp/);
-		assert.match(deviceBusy.stderr, /-IntegrationsPort 9091/);
-		assert.doesNotMatch(deviceBusy.stderr, /-Port/);
+		const neighbours = await runPs('-Yes -Port 9089', {
+			setup: `function Get-NetTCPConnection { 9089, 9090 | ForEach-Object { [pscustomobject]@{ LocalAddress = '::'; LocalPort = $_; OwningProcess = 0 } } }`,
+		});
+		stops(neighbours, /-Port 9091 -IntegrationsPort 9092 /);
+		assert.ok(deviceBusy.stderr.includes(`${COMMAND} -IntegrationsPort 9091 -Yes`), deviceBusy.stderr);
 		stops(foreign, /-Dir/);
 		stops(windowsContainers, /Linux containers/);
 

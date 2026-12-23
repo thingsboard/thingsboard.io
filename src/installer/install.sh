@@ -29,11 +29,15 @@ Installs or updates ThingsBoard on Docker.
                           Port for remote integrations (default: 9090)
   --version <x.y.z>       ThingsBoard version (default: $SCRIPT_VERSION)
   --dir <path>            Where to keep the files (default: ~/thingsboard)
-  --yes                   Do not ask; use the options and the defaults
+  --yes                   Do not ask; use the options and the defaults, and agree
+                          to install or start Docker if needed
   --upgrade               With --yes: allow an update to a newer version
   --reconfigure           Change the settings of an existing installation
   --no-open               Do not open the browser
   --help                  Show this text
+
+With TB_INSTALL_DOCKER=1 in the environment, the script installs or starts Docker
+without a question, also on WSL, and still asks the others.
 
 Documentation: $DOCS/installation/docker/
 EOF_HELP
@@ -129,15 +133,15 @@ check_port_option() {
 	case "$2" in
 	'') return 0 ;;
 	*[!0-9]* | 0* | ??????*) die "$1 must be a number from 1 to 65535." ;;
-	1883 | 8883 | 7070) die "Port $2 is for device connections. Choose another one for $1." ;;
+	1883 | 8883 | 7070) die "ThingsBoard already uses port $2. Choose another one for $1." ;;
 	esac
 	[ "$2" -le 65535 ] || die "$1 must be a number from 1 to 65535."
 }
 
 parse_args() {
 	# cloud-init runs scripts without HOME.
-	TB_DIR="${TB_HOME:-${HOME:+$HOME/thingsboard}}"
-	TB_TARGET="${TB_VERSION:-}"
+	TB_DIR="${HOME:+$HOME/thingsboard}"
+	TB_TARGET=''
 	TB_EXPOSE='' TB_UI_PORT='' TB_INTEGRATIONS_PORT=''
 	ASSUME_YES=0 ALLOW_UPGRADE=0 RECONFIGURE=0 NO_OPEN=0
 	# Compose prefers variables of the shell to .env, so none of these may leak in.
@@ -175,7 +179,7 @@ parse_args() {
 			die "This script installs ThingsBoard $(family "$SCRIPT_VERSION").x, for example --version $SCRIPT_VERSION."
 	fi
 	[ "$TB_UI_PORT" != 9090 ] || [ -n "$TB_INTEGRATIONS_PORT" ] ||
-		die "Port 9090 is for device connections. Choose another one for --port."
+		die "Port 9090 is for remote integrations. Choose another one for --port."
 	[ -z "$TB_UI_PORT" ] || [ "$TB_UI_PORT" != "$TB_INTEGRATIONS_PORT" ] ||
 		die "--port and --integrations-port must be different; both are $TB_UI_PORT."
 	[ -n "$TB_DIR" ] || die "HOME is not set. Name the directory for ThingsBoard with --dir."
@@ -445,10 +449,25 @@ ports_in_use() {
 		END { for (i = 1; i <= n; i++) if (need[i] in busy) print need[i] (busy[need[i]] == "" ? "" : " " busy[need[i]]) }'
 }
 
+# command_with OPTIONS: the whole command for another run; a script from a pipe has no file to run again.
+command_with() {
+	printf 'curl -fsSL https://thingsboard.io/install | bash -s -- %s' "$1"
+	[ "$TB_DIR" = "${HOME:-}/thingsboard" ] || printf ' --dir %q' "$TB_DIR"
+}
+
+# next_port PORT TAKEN: the next one that ThingsBoard does not use itself.
+next_port() {
+	local port="$1"
+	while :; do
+		port=$((port < 65535 ? port + 1 : 8081))
+		case "$port" in 1883 | 8883 | 7070 | "$TB_UI_PORT" | "$TB_INTEGRATIONS_PORT" | "$2") ;; *) break ;; esac
+	done
+	echo "$port"
+}
+
 # check_ports RUNNING: our own running containers hold the ports, except newly chosen ones.
 check_ports() {
-	local busy new='' advice='Stop those programs and run this command again.' option=''
-	[ "$STATE" = new ] || option='--reconfigure '
+	local busy new='' advice='Stop those programs and run this command again.' cockpit='' free='' options='' ui integrations
 	busy="$(ports_in_use)"
 	if [ -n "$1" ]; then
 		[ "$TB_UI_PORT" = "$OLD_PORT" ] || new="$(printf '%s\n' "$busy" | grep "^$TB_UI_PORT/")"
@@ -457,17 +476,26 @@ check_ports() {
 		busy="$new"
 	fi
 	[ -n "$busy" ] || return 0
-	case "$NEWLINE$busy" in *"$NEWLINE$TB_UI_PORT/"*) advice="$advice
-For the web interface you can choose another port: $option--port <number>" ;; esac
+	ui="$TB_UI_PORT" integrations="$TB_INTEGRATIONS_PORT"
+	case "$NEWLINE$busy" in *"$NEWLINE$TB_UI_PORT/"*) free="$TB_UI_PORT" ui="$(next_port "$TB_UI_PORT" '')" ;; esac
 	case "$NEWLINE$busy" in *"$NEWLINE$TB_INTEGRATIONS_PORT/"*)
-		advice="$advice
-For remote integrations you can choose another port: $option--integrations-port $((TB_INTEGRATIONS_PORT < 65535 ? TB_INTEGRATIONS_PORT + 1 : 9091))"
+		free="$free${free:+ and }$TB_INTEGRATIONS_PORT" integrations="$(next_port "$TB_INTEGRATIONS_PORT" "$ui")"
 		# On CentOS and RHEL the web console of the server has port 9090 by default.
-		[ "$TB_INTEGRATIONS_PORT" != 9090 ] || ! systemctl is-active --quiet cockpit.socket 2>/dev/null || advice="$advice
+		[ "$TB_INTEGRATIONS_PORT" != 9090 ] || ! systemctl is-active --quiet cockpit.socket 2>/dev/null || cockpit="
 Port 9090 belongs to Cockpit, the web console of this server. If you do not need it, you can turn it off instead:
   sudo systemctl disable --now cockpit.socket"
 		;;
 	esac
+	if [ -n "$free" ]; then
+		[ "$STATE" = new ] || options=' --reconfigure'
+		[ "$TB_EXPOSE" = local ] || options="$options --expose $TB_EXPOSE"
+		[ "$STATE$ui" = new8080 ] || options="$options --port $ui"
+		[ "$STATE$integrations" = new9090 ] || options="$options --integrations-port $integrations"
+		[ -z "$TB_TARGET" ] || options="$options --version $TB_TARGET"
+		advice="$advice
+To use another port instead of $free, run
+  $(command_with "${options# }")$([ "$ASSUME_YES" = 0 ] || echo ' --yes')$cockpit"
+	fi
 	die "These ports are used by other programs:
 $(printf '%s\n' "$busy" | sed 's/^/  /')
 $advice"
@@ -710,7 +738,7 @@ install_db() {
 	if ! compose run --rm -T -e INSTALL_TB=true thingsboard >"$log" 2>&1; then
 		tail -n 15 "$log" >&2
 		die "The database could not be created. The whole output is in $log
-Run this command again to start over."
+Run this command again, without --yes, to start over."
 	fi
 	set_kv "$TB_DIR/.installer" DB_INITIALIZED 1
 }
@@ -772,9 +800,10 @@ print_summary() {
 			say "Do it right away: until then, anyone who can open the address can create that account."
 			say "On a server with a public address, first allow only your own IP address in the firewall."
 		fi
-		if [ "$url" != "http://localhost:8080" ]; then
-			say "Then set the base URL to $url in Settings, or links in emails will be wrong."
-		fi
+	fi
+	if [ "$RECONFIGURE" = 1 ] || { needs_setup && [ "$url" != "http://localhost:8080" ]; }; then
+		say ""
+		say "In Settings, set the base URL to $url. ThingsBoard uses it in the links it creates itself."
 	fi
 	say ""
 	if [ "$TB_EXPOSE" = network ]; then
@@ -783,8 +812,8 @@ print_summary() {
 		say "firewall. Note that ufw does not block ports published by Docker."
 		[ "$WSL" = 0 ] || say "On WSL, other computers may not reach these ports unless you use Docker Desktop."
 	else
-		say "Only this computer can reach it. To connect devices, run this script again with"
-		say "--reconfigure --expose network"
+		say "Only this computer can reach it. To connect devices, run"
+		say "  $(command_with '--reconfigure --expose network')"
 	fi
 	say ""
 	say "Logs:              $cd_dir logs -f"
@@ -818,7 +847,7 @@ main() {
 	parse_args "$@"
 	open_tty
 	have_tty || [ "$ASSUME_YES" = 1 ] ||
-		die "There is no terminal to ask questions in. Add --yes to use the options and the defaults."
+		die "There is no terminal to ask questions in. Add --yes to use the options and the defaults, and to agree to install Docker if needed."
 	detect_system
 	ensure_docker
 	inspect_dir

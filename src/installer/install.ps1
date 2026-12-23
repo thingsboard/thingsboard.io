@@ -23,11 +23,15 @@ Installs or updates ThingsBoard on Docker.
                          Port for remote integrations (default: 9090)
   -Version <x.y.z>       ThingsBoard version (default: $ScriptVersion)
   -Dir <path>            Where to keep the files (default: %USERPROFILE%\thingsboard)
-  -Yes                   Do not ask; use the options and the defaults
+  -Yes                   Do not ask; use the options and the defaults, and agree
+                         to install or start Docker if needed
   -Upgrade               With -Yes: allow an update to a newer version
   -Reconfigure           Change the settings of an existing installation
   -NoOpen                Do not open the browser
   -Help                  Show this text
+
+With `$env:TB_INSTALL_DOCKER = '1' the script installs or starts Docker without a
+question, and still asks the others.
 
 Documentation: https://thingsboard.io/docs/pe/installation/docker-windows/
 "@
@@ -178,6 +182,15 @@ function Initialize-Docker([scriptblock]$Ask, [bool]$AssumeYes) {
 
 # --- Checks ---
 
+# The next port that ThingsBoard does not use itself.
+function Get-NextPort([int]$Port, [int[]]$Used) {
+	do {
+		$Port++
+		if ($Port -gt 65535) { $Port = 8081 }
+	} while (@(1883, 8883, 7070) + $Used -contains $Port)
+	$Port
+}
+
 function Get-BusyPorts([string]$Expose, [int]$UiPort, [int]$IntegrationsPort) {
 	$needed = @("$UiPort/tcp", "$IntegrationsPort/tcp", '1883/tcp', '8883/tcp', '7070/tcp') + (5683..5688 | ForEach-Object { "$_/udp" })
 	$listeners = @()
@@ -251,8 +264,8 @@ function Install-ThingsBoard {
 		[string]$Expose,
 		[string]$Port,
 		[string]$IntegrationsPort,
-		[string]$Version = $env:TB_VERSION,
-		[string]$Dir = $env:TB_HOME,
+		[string]$Version,
+		[string]$Dir,
 		[switch]$Yes,
 		[switch]$Upgrade,
 		[switch]$Reconfigure,
@@ -272,21 +285,27 @@ function Install-ThingsBoard {
 		$name, $value = $option
 		if (-not $value) { continue }
 		if ($value -notmatch '^[1-9]\d{0,4}$' -or [int]$value -gt 65535) { throw "$name must be a number from 1 to 65535." }
-		if (@('1883', '8883', '7070') -contains $value) { throw "Port $value is for device connections. Choose another one for $name." }
+		if (@('1883', '8883', '7070') -contains $value) { throw "ThingsBoard already uses port $value. Choose another one for $name." }
 	}
-	if ($Port -eq '9090' -and -not $IntegrationsPort) { throw 'Port 9090 is for device connections. Choose another one for -Port.' }
+	if ($Port -eq '9090' -and -not $IntegrationsPort) { throw 'Port 9090 is for remote integrations. Choose another one for -Port.' }
 	if ($Port -and $Port -eq $IntegrationsPort) { throw "-Port and -IntegrationsPort must be different; both are $Port." }
 	$family = Get-VersionFamily $ScriptVersion
 	if ($Version -and (-not (Test-Version $Version) -or (Get-VersionFamily $Version) -ne $family)) {
 		throw "This script installs ThingsBoard $family.x, for example -Version $ScriptVersion."
 	}
-	if (-not $Dir) { $Dir = Join-Path $env:USERPROFILE 'thingsboard' }
+	$defaultDir = Join-Path $env:USERPROFILE 'thingsboard'
+	if (-not $Dir) { $Dir = $defaultDir }
 	$Dir = $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($Dir)
+
+	# The whole command for another run: a script from a pipe has no file to run again.
+	$commandStart = '& ([scriptblock]::Create((irm https://thingsboard.io/install.ps1)))'
+	$commandEnd = ''
+	if ($Dir -ne $defaultDir) { $commandEnd = " -Dir '$($Dir.Replace("'", "''"))'" }
 
 	$interactive = [Environment]::UserInteractive -and -not [Console]::IsInputRedirected
 	if ($env:TB_INSTALL_INTERACTIVE) { $interactive = $env:TB_INSTALL_INTERACTIVE -eq '1' }
 	if (-not $Yes -and -not $interactive) {
-		throw 'There is no console to ask questions in. Add -Yes to use the options and the defaults.'
+		throw 'There is no console to ask questions in. Add -Yes to use the options and the defaults, and to agree to install Docker if needed.'
 	}
 	$confirm = { param($Question) $Yes -or $env:TB_INSTALL_DOCKER -eq '1' -or (Read-Host "$Question [y/N]") -match '^y(es)?$' }
 	if (-not [Environment]::Is64BitOperatingSystem) { throw 'ThingsBoard images need a 64-bit system.' }
@@ -424,13 +443,21 @@ function Install-ThingsBoard {
 		}
 		if ($busy.Count) {
 			$advice = 'Stop those programs and run this command again.'
-			$option = ''
-			if ($state -ne 'new') { $option = '-Reconfigure ' }
-			if ("$busy" -match "(^| )$Port/") { $advice += "`nFor the web interface you can choose another port: $option-Port <number>" }
-			if ("$busy" -match "(^| )$IntegrationsPort/") {
-				$free = 9091
-				if ([int]$IntegrationsPort -lt 65535) { $free = [int]$IntegrationsPort + 1 }
-				$advice += "`nFor remote integrations you can choose another port: $option-IntegrationsPort $free"
+			$others = @($Port, $IntegrationsPort | Where-Object { "$busy" -match "(^| )$_/" })
+			if ($others.Count) {
+				$ui = [int]$Port
+				$integrations = [int]$IntegrationsPort
+				if ($others -contains $Port) { $ui = Get-NextPort $ui @($ui, $integrations) }
+				if ($others -contains $IntegrationsPort) { $integrations = Get-NextPort $integrations @([int]$Port, $integrations, $ui) }
+				$options = ''
+				if ($state -ne 'new') { $options += ' -Reconfigure' }
+				if ($Expose -ne 'local') { $options += " -Expose $Expose" }
+				if ($state -ne 'new' -or $ui -ne 8080) { $options += " -Port $ui" }
+				if ($state -ne 'new' -or $integrations -ne 9090) { $options += " -IntegrationsPort $integrations" }
+				if ($Version) { $options += " -Version $Version" }
+				$options += $commandEnd
+				if ($Yes) { $options += ' -Yes' }
+				$advice += "`nTo use another port instead of $($others -join ' and '), run`n  $commandStart$options"
 			}
 			throw "These ports are used by other programs: $($busy -join ', '). $advice"
 		}
@@ -504,7 +531,7 @@ function Install-ThingsBoard {
 			Write-TextFile $log (($output -join "`n") + "`n")
 			if ($failed) {
 				$output | Select-Object -Last 15 | Out-Host
-				throw "The database could not be created. The whole output is in $log. Run this command again to start over."
+				throw "The database could not be created. The whole output is in $log. Run this command again, without -Yes, to start over."
 			}
 			Write-KeyValues $stateFile ([ordered]@{ DB_INITIALIZED = '1' })
 		} else {
@@ -543,9 +570,9 @@ function Install-ThingsBoard {
 				$lines += 'Do it right away: until then, anyone who can open the address can create that account.'
 				$lines += 'On a server with a public address, first allow only your own IP address in the firewall.'
 			}
-			if ($url -ne 'http://localhost:8080') {
-				$lines += "Then set the base URL to $url in Settings, or links in emails will be wrong."
-			}
+		}
+		if ($Reconfigure -or ($needsSetup -and $url -ne 'http://localhost:8080')) {
+			$lines += '', "In Settings, set the base URL to $url. ThingsBoard uses it in the links it creates itself."
 		}
 		$lines += ''
 		if ($Expose -eq 'network') {
@@ -553,8 +580,8 @@ function Install-ThingsBoard {
 			$lines += "Open TCP $Port, 1883, 8883, 7070, $IntegrationsPort and UDP 5683-5688 in the Windows firewall and, on a cloud"
 			$lines += "server, in the provider's firewall."
 		} else {
-			$lines += 'Only this computer can reach it. To connect devices, run this script again with'
-			$lines += '-Reconfigure -Expose network'
+			$lines += 'Only this computer can reach it. To connect devices, run'
+			$lines += "  $commandStart -Reconfigure -Expose network$commandEnd"
 		}
 		$lines += '', "Logs:              $prefix logs -f", "Stop:              $prefix stop", "Start:             $prefix up -d"
 		$lines += "Remove containers: $prefix down", 'Remove all data, including the license activation:', "                   $prefix down --volumes"

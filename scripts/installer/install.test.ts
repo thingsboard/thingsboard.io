@@ -128,6 +128,9 @@ describe('first install', { concurrency: true }, () => {
 describe('unfinished install', { concurrency: true }, () => {
 	const failed = () => runScript(['--yes'], { docker: { install: 'fail' } });
 
+	test('the first message already says how to start over', async () =>
+		assert.match((await failed()).stderr, /again, without --yes/));
+
 	test('INSTALL_TB fails', async () => {
 		const r = await failed();
 		assert.notEqual(r.code, 0);
@@ -202,7 +205,7 @@ describe('second run', { concurrency: true }, () => {
 		ok(await runScript(['--yes'], installed(VERSION, { commands: { ss } })));
 		const stopped = await runScript(['--yes'], installed(VERSION, { commands: { ss }, docker: { running: false } }));
 		assert.match(stopped.stderr, /8080\/tcp/);
-		assert.match(stopped.stderr, /--reconfigure --port/);
+		assert.match(stopped.stderr, /bash -s -- --reconfigure --port 8081 --integrations-port 9090 --yes/);
 	});
 	test('update without --upgrade is only announced', async () => {
 		const r = await runScript(['--yes'], installed(older));
@@ -356,10 +359,20 @@ describe('final message', { concurrency: true }, () => {
 		const r = await runScript(['--yes']);
 		assert.match(r.stdout, /http:\/\/localhost:8080/);
 		assert.match(r.stdout, /license/i);
-		assert.match(r.stdout, /--reconfigure --expose network/);
+		assert.match(
+			r.stdout,
+			/^ *curl -fsSL https:\/\/thingsboard\.io\/install \| bash -s -- --reconfigure --expose network$/m
+		);
 		assert.match(r.stdout, /docker compose down$/m);
 		assert.match(r.stdout, /docker compose down --volumes$/m);
 		assert.doesNotMatch(r.stdout, /firewall|base URL/i);
+	});
+	test('another address after the setup: base URL', async () => {
+		const ready = { commands: { curl: `echo '{"status":"READY"}'` } };
+		const changed = await runScript(['--yes', '--reconfigure', '--expose', 'network'], installed(VERSION, ready));
+		assert.match(changed.stdout, /base URL.*http:\/\/192\.168\.1\.10:8080/i);
+		const same = await runScript(['--yes'], installed(VERSION, ready));
+		assert.doesNotMatch(same.stdout, /base URL/i);
 	});
 	test('another port: base URL', async () =>
 		assert.match((await runScript(['--yes', '--port', '9000'])).stdout, /base URL.*http:\/\/localhost:9000/is));

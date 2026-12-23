@@ -3,7 +3,7 @@ import { existsSync, mkdtempSync, readFileSync, statSync, writeFileSync } from '
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, test } from 'node:test';
-import { runFunction, runScript, type Result, type Scenario } from './harness.ts';
+import { PUBLISHED, runFunction, runScript, type Result, type Scenario, VERSION } from './harness.ts';
 
 const nothingWritten = (r: Result) => assert.equal(existsSync(join(r.home, 'thingsboard')), false);
 
@@ -43,7 +43,8 @@ describe('options', { concurrency: true }, () => {
 		[['--port', '0'], /port/],
 		[['--port', '70000'], /port/],
 		[['--port', 'abc'], /port/],
-		...['1883', '8883', '7070', '9090'].map((port) => [['--port', port], /device/]),
+		...['1883', '8883', '7070'].map((port) => [['--port', port], /already uses/]),
+		[['--port', '9090'], /remote integrations/],
 		...['1883', '8883', '7070', '0', '65536', 'x'].map((port) => [
 			['--integrations-port', port],
 			/--integrations-port/,
@@ -71,6 +72,15 @@ describe('options', { concurrency: true }, () => {
 		assert.notEqual(r.code, 0);
 		assert.match(r.stderr, /different/);
 		assert.ok(!r.dockerCalls.some((c) => /pull|up|run/.test(c)));
+	});
+	test('TB_HOME and TB_VERSION of the shell do not count', async () => {
+		const r = await runScript(['--yes'], { env: { TB_HOME: '/nonexistent', TB_VERSION: '4.4.0' } });
+		assert.equal(r.code, 0, r.stderr);
+		assert.match(r.file('.env'), new RegExp(`^TB_VERSION=${VERSION.replaceAll('.', '\\.')}$`, 'm'));
+	});
+	test('says that --yes agrees to install Docker', async () => {
+		assert.match((await runScript(['--help'])).stdout, /--yes[^-]*agree\s+to install or start Docker/);
+		await stops([], {}, /--yes.*Docker/);
 	});
 	test('--help explains and does nothing', async () => {
 		const r = await runScript(['--help']);
@@ -182,6 +192,34 @@ describe('ports, memory, disk', { concurrency: true }, () => {
 	const java = 'LISTEN 0 100 0.0.0.0:8080 0.0.0.0:* users:(("java",pid=7,fd=9))\\n';
 	const coap = 'UNCONN 0 0 *:5685 *:*\\n';
 
+	test('looks at every port of docker-compose.yml', async () => {
+		const lines = (kind: string) =>
+			PUBLISHED.filter((p) => p.endsWith(kind))
+				.map((p) => `S 0 9 *:${p.split('/')[0]} *:*\\n`)
+				.join('');
+		const r = await runFunction(
+			'SYSTEM=linux TB_UI_PORT=8080 TB_INTEGRATIONS_PORT=9090 TB_EXPOSE=network; ports_in_use',
+			{
+				commands: { ss: ss(lines('tcp'), lines('udp')) },
+			}
+		);
+		assert.deepEqual(r.stdout.trim().split('\n').sort(), PUBLISHED);
+	});
+	test('the advice is a whole command with the chosen options', async () => {
+		const both = { commands: { ss: ss(`${java}LISTEN 0 9 *:9090 *:*\\n`) } };
+		const command = 'curl -fsSL https://thingsboard.io/install | bash -s --';
+		const plain = await stops(['--yes'], both, /8080\/tcp/);
+		assert.ok(plain.stderr.includes(`${command} --port 8081 --integrations-port 9091 --yes\n`), plain.stderr);
+		const args = ['--yes', '--expose', 'network', '--version', '4.4.2', '--integrations-port', '8081'];
+		const dir = join(tmpdir(), 'tb installer none');
+		const full = await stops([...args, '--dir', dir], both, /8080\/tcp/);
+		const expected = `${command} --expose network --port 8082 --integrations-port 8081 --version 4.4.2 --dir ${dir.replaceAll(' ', '\\ ')} --yes\n`;
+		assert.ok(full.stderr.includes(expected), full.stderr);
+	});
+	test('the advice never gives both the same port', async () => {
+		const both = { commands: { ss: ss('LISTEN 0 9 *:9089 *:*\\nLISTEN 0 9 *:9090 *:*\\n') } };
+		await stops(['--yes', '--port', '9089'], both, /--port 9091 --integrations-port 9092 /);
+	});
 	test('lists all busy ports at once', async () => {
 		await stops(['--yes'], { commands: { ss: ss(java, coap) } }, /8080\/tcp java/, /5685\/udp/, /--port/);
 	});
@@ -318,7 +356,6 @@ describe('setting up Docker', { concurrency: true }, () => {
 				...linux,
 				'dpkg-query': `case "$*" in *' ${source}') echo 'install ok installed' ;; *) exit 1 ;; esac`,
 				'apt-get': `${log('apt-get')}\ntouch "$HOME/compose-on"`,
-				'apt-cache': 'echo found',
 			};
 			const r = await runScript(['--yes'], { commands, docker: { compose: false } });
 			assert.equal(r.code, 0, r.stdout + r.stderr);
