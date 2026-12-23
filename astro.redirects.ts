@@ -72,9 +72,15 @@ for (const platform of TRENDZ_PLATFORMS) {
 	}
 }
 
+// Astro adds a slash to every target, so its redirect page for a script would lead to a 404.
+// `/install/` → `/install.sh` works only where public/_redirects applies.
+const pageRedirects = Object.fromEntries(
+	Object.entries(NON_DOCS_REDIRECTS).filter(([, target]) => !target.endsWith('.sh'))
+);
+
 export const redirects: AstroUserConfig['redirects'] = {
 	...docsRedirects,
 	...deviceLibraryRedirects,
-	...NON_DOCS_REDIRECTS,
+	...pageRedirects,
 	...devFallbackRedirects,
 };
