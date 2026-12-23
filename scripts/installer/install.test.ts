@@ -4,6 +4,7 @@ import { existsSync, mkdtempSync, readdirSync, statSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, test } from 'node:test';
+import { setTimeout } from 'node:timers/promises';
 import { compose, runScript, script, VERSION, type Result, type Scenario } from './harness.ts';
 
 const VOLUMES = ['tb-installer-postgres-data', 'tb-installer-license-data'];
@@ -368,11 +369,13 @@ describe('final message', { concurrency: true }, () => {
 	test('opens the browser only in local mode and only when asked by a person', async () => {
 		// Some desktops keep xdg-open running until the browser closes; the script must not wait.
 		const xdg = {
-			commands: { 'xdg-open': 'echo "opened $1" >>"$HOME/opened"; while kill -0 $PPID 2>/dev/null; do :; done' },
+			commands: { 'xdg-open': 'echo "opened $1" >>"$HOME/opened"; /bin/sleep 3; echo closed >>"$HOME/opened"' },
 			env: { DISPLAY: ':0' },
 		};
 		const opened = (r: Result) => existsSync(join(r.home, 'opened'));
-		assert.equal(opened(await runScript([], { ...xdg, answers: '1\n' })), true);
+		const asked = await runScript([], { ...xdg, answers: '1\n' });
+		await setTimeout(500);
+		assert.match(asked.file('../opened'), /^opened http:\/\/localhost:8080\s*$/);
 		assert.equal(opened(await runScript(['--no-open'], { ...xdg, answers: '1\n' })), false);
 		assert.equal(opened(await runScript([], { ...xdg, answers: '2\n' })), false);
 		assert.equal(opened(await runScript(['--yes'], xdg)), false);
