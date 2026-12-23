@@ -1,0 +1,485 @@
+# Installs ThingsBoard on Docker: one server, PostgreSQL, in-memory queue.
+#
+#   irm https://thingsboard.io/install.ps1 | iex
+#   & ([scriptblock]::Create((irm https://thingsboard.io/install.ps1))) -Expose network -Port 9000
+#
+# To read it first, open https://thingsboard.io/install.ps1 in a browser.
+#
+# Run it again to start, repair or update the installation; data and settings are kept.
+# Works with Windows PowerShell 5.1. It throws and never exits: `exit` would close the user's window.
+
+$ScriptVersion = '@@TB_VERSION@@'
+
+function Show-InstallerHelp {
+	@"
+Installs or updates ThingsBoard on Docker.
+
+  & ([scriptblock]::Create((irm https://thingsboard.io/install.ps1))) [options]
+
+  -Expose local|network  Who can reach ThingsBoard: only this computer (default),
+                         or every device in the network
+  -Port <number>         Port of the web interface (default: 8080)
+  -Version <x.y.z>       ThingsBoard version (default: $ScriptVersion)
+  -Dir <path>            Where to keep the files (default: %USERPROFILE%\thingsboard)
+  -Yes                   Do not ask; use the options and the defaults
+  -Upgrade               With -Yes: allow an update to a newer version
+  -Reconfigure           Change the settings of an existing installation
+  -NoOpen                Do not open the browser
+  -Help                  Show this text
+
+Documentation: https://thingsboard.io/docs/pe/installation/docker-windows/
+"@
+}
+
+# --- Files with KEY=VALUE lines ---
+
+function Read-KeyValue([string]$Path, [string]$Key) {
+	if (-not (Test-Path -LiteralPath $Path)) { return '' }
+	$value = ''
+	foreach ($line in [IO.File]::ReadAllLines($Path)) {
+		if ($line.StartsWith("$Key=")) { $value = $line.Substring($Key.Length + 1).Trim().Trim('"', "'") }
+	}
+	$value
+}
+
+# UTF-8 without BOM and with LF: Docker Compose and the bash script read these files too.
+function Write-TextFile([string]$Path, [string]$Text) {
+	$new = "$Path.new"
+	[IO.File]::WriteAllText($new, $Text.Replace("`r`n", "`n"), (New-Object Text.UTF8Encoding $false))
+	Move-Item -LiteralPath $new -Destination $Path -Force
+}
+
+# Replaces or appends lines, keeps the others.
+function Write-KeyValues([string]$Path, [Collections.Specialized.OrderedDictionary]$Values) {
+	$lines = New-Object Collections.Generic.List[string]
+	$left = New-Object Collections.Generic.List[string]
+	foreach ($key in $Values.Keys) { $left.Add($key) }
+	if (Test-Path -LiteralPath $Path) {
+		foreach ($line in [IO.File]::ReadAllLines($Path)) {
+			$key = $line.Split('=')[0]
+			if ($line.Contains('=') -and $Values.Contains($key)) {
+				if ($left.Remove($key)) { $lines.Add("$key=$($Values[$key])") }
+			} else {
+				$lines.Add($line)
+			}
+		}
+	}
+	foreach ($key in $left) { $lines.Add("$key=$($Values[$key])") }
+	Write-TextFile $Path (($lines -join "`n") + "`n")
+}
+
+# --- Versions ---
+
+function ConvertTo-FullVersion([string]$Version) {
+	$parts = @($Version.Split('.')) + @('0', '0')
+	[version]($parts[0..3] -join '.')
+}
+
+function Test-Version([string]$Version) { $Version -match '^\d{1,5}(\.\d{1,5}){2,3}$' }
+
+function Get-VersionFamily([string]$Version) { ($Version.Split('.')[0..1]) -join '.' }
+
+# Prints same, update, refuse-family or refuse-downgrade.
+function Get-InstallAction([string]$Installed, [string]$Target) {
+	$from = ConvertTo-FullVersion $Installed
+	$to = ConvertTo-FullVersion $Target
+	if ($from -eq $to) { return 'same' }
+	if ($from -gt $to) { return 'refuse-downgrade' }
+	if ((Get-VersionFamily $Installed) -eq (Get-VersionFamily $Target)) { return 'update' }
+	'refuse-family'
+}
+
+# --- Docker ---
+
+# Windows PowerShell 5.1 turns each stderr line of a native command into an error record, and 'Stop'
+# then ends the script. Run native commands with 'Continue' and check $LASTEXITCODE instead.
+function Invoke-Native([scriptblock]$Command) {
+	$ErrorActionPreference = 'Continue'
+	& $Command
+}
+
+function Invoke-Compose([string]$Directory, [string[]]$Arguments) {
+	Push-Location -LiteralPath $Directory
+	try { Invoke-Native { docker compose @Arguments } } finally { Pop-Location }
+}
+
+function Test-DockerVolume([string]$Name) {
+	$names = @(Invoke-Native { docker volume ls -q --filter name=tb-installer- 2>$null })
+	$names -contains $Name
+}
+
+function Test-DockerRunning {
+	$null = Invoke-Native { docker version --format '{{.Server.Version}}' 2>$null }
+	$LASTEXITCODE -eq 0
+}
+
+# Returns $true when Docker can be used now, and $false after installing it, when Windows must restart.
+function Initialize-Docker([scriptblock]$Confirm, [bool]$AssumeYes) {
+	$link = 'https://docs.docker.com/desktop/setup/install/windows-install/'
+	$desktop = Join-Path $env:ProgramFiles 'Docker\Docker\Docker Desktop.exe'
+	if (-not (Get-Command docker -ErrorAction SilentlyContinue)) {
+		if (Test-Path -LiteralPath $desktop) {
+			throw 'Docker Desktop is installed, but this window does not know it yet. Open a new PowerShell window and run this command again.'
+		}
+		if (-not (Get-Command winget -ErrorAction SilentlyContinue) -or -not (& $Confirm 'Docker is not installed. Install Docker Desktop with winget?')) {
+			throw "Docker is not installed. Install Docker Desktop, start it, and run this command again: $link"
+		}
+		$options = @('install', '--exact', '--id', 'Docker.DockerDesktop')
+		if ($AssumeYes) { $options += @('--accept-package-agreements', '--accept-source-agreements') }
+		Invoke-Native { winget @options } | Out-Host
+		if ($LASTEXITCODE -ne 0) { throw "winget could not install Docker Desktop. Install it from $link" }
+		Write-Host ''
+		Write-Host 'Docker Desktop is installed. Restart Windows, start Docker Desktop, and run this command again.'
+		return $false
+	}
+	if (-not (Test-DockerRunning) -and (Test-Path -LiteralPath $desktop) -and (& $Confirm 'Docker is not running. Start Docker Desktop?')) {
+		Start-Process $desktop
+		Write-Host 'Waiting for Docker ...'
+		for ($i = 0; $i -lt 60 -and -not (Test-DockerRunning); $i++) { Start-Sleep -Seconds 2 }
+	}
+	if (-not (Test-DockerRunning)) {
+		throw 'Docker is not running. Start Docker Desktop, wait until it is ready, and run this command again.'
+	}
+	if ("$(Invoke-Native { docker version --format '{{.Server.Os}}' 2>$null })" -eq 'windows') {
+		throw 'Docker runs Windows containers. Choose "Switch to Linux containers" in the Docker Desktop menu and run this command again.'
+	}
+	$null = Invoke-Native { docker compose version 2>$null }
+	if ($LASTEXITCODE -ne 0) { throw 'Docker Compose v2 is missing. Update Docker Desktop.' }
+	$true
+}
+
+# --- Checks ---
+
+function Get-BusyPorts([string]$Expose, [int]$UiPort) {
+	$needed = @("$UiPort/tcp", '1883/tcp', '8883/tcp', '9090/tcp', '7070/tcp') + (5683..5688 | ForEach-Object { "$_/udp" })
+	$listeners = @()
+	if (Get-Command Get-NetTCPConnection -ErrorAction SilentlyContinue) {
+		$listeners += @(Get-NetTCPConnection -State Listen -ErrorAction SilentlyContinue | Select-Object *, @{ n = 'Kind'; e = { 'tcp' } })
+		$listeners += @(Get-NetUDPEndpoint -ErrorAction SilentlyContinue | Select-Object *, @{ n = 'Kind'; e = { 'udp' } })
+	}
+	foreach ($port in $needed) {
+		$found = $listeners | Where-Object {
+			"$($_.LocalPort)/$($_.Kind)" -eq $port -and ($Expose -eq 'network' -or @('0.0.0.0', '::', '127.0.0.1') -contains $_.LocalAddress)
+		} | Select-Object -First 1
+		if ($found) {
+			$process = Get-Process -Id $found.OwningProcess -ErrorAction SilentlyContinue
+			"$port $($process.ProcessName)".Trim()
+		}
+	}
+}
+
+function Show-ResourceWarnings {
+	$memory = "$(Invoke-Native { docker info --format '{{.MemTotal}}' 2>$null })"
+	if ($memory -match '^\d+$' -and [long]$memory -lt 3700000000) {
+		Write-Warning 'Docker has less than 4 GB of memory; ThingsBoard may be slow or stop.'
+	}
+	if ($env:SystemDrive) {
+		$drive = Get-PSDrive -Name $env:SystemDrive.Substring(0, 1) -ErrorAction SilentlyContinue
+		if ($drive -and $drive.Free -lt 10GB) { Write-Warning 'Less than 10 GB of disk space is free.' }
+	}
+}
+
+function Get-ServerAddress {
+	if (Get-Command Get-NetIPConfiguration -ErrorAction SilentlyContinue) {
+		$config = Get-NetIPConfiguration -ErrorAction SilentlyContinue | Where-Object { $_.IPv4DefaultGateway } | Select-Object -First 1
+		if ($config) { return @($config.IPv4Address)[0].IPAddress }
+	}
+	'<server address>'
+}
+
+# --- Files of the installation ---
+
+function Get-ComposeFile {
+	@'
+@@COMPOSE@@
+'@
+}
+
+function New-RandomPassword {
+	$bytes = New-Object byte[] 24
+	$random = [Security.Cryptography.RandomNumberGenerator]::Create()
+	try { $random.GetBytes($bytes) } finally { $random.Dispose() }
+	-join ($bytes | ForEach-Object { $_.ToString('x2') })
+}
+
+# .env has the database password: only the current user may read it.
+function Protect-File([string]$Path) {
+	if ($env:OS -ne 'Windows_NT') { return }
+	$user = [Security.Principal.WindowsIdentity]::GetCurrent().User.Value
+	$null = Invoke-Native { icacls $Path /inheritance:r /grant:r "*${user}:F" 2>$null }
+	if ($LASTEXITCODE -ne 0) { Write-Warning "Access to $Path could not be limited to your user." }
+}
+
+function Write-InstallFiles([string]$Directory, [Collections.Specialized.OrderedDictionary]$Settings) {
+	Write-TextFile (Join-Path $Directory 'docker-compose.yml') ((Get-ComposeFile) + "`n")
+	$path = Join-Path $Directory '.env'
+	Write-KeyValues $path $Settings
+	Protect-File $path
+}
+
+function Install-ThingsBoard {
+	[CmdletBinding()]
+	param(
+		[string]$Expose,
+		[string]$Port,
+		[string]$Version = $env:TB_VERSION,
+		[string]$Dir = $env:TB_HOME,
+		[switch]$Yes,
+		[switch]$Upgrade,
+		[switch]$Reconfigure,
+		[switch]$NoOpen,
+		[switch]$Help
+	)
+
+	$ErrorActionPreference = 'Stop'
+	$docs = 'https://thingsboard.io/docs/pe'
+	$databaseVolume = 'tb-installer-postgres-data'
+	if ($Help) { return Show-InstallerHelp }
+
+	# --- Options ---
+
+	if ($Expose -and @('local', 'network') -notcontains $Expose) { throw '-Expose must be local or network.' }
+	if ($Port -and ($Port -notmatch '^\d{1,5}$' -or [int]$Port -lt 1 -or [int]$Port -gt 65535)) {
+		throw '-Port must be a number from 1 to 65535.'
+	}
+	$family = Get-VersionFamily $ScriptVersion
+	if ($Version -and (-not (Test-Version $Version) -or (Get-VersionFamily $Version) -ne $family)) {
+		throw "This script installs ThingsBoard $family.x, for example -Version $ScriptVersion."
+	}
+	if (-not $Dir) { $Dir = Join-Path $env:USERPROFILE 'thingsboard' }
+	$Dir = $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($Dir)
+
+	$interactive = [Environment]::UserInteractive -and -not [Console]::IsInputRedirected
+	if ($env:TB_INSTALL_INTERACTIVE) { $interactive = $env:TB_INSTALL_INTERACTIVE -eq '1' }
+	if (-not $Yes -and -not $interactive) {
+		throw 'There is no console to ask questions in. Add -Yes to use the options and the defaults.'
+	}
+	$confirm = { param($Question) $Yes -or $env:TB_INSTALL_DOCKER -eq '1' -or (Read-Host "$Question [y/N]") -match '^y(es)?$' }
+	if (-not [Environment]::Is64BitOperatingSystem) { throw 'ThingsBoard images need a 64-bit system.' }
+
+	# Compose prefers variables of the session to .env, so hide those that could leak in.
+	$hidden = @{}
+	$names = 'TB_VERSION', 'TB_EXPOSE', 'TB_UI_BIND', 'TB_UI_PORT', 'TB_DEVICE_BIND', 'TB_POSTGRES_PASSWORD',
+		'COMPOSE_FILE', 'COMPOSE_PROJECT_NAME', 'COMPOSE_PROFILES', 'COMPOSE_ENV_FILES'
+	foreach ($name in $names) {
+		$value = [Environment]::GetEnvironmentVariable($name)
+		if ($null -ne $value) {
+			$hidden[$name] = $value
+			[Environment]::SetEnvironmentVariable($name, $null)
+		}
+	}
+	$stage = $null
+	try {
+		if (-not (Initialize-Docker $confirm $Yes)) { return }
+
+		# --- What is already there ---
+
+		$envFile = Join-Path $Dir '.env'
+		$stateFile = Join-Path $Dir '.installer'
+		$state = 'new'
+		$installed = ''
+		$hasDatabase = Test-DockerVolume $databaseVolume
+		if (-not (Test-Path -LiteralPath $stateFile)) {
+			if ((Test-Path -LiteralPath $Dir) -and (Get-ChildItem -LiteralPath $Dir -Force)) {
+				throw "$Dir already has files that this installer did not create. Nothing was changed. Choose another directory with -Dir."
+			}
+			if ($hasDatabase) {
+				throw "This computer already has a ThingsBoard database from this installer, but not in $Dir. If it is in another directory, name it with -Dir. Only one installation per computer is supported."
+			}
+		} elseif ((Read-KeyValue $stateFile 'FORMAT') -ne '1') {
+			throw "$Dir was created by a newer installer."
+		} elseif (-not (Test-Path -LiteralPath $envFile)) {
+			if ($hasDatabase) { throw "$envFile is missing. It has the database password; restore it from a copy." }
+		} elseif ($hasDatabase) {
+			$installed = Read-KeyValue $envFile 'TB_VERSION'
+			if (-not (Test-Version $installed)) { throw "TB_VERSION in $envFile is not a version: `"$installed`"." }
+			$state = 'unfinished'
+			if ((Read-KeyValue $stateFile 'DB_INITIALIZED') -eq '1') { $state = 'installed' }
+		}
+
+		# --- Settings: options, then earlier settings, then a question or the defaults ---
+
+		$oldExpose = Read-KeyValue $envFile 'TB_EXPOSE'
+		$oldPort = Read-KeyValue $envFile 'TB_UI_PORT'
+		if ($state -ne 'new' -and -not $Reconfigure) {
+			if (($Expose -and $Expose -ne $oldExpose) -or ($Port -and $Port -ne $oldPort)) {
+				throw "ThingsBoard in $Dir has other settings (-Expose $oldExpose -Port $oldPort). To change them, add -Reconfigure."
+			}
+		} elseif (-not $Expose -and -not $Yes) {
+			$current = '1'
+			if ($oldExpose -eq 'network') { $current = '2' }
+			Write-Host 'Who should be able to reach ThingsBoard?'
+			Write-Host '  1) Only this computer'
+			Write-Host '  2) Other computers and devices in the network'
+			$answer = "$(Read-Host "Choose 1 or 2 [$current]")".Trim()
+			if (-not $answer) { $answer = $current }
+			switch ($answer) {
+				'1' { $Expose = 'local' }
+				'2' { $Expose = 'network' }
+				default { throw 'Choose 1 or 2.' }
+			}
+		}
+		if (-not $Expose) { $Expose = $oldExpose }
+		if (-not $Expose) { $Expose = 'local' }
+		if (-not $Port) { $Port = $oldPort }
+		if (-not $Port) { $Port = '8080' }
+
+		# --- What to do: install, update or start ---
+
+		$target = $Version
+		if (-not $target) { $target = $ScriptVersion }
+		$action = 'install'
+		if ($state -eq 'unfinished') {
+			if ($Yes) { throw 'The previous installation was not finished. Run this command without -Yes to start over.' }
+			Write-Host "The previous installation in $Dir was not finished, and its database cannot be used."
+			if ((Read-Host 'Remove the unfinished database and start over? [y/N]') -notmatch '^y(es)?$') { throw 'Nothing was changed.' }
+		} elseif ($state -eq 'installed') {
+			$action = 'start'
+			$decision = Get-InstallAction $installed $target
+			# The installed version is newer than the default one, and nobody asked for another.
+			if (-not $Version -and $decision -eq 'refuse-downgrade' -and (Get-VersionFamily $installed) -eq $family) { $decision = 'same' }
+			if ($decision -eq 'refuse-downgrade') { throw "ThingsBoard $installed is installed; it cannot be replaced by the older $target." }
+			if ($decision -eq 'refuse-family') {
+				throw "ThingsBoard $installed is installed. This script cannot update it to $target; nothing was changed. See $docs/installation/upgrade-instructions/"
+			}
+			if ($decision -eq 'update') {
+				if ($Upgrade) {
+					$action = 'update'
+				} elseif ($Yes) {
+					Write-Host "ThingsBoard $target is available; $installed stays. To update, add -Upgrade."
+				} elseif ((Read-Host "Update ThingsBoard from $installed to $target? [y/N]") -match '^y(es)?$') {
+					$action = 'update'
+				}
+			}
+			if ($action -ne 'update') { $target = $installed }
+		}
+
+		# --- Checks: our own running containers hold the ports, except a newly chosen one ---
+
+		$running = ''
+		if ($state -eq 'installed') { $running = "$(Invoke-Compose $Dir @('ps', '-q', 'thingsboard') 2>$null)".Trim() }
+		$busy = @(Get-BusyPorts $Expose ([int]$Port))
+		if ($running) { $busy = @($busy | Where-Object { $Port -ne $oldPort -and $_.StartsWith("$Port/") }) }
+		if ($busy.Count) {
+			throw "These ports are used by other programs: $($busy -join ', '). Stop those programs, or choose another port for the web interface with -Port."
+		}
+		if ($action -ne 'start') { Show-ResourceWarnings }
+
+		# --- Files are prepared in a temporary directory; nothing in $Dir changes before the download succeeded ---
+
+		$uiBind = '127.0.0.1'
+		if ($Expose -eq 'network') { $uiBind = '0.0.0.0' }
+		$password = Read-KeyValue $envFile 'TB_POSTGRES_PASSWORD'
+		if (-not $password) { $password = New-RandomPassword }
+		$settings = [ordered]@{
+			TB_VERSION = $target
+			TB_EXPOSE = $Expose
+			TB_UI_BIND = $uiBind
+			TB_UI_PORT = $Port
+			TB_DEVICE_BIND = $uiBind
+			TB_POSTGRES_PASSWORD = $password
+		}
+		if ($action -ne 'start') {
+			$stage = Join-Path ([IO.Path]::GetTempPath()) "tb-installer-$([guid]::NewGuid().ToString('N'))"
+			$null = New-Item -ItemType Directory -Path $stage
+			Write-InstallFiles $stage $settings
+			Write-Host "Downloading ThingsBoard $target ..."
+			Invoke-Compose $stage @('pull') | Out-Host
+			if ($LASTEXITCODE -ne 0) {
+				# Once more: a broken connection may be over, and if not, this time the message is kept.
+				$problem = (Invoke-Compose $stage @('pull', '--quiet') 2>&1 | ForEach-Object { "$_" }) -join "`n"
+				if ($LASTEXITCODE -ne 0) {
+					if ($problem -match 'toomanyrequests|rate limit') {
+						throw 'Docker Hub limits the number of downloads. Wait an hour or sign in with "docker login", then run this command again.'
+					}
+					throw "The images could not be downloaded; nothing was changed.`n$problem"
+				}
+			}
+		}
+
+		# --- Install, update or start ---
+
+		if ($action -eq 'install') {
+			if ($state -eq 'unfinished') {
+				Invoke-Compose $Dir @('down', '--remove-orphans') | Out-Host
+				if ($LASTEXITCODE -ne 0) { throw 'The unfinished installation could not be stopped.' }
+				$null = Invoke-Native { docker volume rm $databaseVolume }
+				if ($LASTEXITCODE -ne 0) { throw 'The unfinished database could not be removed.' }
+			}
+			# .installer comes first: it marks the directory as ours if the script stops halfway.
+			$null = [IO.Directory]::CreateDirectory($Dir)
+			Write-KeyValues $stateFile ([ordered]@{ FORMAT = '1'; DB_INITIALIZED = '0' })
+			Write-InstallFiles $Dir $settings
+			Write-Host 'Creating the database (about 2 minutes) ...'
+			Invoke-Compose $Dir @('up', '-d', 'postgres') | Out-Host
+			if ($LASTEXITCODE -ne 0) { throw 'PostgreSQL did not start. See the message above.' }
+			# INSTALL_TB works only on an empty database, so remember that it finished.
+			$log = Join-Path $Dir 'install.log'
+			$output = @(Invoke-Compose $Dir @('run', '--rm', '-T', '-e', 'INSTALL_TB=true', 'thingsboard') 2>&1 | ForEach-Object { "$_" })
+			$failed = $LASTEXITCODE -ne 0
+			Write-TextFile $log (($output -join "`n") + "`n")
+			if ($failed) {
+				$output | Select-Object -Last 15 | Out-Host
+				throw "The database could not be created. The whole output is in $log. Run this command again to start over."
+			}
+			Write-KeyValues $stateFile ([ordered]@{ DB_INITIALIZED = '1' })
+		} else {
+			Write-InstallFiles $Dir $settings
+		}
+		Write-Host 'Starting ThingsBoard ...'
+		Invoke-Compose $Dir @('up', '-d') | Out-Host
+		if ($LASTEXITCODE -ne 0) { throw 'ThingsBoard did not start. See the message above.' }
+
+		# --- Wait for the web interface ---
+
+		$prefix = "cd '$($Dir.Replace("'", "''"))'; docker compose"
+		if ($Dir -match '[\[\]*?]') { $prefix = $prefix -replace '^cd ', 'cd -LiteralPath ' }
+		Write-Host 'Waiting for the web interface ...'
+		$setup = ''
+		for ($i = 0; $i -lt 100 -and -not $setup; $i++) {
+			try {
+				$setup = (Invoke-RestMethod -UseBasicParsing -TimeoutSec 5 "http://127.0.0.1:$Port/api/noauth/setup/state").status
+			} catch {
+				$setup = ''
+			}
+			if (-not $setup) { Start-Sleep -Seconds 3 }
+		}
+		if (-not $setup) { throw "The web interface does not answer yet. Look at the logs: $prefix logs -f thingsboard" }
+
+		# --- Final message ---
+
+		$needsSetup = @('LICENSE_REQUIRED', 'ACCOUNT_REQUIRED') -contains $setup
+		$url = "http://localhost:$Port"
+		if ($Expose -eq 'network') { $url = "http://$(Get-ServerAddress):$Port" }
+		$lines = @('', "ThingsBoard $target is running: $url")
+		if ($needsSetup) {
+			$lines += '', 'Open this address to get a license and create the administrator account.'
+			if ($Expose -eq 'network') {
+				$lines += 'Do it right away: until then, anyone who can open the address can create that account.'
+				$lines += 'On a server with a public address, first allow only your own IP address in the firewall.'
+			}
+			if ($url -ne 'http://localhost:8080') {
+				$lines += "Then set the base URL to $url in Settings, or links in emails will be wrong."
+			}
+		}
+		$lines += ''
+		if ($Expose -eq 'network') {
+			$lines += 'The connection is plain HTTP; use it in a network you trust.'
+			$lines += "Open TCP $Port, 1883, 8883, 7070, 9090 and UDP 5683-5688 in the Windows firewall and, on a cloud"
+			$lines += "server, in the provider's firewall."
+		} else {
+			$lines += 'Only this computer can reach it. To connect devices, run this script again with'
+			$lines += '-Reconfigure -Expose network'
+		}
+		$lines += '', "Logs:              $prefix logs -f", "Stop:              $prefix stop", "Start:             $prefix up -d"
+		$lines += "Remove containers: $prefix down", 'Remove all data, including the license activation:', "                   $prefix down --volumes"
+		$lines | ForEach-Object { Write-Host $_ }
+
+		if ($needsSetup -and $Expose -eq 'local' -and -not $Yes -and -not $NoOpen) { Start-Process $url }
+	} finally {
+		if ($stage) { Remove-Item -LiteralPath $stage -Recurse -Force -ErrorAction SilentlyContinue }
+		foreach ($name in $hidden.Keys) { [Environment]::SetEnvironmentVariable($name, $hidden[$name]) }
+	}
+}
+
+Install-ThingsBoard @args

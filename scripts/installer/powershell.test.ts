@@ -1,0 +1,304 @@
+// Needs PowerShell: `pwsh`, or the one named by TB_TEST_PWSH. Skipped without it.
+import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
+import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { describe, test } from 'node:test';
+import { fileURLToPath } from 'node:url';
+import { renderInstaller } from '../../src/installer/render.ts';
+import { compose, prepare, run, type Result, type Scenario } from './harness.ts';
+
+const PWSH = process.env.TB_TEST_PWSH ?? 'pwsh';
+const available = spawnSync(PWSH, ['-NoProfile', '-Command', 'exit 0']).status === 0;
+const template = new URL('../../src/installer/install.ps1', import.meta.url);
+const script = existsSync(template) ? renderInstaller(readFileSync(template, 'utf8'), compose) : '';
+const VERSION = script.match(/^\$ScriptVersion = '(.*)'\r?$/m)?.[1] ?? '';
+const FAMILY = VERSION.split('.').slice(0, 2).join('.');
+const VOLUMES = ['tb-installer-postgres-data', 'tb-installer-license-data'];
+
+interface PsScenario extends Scenario {
+	/** PowerShell that runs before the script, to replace commands. */
+	setup?: string;
+	/** Runs instead of the script. */
+	call?: string;
+	noDocker?: boolean;
+	desktop?: boolean;
+	piped?: boolean;
+}
+
+const quote = (text: string) => `'${text.replaceAll("'", "''")}'`;
+
+/** Runs the script the way a user does; stdout ends with ALIVE if the session survived it. */
+async function runPs(args: string, scenario: PsScenario = {}): Promise<Result> {
+	const world = prepare(scenario);
+	const { home, work } = world;
+	const programs = join(work, 'Program Files');
+	if (scenario.desktop) {
+		mkdirSync(join(programs, 'Docker', 'Docker'), { recursive: true });
+		writeFileSync(join(programs, 'Docker', 'Docker', 'Docker Desktop.exe'), '');
+	}
+	const answers = (scenario.answers ?? '').split('\n').map(quote).join(',');
+	const fake = quote(fileURLToPath(new URL('./fake-docker.mjs', import.meta.url)));
+	const source = join(work, 'install.ps1');
+	const functions = script.trimEnd().split('\n').slice(0, -1).join('\n');
+	writeFileSync(source, scenario.call ? `${functions}\n${scenario.call}\n` : script);
+	writeFileSync(
+		join(work, 'driver.ps1'),
+		`
+# No real Docker or winget of the test machine; icacls stays.
+$env:PATH = "$env:SystemRoot\\System32"
+${scenario.noDocker ? '' : `function docker { & ${quote(process.execPath)} ${fake} @args }`}
+$answers = [Collections.Queue]@(${answers})
+function Read-Host { if ($answers.Count) { $answers.Dequeue() } }
+function Start-Sleep {}
+function Start-Process { Add-Content -LiteralPath ${quote(join(home, 'calls'))} -Value "start $args" }
+function Get-NetTCPConnection {}
+function Get-NetUDPEndpoint {}
+function Invoke-RestMethod { [pscustomobject]@{ status = 'LICENSE_REQUIRED' } }
+${scenario.setup ?? ''}
+$text = [IO.File]::ReadAllText(${quote(source)})
+try { ${scenario.piped ? '$text | Invoke-Expression' : `& ([scriptblock]::Create($text)) ${args}`} }
+catch { [Console]::Error.WriteLine("THROWN: $_") }
+'ALIVE'
+`
+	);
+	const env: NodeJS.ProcessEnv = {
+		...process.env,
+		HOME: home,
+		USERPROFILE: home,
+		ProgramFiles: programs,
+		TEMP: work,
+		TMPDIR: work,
+		TB_INSTALL_INTERACTIVE: scenario.answers === undefined ? '0' : '1',
+		...scenario.env,
+	};
+	return run(world, PWSH, ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', join(work, 'driver.ps1')], env);
+}
+
+const changes = (r: Result) => r.dockerCalls.filter((c) => /^(compose (pull|up|run|stop|down)|volume rm)/.test(c));
+const calls = (r: Result) => (existsSync(join(r.home, 'calls')) ? readFileSync(join(r.home, 'calls'), 'utf8') : '');
+const ok = (r: Result) => {
+	assert.match(r.stdout, /ALIVE\r?\n$/, r.stderr);
+	assert.equal(r.stderr.match(/THROWN.*/)?.[0], undefined, r.stderr);
+};
+const stops = (r: Result, ...messages: RegExp[]) => {
+	assert.match(r.stdout, /ALIVE\r?\n$/, r.stderr);
+	assert.match(r.stderr, /THROWN/);
+	for (const message of messages) assert.match(r.stderr, message);
+	assert.deepEqual(changes(r), []);
+};
+const env = (version: string) =>
+	`TB_VERSION=${version}\nTB_EXPOSE=local\nTB_UI_BIND=127.0.0.1\nTB_UI_PORT=8080\nTB_DEVICE_BIND=127.0.0.1\nTB_POSTGRES_PASSWORD=secret\nMINE=1\n`;
+const installed = (version = VERSION, rest: PsScenario = {}): PsScenario => ({
+	...rest,
+	docker: { volumes: VOLUMES, running: true, ...rest.docker },
+	files: {
+		'.installer': 'FORMAT=1\nDB_INITIALIZED=1\n',
+		'.env': env(version),
+		'docker-compose.yml': 'old',
+		...rest.files,
+	},
+});
+const windowsOnly = process.platform === 'win32';
+
+describe('PowerShell', { concurrency: true, skip: available ? false : 'PowerShell not found' }, () => {
+	test('only ASCII: Windows PowerShell 5.1 may read it in another encoding', () => {
+		assert.ok(script);
+		assert.doesNotMatch(script, /[^\x00-\x7F]/); // eslint-disable-line no-control-regex
+	});
+
+	test('decides like the bash script', async () => {
+		const table = [
+			['4.4.2', '4.4.2', 'same'],
+			['4.4.2.0', '4.4.2', 'same'],
+			['4.4.0.1', '4.4.2', 'update'],
+			['4.4.2', '4.4.10', 'update'],
+			['4.4.2.1', '4.4.2', 'refuse-downgrade'],
+			['4.5.0', '4.4.2', 'refuse-downgrade'],
+			['4.4.2', '4.5.0', 'refuse-family'],
+		];
+		const r = await runPs('', { call: table.map(([a, b]) => `Get-InstallAction '${a}' '${b}'`).join('\n') });
+		assert.deepEqual(
+			r.stdout.trim().split(/\r?\n/).slice(0, -1),
+			table.map((row) => row[2])
+		);
+	});
+
+	test('piped into iex with defaults', async () => {
+		const r = await runPs('', { piped: true, answers: '\n' });
+		ok(r);
+		assert.match(r.file('.env'), /^TB_UI_PORT=8080$/m);
+		assert.match(r.file('.env'), /^TB_EXPOSE=local$/m);
+		assert.match(calls(r), /start http:\/\/localhost:8080/);
+	});
+
+	test('first install', async () => {
+		const r = await runPs('-Port 9000 -Yes');
+		ok(r);
+		assert.deepEqual(changes(r), [
+			`compose pull #${VERSION}`,
+			`compose up -d postgres #${VERSION}`,
+			`compose run --rm -T -e INSTALL_TB=true thingsboard #${VERSION}`,
+			`compose up -d #${VERSION}`,
+		]);
+		assert.match(r.file('.env'), /^TB_UI_PORT=9000$/m);
+		assert.match(r.file('.env'), /^TB_POSTGRES_PASSWORD=[0-9a-f]{48}$/m);
+		assert.match(r.file('.installer'), /^DB_INITIALIZED=1$/m);
+		assert.equal(r.file('docker-compose.yml'), compose);
+		for (const name of ['.env', '.installer', 'docker-compose.yml']) assert.doesNotMatch(r.file(name), /\r|\uFEFF/);
+		assert.match(r.stdout, /http:\/\/localhost:9000/);
+		assert.match(r.stdout, /docker compose down --volumes/);
+		assert.equal(calls(r), '');
+	});
+
+	test('only the current user can read .env', { skip: !windowsOnly }, async () => {
+		const r = await runPs('-Yes');
+		const { stdout } = spawnSync('icacls', [join(r.home, 'thingsboard', '.env')], { encoding: 'utf8' });
+		assert.doesNotMatch(stdout, /BUILTIN\\Users|Everyone/);
+	});
+
+	test('network', async () => {
+		const r = await runPs('', { answers: '2\n' });
+		ok(r);
+		assert.match(r.file('.env'), /^TB_DEVICE_BIND=0\.0\.0\.0$/m);
+		for (const part of [/right away/, /firewall/, /base URL/i]) assert.match(r.stdout, part);
+		assert.equal(calls(r), '');
+	});
+
+	test('a directory with spaces, an apostrophe and other letters', async () => {
+		const world = prepare({});
+		const dir = join(world.home, "Олена O'Neil [tb]", 'thingsboard');
+		const literal = `([Text.Encoding]::UTF8.GetString([Convert]::FromBase64String('${Buffer.from(dir).toString('base64')}')))`;
+		const r = await runPs(`-Yes -Dir ${literal}`);
+		ok(r);
+		assert.deepEqual(readdirSync(dir).sort(), ['.env', '.installer', 'docker-compose.yml', 'install.log']);
+	});
+
+	test('wrong options', async () => {
+		const results = await Promise.all([
+			runPs('-Yes -Prot 1'),
+			runPs('-Yes -Port 70000'),
+			runPs('-Yes -Expose domain'),
+			runPs('-Yes -Version 4.3.1'),
+			runPs(''),
+		]);
+		const messages = [/Prot/, /port/i, /local.*network/, /4\.4/, /-Yes/];
+		results.forEach((r, i) => {
+			stops(r, messages[i]);
+			assert.deepEqual(r.dockerCalls, []);
+		});
+	});
+	test('-Help', async () => {
+		const r = await runPs('-Help');
+		ok(r);
+		assert.match(r.stdout, /-Expose/);
+		assert.deepEqual(r.dockerCalls, []);
+	});
+
+	test('variables of the session do not reach Compose and come back', async () => {
+		const setup = `$env:TB_POSTGRES_PASSWORD = 'leaked'; $env:COMPOSE_FILE = 'x.yml'
+function Invoke-RestMethod { [Console]::Error.WriteLine("inside: $env:COMPOSE_FILE$env:TB_POSTGRES_PASSWORD."); [pscustomobject]@{ status = 'READY' } }`;
+		const r = await runPs('-Yes; "after: $env:COMPOSE_FILE"', { setup });
+		ok(r);
+		assert.match(r.stderr, /inside: \./);
+		assert.match(r.stdout, /after: x\.yml/);
+		assert.doesNotMatch(r.file('.env'), /leaked/);
+	});
+
+	test('failures', async () => {
+		const [pull, limit, install, busy, foreign, windowsContainers] = await Promise.all([
+			runPs('-Yes', { docker: { pull: 'fail' } }),
+			runPs('-Yes', { docker: { pull: 'limit' } }),
+			runPs('-Yes', { docker: { install: 'fail' } }),
+			runPs('-Yes', {
+				setup: `function Get-NetTCPConnection { [pscustomobject]@{ LocalAddress = '::'; LocalPort = 8080; OwningProcess = 0 } }
+function Get-NetUDPEndpoint { [pscustomobject]@{ LocalAddress = '0.0.0.0'; LocalPort = 5685; OwningProcess = 0 } }`,
+			}),
+			runPs('-Yes', { files: { 'docker-compose.yml': 'mine' } }),
+			runPs('-Yes', { setup: `function docker { $global:LASTEXITCODE = 0; 'windows' }` }),
+		]);
+		for (const r of [pull, limit, install]) assert.match(r.stderr, /THROWN/);
+		assert.equal(existsSync(join(pull.home, 'thingsboard')), false);
+		assert.match(limit.stderr, /docker login/);
+		assert.match(install.file('.installer'), /^DB_INITIALIZED=0$/m);
+		assert.match(install.stderr, /install\.log/);
+		stops(busy, /8080\/tcp/, /5685\/udp/);
+		stops(foreign, /-Dir/);
+		stops(windowsContainers, /Linux containers/);
+
+		stops(await runPs('-Yes', { after: install, docker: { install: 'ok' } }), /not finished/);
+		const again = await runPs('', { after: install, docker: { install: 'ok' }, answers: 'y\n' });
+		ok(again);
+		assert.ok(changes(again).includes('volume rm tb-installer-postgres-data'));
+	});
+
+	test('second run', async () => {
+		const older = `${FAMILY}.0`;
+		const [same, announced, updated, failedPull, family, downgrade, other, reconfigured, noEnv, emptied] =
+			await Promise.all([
+				runPs('-Yes', installed()),
+				runPs('-Yes', installed(older)),
+				runPs('-Yes -Upgrade', installed(older)),
+				runPs('-Yes -Upgrade', installed(older, { docker: { pull: 'fail' } })),
+				runPs('-Yes -Upgrade', installed('4.3.1.9')),
+				runPs(`-Yes -Version ${VERSION}`, installed(`${FAMILY}.99`)),
+				runPs('-Yes -Port 9000', installed()),
+				runPs('-Yes -Reconfigure -Expose network', installed()),
+				runPs('-Yes', { docker: { volumes: VOLUMES }, files: { '.installer': 'FORMAT=1\nDB_INITIALIZED=1\n' } }),
+				runPs('-Yes', installed(VERSION, { docker: { volumes: [], running: false } })),
+			]);
+		for (const r of [same, announced, updated, reconfigured, emptied]) ok(r);
+		assert.deepEqual(changes(same), [`compose up -d #${VERSION}`]);
+		assert.match(same.file('.env'), /^MINE=1$/m);
+		assert.deepEqual(changes(announced), [`compose up -d #${older}`]);
+		assert.match(announced.stdout, /-Upgrade/);
+		assert.deepEqual(changes(updated), [`compose pull #${VERSION}`, `compose up -d #${VERSION}`]);
+		assert.match(updated.file('.env'), /^TB_POSTGRES_PASSWORD=secret$/m);
+		assert.match(failedPull.stderr, /THROWN/);
+		assert.equal(failedPull.file('.env'), env(older));
+		stops(family, /upgrade-instructions/);
+		stops(downgrade, /older/);
+		stops(other, /-Reconfigure/);
+		assert.match(reconfigured.file('.env'), /^TB_UI_BIND=0\.0\.0\.0$/m);
+		stops(noEnv, /\.env is missing/);
+		assert.ok(changes(emptied).some((c) => c.includes('INSTALL_TB')));
+	});
+
+	test('no Docker', async () => {
+		const winget = `function winget { Add-Content -LiteralPath (Join-Path $env:USERPROFILE 'calls') -Value "winget $args"; $global:LASTEXITCODE = 0 }`;
+		const [consent, no, none] = await Promise.all([
+			runPs('', { noDocker: true, setup: winget, answers: 'y\n' }),
+			runPs('', { noDocker: true, setup: winget, answers: 'n\n' }),
+			runPs('-Yes', { noDocker: true }),
+		]);
+		ok(consent);
+		assert.match(calls(consent), /winget install .*Docker\.DockerDesktop/);
+		assert.match(consent.stdout, /restart/i);
+		for (const r of [no, none]) stops(r, /desktop\/setup\/install\/windows-install/);
+		assert.equal(calls(no), '');
+	});
+	test('Docker Desktop is stopped', async () => {
+		const start = `function Start-Process { Set-Content -LiteralPath (Join-Path $env:HOME 'docker-running') -Value 1; Add-Content -LiteralPath (Join-Path $env:HOME 'calls') -Value "start $args" }`;
+		const [started, never, console] = await Promise.all([
+			runPs('-Yes', { docker: { server: 'until-started' }, desktop: true, setup: start }),
+			runPs('-Yes', { docker: { server: 'until-started' }, desktop: true }),
+			runPs('-Yes', { noDocker: true, desktop: true }),
+		]);
+		ok(started);
+		assert.match(calls(started), /Docker Desktop\.exe/);
+		stops(never, /not running/);
+		stops(console, /new PowerShell window/);
+	});
+	test('no answer from the web interface', async () => {
+		const r = await runPs('-Yes', { setup: `function Invoke-RestMethod { throw 'refused' }` });
+		assert.match(r.stderr, /THROWN[\s\S]*docker compose logs/);
+	});
+	test('setup is already done', async () => {
+		const r = await runPs(
+			'-Yes',
+			installed(VERSION, { setup: `function Invoke-RestMethod { [pscustomobject]@{ status = 'READY' } }` })
+		);
+		ok(r);
+		assert.doesNotMatch(r.stdout, /administrator/);
+	});
+});
