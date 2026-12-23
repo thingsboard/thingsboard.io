@@ -636,6 +636,15 @@ export const getCreatorHref = (creatorId: string): string =>
 // rule identical across every route that applies it.
 export const isNumericSlug = (slug: string): boolean => /^\d+$/.test(slug);
 
+/** Title and description of one page of a list. No two pages may share either, so pages 2+ carry their number. */
+export const getListPageMeta = (name: string, description: string, page: number) => {
+	if (page === 1) return { title: `${name} | IoT Hub | ThingsBoard`, description };
+	return {
+		title: `${name} | Page ${page} | IoT Hub | ThingsBoard`,
+		description: `${description} (page ${page})`,
+	};
+};
+
 // Display label for the website button — strip the protocol and any trailing
 // slash, keeping any `www.`.
 export const getWebsiteLabel = (website: string): string =>
