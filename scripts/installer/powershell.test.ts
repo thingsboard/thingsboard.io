@@ -335,6 +335,20 @@ function Start-Process { Add-Content -LiteralPath (Join-Path $env:USERPROFILE 'c
 		for (const r of [no, none, failed]) stops(r, /desktop\/setup\/install\/windows-install/);
 		assert.equal(calls(no), '');
 	});
+	test('new Windows without WSL', async () => {
+		const wsl = (code: number) => `function wsl.exe { $global:LASTEXITCODE = ${code} }`;
+		const winget = `function winget {}
+function Start-Process { [pscustomobject]@{ ExitCode = 0 } }`;
+		const [installed, stopped, hasWsl] = await Promise.all([
+			runPs('', { noDocker: true, setup: `${winget}\n${wsl(50)}`, answers: 'y\n' }),
+			runPs('-Yes', { docker: { server: 'stopped' }, setup: wsl(50) }),
+			runPs('-Yes', { docker: { server: 'stopped' }, setup: wsl(0) }),
+		]);
+		ok(installed);
+		assert.match(installed.stdout, /wsl --install --no-distribution/);
+		stops(stopped, /wsl --install --no-distribution/);
+		assert.doesNotMatch(hasWsl.stderr, /wsl/);
+	});
 	test('Docker Desktop is stopped', async () => {
 		const start = `function Start-Process { Set-Content -LiteralPath (Join-Path $env:HOME 'docker-running') -Value 1; Add-Content -LiteralPath (Join-Path $env:HOME 'calls') -Value "start $args" }`;
 		const [started, never, console] = await Promise.all([

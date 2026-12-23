@@ -128,6 +128,14 @@ function Test-DockerRunning {
 	$LASTEXITCODE -eq 0
 }
 
+# Docker Desktop needs WSL but does not install it, and a new Windows has only a stub of wsl.exe.
+function Get-WslAdvice {
+	if (-not (Get-Command wsl.exe -ErrorAction SilentlyContinue)) { return '' }
+	$null = Invoke-Native { wsl.exe --status 2>$null }
+	if ($LASTEXITCODE -eq 0) { return '' }
+	"`nDocker Desktop needs WSL, which is not installed. In PowerShell opened as administrator, run`n  wsl --install --no-distribution`nand restart Windows."
+}
+
 # Returns $true when Docker can be used now, and $false after installing it, when Windows must restart.
 function Initialize-Docker([scriptblock]$Ask, [bool]$AssumeYes) {
 	$link = 'https://docs.docker.com/desktop/setup/install/windows-install/'
@@ -145,7 +153,7 @@ function Initialize-Docker([scriptblock]$Ask, [bool]$AssumeYes) {
 		$winget = Start-Process -FilePath 'winget' -ArgumentList $options -NoNewWindow -Wait -PassThru
 		if ($winget.ExitCode -ne 0) { throw "winget could not install Docker Desktop. Install it from $link" }
 		Write-Host ''
-		Write-Host 'Docker Desktop is installed. Restart Windows, start Docker Desktop, and run this command again.'
+		Write-Host "Docker Desktop is installed. Restart Windows, start Docker Desktop, and run this command again.$(Get-WslAdvice)"
 		return $false
 	}
 	if (-not (Test-DockerRunning) -and (Test-Path -LiteralPath $desktop) -and (& $Ask 'Docker is not running. Start Docker Desktop?')) {
@@ -154,7 +162,7 @@ function Initialize-Docker([scriptblock]$Ask, [bool]$AssumeYes) {
 		for ($i = 0; $i -lt 60 -and -not (Test-DockerRunning); $i++) { Start-Sleep -Seconds 2 }
 	}
 	if (-not (Test-DockerRunning)) {
-		throw 'Docker is not running. Start Docker Desktop, wait until it is ready, and run this command again.'
+		throw "Docker is not running. Start Docker Desktop, wait until it is ready, and run this command again.$(Get-WslAdvice)"
 	}
 	if ("$(Invoke-Native { docker version --format '{{.Server.Os}}' 2>$null })" -eq 'windows') {
 		throw 'Docker runs Windows containers. Choose "Switch to Linux containers" in the Docker Desktop menu and run this command again.'
