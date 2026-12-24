@@ -78,6 +78,15 @@ export class StarlightTOC extends HTMLElement {
 		const isAtBottom = (): boolean =>
 			window.innerHeight + window.scrollY >= document.documentElement.scrollHeight - 2;
 
+		/** Marks the last heading whose top is at most `limit` px down the screen, or the first one if none is. */
+		const markLastAbove = (limit: number): void => {
+			// A heading in a closed tab has no box, and its top reads 0.
+			const isAbove = (h: HTMLElement) => h.getClientRects().length > 0 && h.getBoundingClientRect().top <= limit;
+			const heading = tocHeadings.findLast(isAbove) ?? tocHeadings[0];
+			const link = heading && links.find((l) => l.hash === '#' + encodeURIComponent(heading.id));
+			if (link) this.current = link;
+		};
+
 		/**
 		 * When at scroll-bottom, the IntersectionObserver's narrow trigger band
 		 * near the top of the viewport can't be reached by trailing headings on
@@ -85,15 +94,13 @@ export class StarlightTOC extends HTMLElement {
 		 * that did cross it. Promote the lowest visible heading in that case.
 		 */
 		const promoteIfAtBottom = (): void => {
-			if (!isAtBottom()) return;
-			let lastVisible: HTMLElement | null = null;
-			const vh = window.innerHeight;
-			for (const h of tocHeadings) {
-				if (h.getBoundingClientRect().top <= vh) lastVisible = h;
-			}
-			if (!lastVisible) return;
-			const link = links.find((l) => l.hash === '#' + encodeURIComponent(lastVisible!.id));
-			if (link) this.current = link;
+			if (isAtBottom()) markLastAbove(window.innerHeight);
+		};
+
+		/** Marks the title after a jump to the top of the page, where it sits below the trigger band. */
+		const markTitleIfAtTop = (): void => {
+			const { bottom } = this.getTriggerBand();
+			if (tocHeadings[0] && tocHeadings[0].getBoundingClientRect().top > bottom) markLastAbove(bottom);
 		};
 
 		/** Test if an element is a table-of-contents heading. */
@@ -159,9 +166,13 @@ export class StarlightTOC extends HTMLElement {
 
 		const observe = () => {
 			if (this.observer) return;
-			this.observer = new IntersectionObserver(setCurrent, { rootMargin: this.getRootMargin() });
+			const { top, bottom } = this.getTriggerBand();
+			const height = document.documentElement.clientHeight;
+			this.observer = new IntersectionObserver(setCurrent, { rootMargin: `-${top}px 0% ${bottom - height}px` });
 			toObserve.forEach((h) => this.observer!.observe(h));
 		};
+		// The band can be empty at first: the title starts below it, or the page opens in the middle of a section.
+		markLastAbove(this.getTriggerBand().bottom);
 		observe();
 
 		window.addEventListener(
@@ -178,13 +189,14 @@ export class StarlightTOC extends HTMLElement {
 			{ signal },
 		);
 
-		// Scroll listener for the bottom-of-page case — IO won't fire once the
-		// page can't scroll any further, so we need our own trigger. rAF-coalesced.
+		// Scroll listener for both ends of the page — IO marks nothing there, so
+		// we need our own trigger. rAF-coalesced.
 		const onScroll = () => {
 			if (this.rafId) return;
 			this.rafId = requestAnimationFrame(() => {
 				this.rafId = 0;
 				promoteIfAtBottom();
+				markTitleIfAtTop();
 			});
 		};
 		window.addEventListener('scroll', onScroll, { passive: true, signal });
@@ -193,16 +205,15 @@ export class StarlightTOC extends HTMLElement {
 		promoteIfAtBottom();
 	};
 
-	private getRootMargin(): `-${number}px 0% ${number}px` {
+	/** The strip near the top of the screen where a heading becomes the current one, in px from the top. */
+	private getTriggerBand(): { top: number; bottom: number } {
 		const navBarHeight = document.querySelector('header')?.getBoundingClientRect().height || 0;
 		// `<summary>` only exists in mobile ToC, so will fall back to 0 in large viewport component.
 		const mobileTocHeight = this.querySelector('summary')?.getBoundingClientRect().height || 0;
 		/** Start intersections at nav height + 2rem padding. */
 		const top = navBarHeight + mobileTocHeight + 32;
 		/** End intersections `53px` later. This is slightly more than the maximum `margin-top` in Markdown content. */
-		const bottom = top + 53;
-		const height = document.documentElement.clientHeight;
-		return `-${top}px 0% ${bottom - height}px`;
+		return { top, bottom: top + 53 };
 	}
 }
 
