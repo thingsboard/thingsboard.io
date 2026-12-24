@@ -929,7 +929,7 @@ export const SINGLE_REDIRECTS: SingleRedirect[] = [
 	{ oldPath: 'paas/user-guide/rpc', target: '/docs/paas/user-guide/command-and-control/' },
 	{ oldPath: 'paas/eu/user-guide/rpc', target: '/docs/paas/eu/user-guide/command-and-control/' },
 	{ oldPath: 'user-guide/api-limits', target: '/docs/user-guide/tenant-profiles/#api-limits--usage' },
-	{ oldPath: 'pe/user-guide/api-limits', target: '/docs/pe/user-guide/tenant-profiles/#api-limits--usage' },
+	{ oldPath: 'pe/user-guide/api-limits', target: '/docs/pe/user-guide/tenant-profiles/#rule-engine-limits' },
 	{ oldPath: 'paas/user-guide/api-limits', target: '/docs/paas/reference/subscriptions/#api-limits-monthly' },
 	{ oldPath: 'paas/eu/user-guide/api-limits', target: '/docs/paas/eu/reference/subscriptions/#api-limits-monthly' },
 	{ oldPath: 'user-guide/basic-mqtt', target: '/docs/reference/mqtt-api/getting-connected/#mqtt-basic' },
