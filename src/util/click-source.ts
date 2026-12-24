@@ -41,7 +41,7 @@ function checked(page: unknown, button: unknown): ClickSource | null {
 }
 
 function readArrival(): ClickSource | null {
-	const { pathname, search, hash } = window.location;
+	const { origin, pathname, search, hash } = window.location;
 	const params = new URLSearchParams(search);
 	if (!SOURCE_KEYS.some((key) => params.has(key))) {
 		const kept = (window.history.state as { tbSource?: Partial<ClickSource> } | null)?.tbSource;
@@ -49,7 +49,7 @@ function readArrival(): ClickSource | null {
 	}
 	const source = checked(params.get('tb_page'), params.get('tb_button'));
 	const state = { ...(window.history.state as object | null), tbSource: source ?? undefined };
-	window.history.replaceState(state, '', withoutSource(pathname + search) + hash);
+	window.history.replaceState(state, '', origin + withoutSource(pathname + search) + hash);
 	return source;
 }
 
