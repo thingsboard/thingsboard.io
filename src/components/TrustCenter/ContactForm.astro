@@ -144,11 +144,15 @@ const TOPIC_OPTIONS = SECURITY_TOPIC_LIST.map((t) => ({
 				We couldn’t send your {FORM.noun}. Try again, or email <a href={`mailto:${FORM.email}`}>{FORM.email}</a>.
 			</span>
 		</p>
+		<p class="ui-field__hint" role="status" data-send-done hidden>
+			Your {FORM.noun} was sent.
+		</p>
 	</div>
 </Card>
 
 <script>
 	import { validateAll, wireCounter, wireValidation, type FieldControl, type Problem } from '@util/form-validate';
+	import { onPageRestore } from '@root/scripts/page-restore';
 	import { sendToFormspree } from '@util/formspree';
 	import { SENT_MAX_AGE_MS, type FormField, type SentForm } from '@data/trust-center/forms';
 
@@ -268,7 +272,20 @@ const TOPIC_OPTIONS = SECURITY_TOPIC_LIST.map((t) => ({
 		const markAttempted = wireValidation(fields, check);
 		const submit = form.querySelector<HTMLButtonElement>('button[type="submit"]');
 		const sendError = form.querySelector<HTMLElement>('[data-send-error]');
+		const sendDone = form.querySelector<HTMLElement>('[data-send-done]');
 		let sending = false;
+		const setSending = (on: boolean) => {
+			sending = on;
+			if (submit) submit.disabled = on;
+		};
+		// Firefox keeps a button disabled across a reload.
+		setSending(false);
+		// Not in mid-send: the request may still be on its way.
+		onPageRestore(() => {
+			if (!sendDone || sendDone.hidden) return;
+			sendDone.hidden = true;
+			setSending(false);
+		});
 
 		const checkDocs = (): boolean => {
 			if (!docs || !docsError) return true;
@@ -310,8 +327,7 @@ const TOPIC_OPTIONS = SECURITY_TOPIC_LIST.map((t) => ({
 				from: `${from.pathname}${from.search}`,
 			};
 
-			sending = true;
-			if (submit) submit.disabled = true;
+			setSending(true);
 			if (sendError) sendError.hidden = true;
 			const ok = await sendToFormspree(form.action, {
 				_subject: documents ? 'Trust Center: document request' : `Trust Center: ${sent.topicLabel || 'message'}`,
@@ -324,12 +340,13 @@ const TOPIC_OPTIONS = SECURITY_TOPIC_LIST.map((t) => ({
 				message: sent.message,
 				page: sent.from,
 			});
-			sending = false;
-			if (submit) submit.disabled = false;
+			// After a success the button stays locked until the thank-you page opens.
 			if (!ok) {
+				setSending(false);
 				if (sendError) sendError.hidden = false;
 				return;
 			}
+			if (sendDone) sendDone.hidden = false;
 
 			try {
 				sessionStorage.setItem(sentKey, JSON.stringify(sent));

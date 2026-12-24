@@ -1,6 +1,7 @@
 // Client-side protection for the Formspree contact forms: field validation with inline hints, an XSS
-// pre-check, a honeypot and a render-to-submit timing check.
+// pre-check, a honeypot, a render-to-submit timing check and a lock against repeat submits.
 
+import { onPageRestore } from '@root/scripts/page-restore';
 import { fillTrackingFields } from '@util/attribution';
 import { onConsentChange } from '@util/consent';
 
@@ -15,6 +16,11 @@ const EMAIL_PATTERN = /^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,63}$/;
 const MIN_FILL_SECONDS = 3;
 
 const FAKE_THANKS_HTML = '<p>Thank you! Your message has been received.</p>';
+
+const SENDING_LABEL = 'Sending…';
+
+// The fallback for a stopped send that the browser does not report.
+const SENDING_TIMEOUT_MS = 30_000;
 
 type FieldElement = HTMLInputElement | HTMLTextAreaElement;
 
@@ -124,9 +130,82 @@ function showFakeThanks(form: HTMLFormElement): void {
 	form.innerHTML = FAKE_THANKS_HTML;
 }
 
+// Returns the function that locks the submit button, which gives false when a send is already on its way.
+function bindSendingState(form: HTMLFormElement): () => boolean {
+	const submit = form.querySelector<HTMLButtonElement>('button[type="submit"]');
+	const label = submit ? [...submit.childNodes] : [];
+	const style = submit?.style.cssText ?? '';
+	const status = document.createElement('span');
+	status.className = 'ui-sr';
+	status.setAttribute('role', 'status');
+	form.append(status);
+	// Firefox keeps a button disabled across a reload.
+	if (submit) submit.disabled = false;
+	let sending = false;
+	let posting = false;
+	let hadFocus = false;
+	let newTab = false;
+	let timeout = 0;
+
+	submit?.addEventListener('click', (e) => {
+		newTab = e.ctrlKey || e.metaKey || e.shiftKey;
+	});
+
+	const start = () => {
+		if (sending) return false;
+		// The answer opens in another tab or window, so nothing here would lift the lock.
+		if (newTab) return true;
+		sending = true;
+		posting = false;
+		status.textContent = SENDING_LABEL;
+		if (submit) {
+			hadFocus = document.activeElement === submit;
+			const { width } = submit.getBoundingClientRect();
+			// Full opacity: dimmed, the label is too faint to read.
+			Object.assign(submit.style, { minWidth: `min(${width}px, 100%)`, opacity: '1', pointerEvents: 'none' });
+			submit.replaceChildren(SENDING_LABEL);
+			submit.disabled = true;
+		}
+		timeout = window.setTimeout(stop, SENDING_TIMEOUT_MS);
+		return true;
+	};
+
+	const stop = () => {
+		if (!sending) return;
+		sending = false;
+		clearTimeout(timeout);
+		status.textContent = '';
+		if (submit) {
+			submit.style.cssText = style;
+			submit.replaceChildren(...label);
+			submit.disabled = false;
+			if (hadFocus && document.activeElement === document.body) submit.focus({ preventScroll: true });
+		}
+	};
+
+	onPageRestore(stop);
+
+	// Missing in older browsers, where only the timeout unlocks a stopped send.
+	const { navigation } = window;
+	let unlock = 0;
+	navigation?.addEventListener('navigateerror', () => {
+		// Before the form's own post starts, the error is about an older navigation that the post replaces.
+		if (posting) unlock = window.setTimeout(stop);
+	});
+	navigation?.addEventListener('navigate', (e) => {
+		// A hash link or `replaceState` also reports an error, just before this event, but the post goes on.
+		if (e.destination.sameDocument) clearTimeout(unlock);
+		else posting = sending;
+	});
+
+	return start;
+}
+
 // Validates on submit, then posts unless it looks like a bot, which gets the fake "Thank you" instead.
 // A field's hint goes away as soon as the visitor types in it again.
 export function guardSubmit(form: HTMLFormElement, fields: readonly GuardedField[], options?: ValidateOptions): void {
+	const startSending = bindSendingState(form);
+
 	fields.forEach(({ name }) => {
 		const el = form.elements.namedItem(name) as FieldElement | null;
 		el?.addEventListener('input', () => {
@@ -142,6 +221,10 @@ export function guardSubmit(form: HTMLFormElement, fields: readonly GuardedField
 		if (isLikelyBot(form)) {
 			e.preventDefault();
 			showFakeThanks(form);
+			return;
+		}
+		if (!startSending()) {
+			e.preventDefault();
 			return;
 		}
 		disarmHoneypot(form);
