@@ -591,7 +591,7 @@ function Install-ThingsBoard {
 				# Without earlier settings in .env the defaults apply, and the command can stay short.
 				$options = ''
 				if ($state -ne 'new') { $options += ' -Reconfigure' }
-				if ($oldPort -or $Expose -ne 'local') { $options += " -Expose $Expose" }
+				if ($chosenExpose) { $options += " -Expose $chosenExpose" }
 				if ($oldPort -or $ui -ne 8080) { $options += " -Port $ui" }
 				if ($oldPort -or $integrations -ne 9090) { $options += " -IntegrationsPort $integrations" }
 				if ($Version) { $options += " -Version $Version" }

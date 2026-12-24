@@ -571,7 +571,7 @@ Port 9090 belongs to Cockpit, the web console of this server. If you do not need
 	if [ -n "$taken" ] && [ "$ASSUME_YES" = 1 ]; then
 		# Without earlier settings in .env the defaults apply, and the command can stay short.
 		[ "$STATE" = new ] || options=' --reconfigure'
-		[ "$OLD_PORT$TB_EXPOSE" = local ] || options="$options --expose $TB_EXPOSE"
+		[ -z "$CHOSEN_EXPOSE" ] || options="$options --expose $CHOSEN_EXPOSE"
 		[ "$OLD_PORT$ui" = 8080 ] || options="$options --port $ui"
 		[ "$OLD_PORT$integrations" = 9090 ] || options="$options --integrations-port $integrations"
 		[ -z "$TB_TARGET" ] || options="$options --version $TB_TARGET"
