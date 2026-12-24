@@ -187,9 +187,10 @@ check_port_option() {
 	[ -z "$problem" ] || die "$1 $2: $problem"
 }
 
+# check_different_ports UI INTEGRATIONS
 check_different_ports() {
-	[ "$TB_UI_PORT" != "$TB_INTEGRATIONS_PORT" ] ||
-		die "Port $TB_UI_PORT cannot be both for the web interface and for remote integrations. Choose different ones with --port and --integrations-port."
+	[ "$1" != "$2" ] ||
+		die "Port $1 cannot be both for the web interface and for remote integrations. Choose different ones with --port and --integrations-port."
 }
 
 parse_args() {
@@ -232,9 +233,14 @@ parse_args() {
 		is_version "$TB_TARGET" && [ "$(family "$TB_TARGET")" = "$(family "$SCRIPT_VERSION")" ] ||
 			die "This script installs ThingsBoard $(family "$SCRIPT_VERSION").x, for example --version $SCRIPT_VERSION."
 	fi
-	[ -z "$TB_UI_PORT" ] || check_different_ports
 	[ -n "$TB_DIR" ] || die "HOME is not set. Name the directory for ThingsBoard with --dir."
 	case "$TB_DIR" in /*) ;; *) TB_DIR="$PWD/$TB_DIR" ;; esac
+	if [ "$ASSUME_YES" = 1 ] && [ ! -f "$TB_DIR/.env" ]; then
+		# Both ports are known already, so a mistake shows before Docker is installed.
+		check_different_ports "${TB_UI_PORT:-8080}" "${TB_INTEGRATIONS_PORT:-9090}"
+	elif [ -n "$TB_UI_PORT" ]; then
+		check_different_ports "$TB_UI_PORT" "$TB_INTEGRATIONS_PORT"
+	fi
 }
 
 # --- System and Docker ------------------------------------------------------
@@ -702,6 +708,8 @@ read_settings() {
 	OLD_EXPOSE="$(read_kv "$TB_DIR/.env" TB_EXPOSE)"
 	OLD_INTEGRATIONS_PORT="$(read_kv "$TB_DIR/.env" TB_INTEGRATIONS_PORT)"
 	OLD_INTEGRATIONS_PORT="${OLD_INTEGRATIONS_PORT:-9090}"
+	OLD_UI_BIND="$(read_kv "$TB_DIR/.env" TB_UI_BIND)"
+	OLD_DEVICE_BIND="$(read_kv "$TB_DIR/.env" TB_DEVICE_BIND)"
 	[ -z "$OLD_PORT" ] || check_env TB_UI_PORT "$(port_problem "$OLD_PORT")"
 	check_env TB_INTEGRATIONS_PORT "$(port_problem "$OLD_INTEGRATIONS_PORT")"
 	case "$OLD_EXPOSE" in '' | local | network) ;; *) check_env TB_EXPOSE "it must be local or network." ;; esac
@@ -710,9 +718,8 @@ read_settings() {
 # describe_reach EXPOSE UI_BIND DEVICE_BIND: says who can reach ThingsBoard.
 describe_reach() {
 	case "${1:-local} $2 $3" in
-	'local  ') echo "only this computer" ;;
-	'local 127.0.0.1 127.0.0.1') echo "only this computer" ;;
-	'network 0.0.0.0 0.0.0.0') echo "other computers and devices in the network" ;;
+	'local  ' | 'local 127.0.0.1 127.0.0.1') echo "only this computer" ;;
+	'network  ' | 'network 0.0.0.0 0.0.0.0') echo "other computers and devices in the network" ;;
 	*) echo "addresses from .env: web interface $2, devices $3" ;;
 	esac
 }
@@ -730,7 +737,7 @@ choose_settings() {
 To change them, add --reconfigure."
 		elif [ "$STATE" = installed ] || [ "$other" = 1 ]; then
 			say "ThingsBoard is already in $TB_DIR:"
-			say "  Reachable from:      $(describe_reach "$OLD_EXPOSE" "$(read_kv "$TB_DIR/.env" TB_UI_BIND)" "$(read_kv "$TB_DIR/.env" TB_DEVICE_BIND)")"
+			say "  Reachable from:      $(describe_reach "$OLD_EXPOSE" "$OLD_UI_BIND" "$OLD_DEVICE_BIND")"
 			say "  Web interface:       port $OLD_PORT"
 			say "  Remote integrations: port $OLD_INTEGRATIONS_PORT"
 			if ask_yes "Change these settings?"; then
@@ -749,26 +756,26 @@ To change them, add --reconfigure."
 			TB_INTEGRATIONS_PORT="$(ask_port "Port for remote integrations" "$OLD_INTEGRATIONS_PORT" "$TB_UI_PORT")" || exit 1
 		fi
 	fi
+	CHOSEN_EXPOSE="$TB_EXPOSE"
 	TB_EXPOSE="${TB_EXPOSE:-${OLD_EXPOSE:-local}}"
 	TB_UI_PORT="${TB_UI_PORT:-${OLD_PORT:-8080}}"
 	TB_INTEGRATIONS_PORT="${TB_INTEGRATIONS_PORT:-$OLD_INTEGRATIONS_PORT}"
-	check_different_ports
+	check_different_ports "$TB_UI_PORT" "$TB_INTEGRATIONS_PORT"
 }
 
 # Sets UI_BIND and DEVICE_BIND, the addresses on which the ports are open, and UI_HOST, where this computer reaches the web interface.
 choose_addresses() {
-	local kept asked=1
-	[ "$STATE" = new ] || [ "$RECONFIGURE" = 1 ] || asked=0
+	local change=1 dropped=''
+	[ "$STATE" = new ] || [ "$RECONFIGURE" = 1 ] || change=0
 	UI_BIND=127.0.0.1
 	[ "$TB_EXPOSE" = local ] || UI_BIND=0.0.0.0
 	DEVICE_BIND="$UI_BIND"
 	# The user may have chosen other addresses in .env, for example behind a proxy.
-	if [ "$asked" = 0 ] || [ "$TB_EXPOSE" = "$OLD_EXPOSE" ]; then
-		kept="$(read_kv "$TB_DIR/.env" TB_UI_BIND)"
+	if [ "$change" = 0 ] || [ "$TB_EXPOSE" = "$OLD_EXPOSE" ]; then
 		# After the answer "only this computer", no port may stay open to everyone.
-		[ -z "$kept" ] || [ "$asked$TB_EXPOSE$kept" = 1local0.0.0.0 ] || UI_BIND="$kept"
-		kept="$(read_kv "$TB_DIR/.env" TB_DEVICE_BIND)"
-		[ -z "$kept" ] || [ "$asked$TB_EXPOSE$kept" = 1local0.0.0.0 ] || DEVICE_BIND="$kept"
+		if [ "$change" = 1 ] && [ "$CHOSEN_EXPOSE" = local ]; then dropped=0.0.0.0; fi
+		[ "$OLD_UI_BIND" = "$dropped" ] || UI_BIND="${OLD_UI_BIND:-$UI_BIND}"
+		[ "$OLD_DEVICE_BIND" = "$dropped" ] || DEVICE_BIND="${OLD_DEVICE_BIND:-$DEVICE_BIND}"
 	fi
 	UI_HOST="$UI_BIND"
 	[ "$UI_BIND" != 0.0.0.0 ] || UI_HOST=127.0.0.1
@@ -965,12 +972,12 @@ print_summary() {
 		say "In Settings, set the base URL to $URL. ThingsBoard uses it in the links it creates itself."
 	fi
 	say ""
-	if [ "$TB_EXPOSE" = network ]; then
+	if [ "$TB_EXPOSE $UI_BIND $DEVICE_BIND" = "network 0.0.0.0 0.0.0.0" ]; then
 		say "The connection is plain HTTP; use it in a network you trust."
 		say "On a cloud server, open TCP $TB_UI_PORT, 1883, 8883, 7070, $TB_INTEGRATIONS_PORT and UDP 5683-5688 in the provider's"
 		say "firewall. Note that ufw does not block ports published by Docker."
 		[ "$WSL" = 0 ] || say "On WSL, other computers may not reach these ports unless you use Docker Desktop."
-	elif [ "$(describe_reach "$TB_EXPOSE" "$UI_BIND" "$DEVICE_BIND")" != "only this computer" ]; then
+	elif [ "$TB_EXPOSE $UI_BIND $DEVICE_BIND" != "local 127.0.0.1 127.0.0.1" ]; then
 		say "The addresses from .env decide who can reach it: web interface $UI_BIND, devices $DEVICE_BIND."
 	else
 		say "Only this computer can reach it. To connect devices, run this and change the settings:"

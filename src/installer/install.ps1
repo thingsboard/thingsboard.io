@@ -299,9 +299,8 @@ function Protect-File([string]$Path) {
 function Get-Reach([string]$Expose, [string]$UiBind, [string]$DeviceBind) {
 	if (-not $Expose) { $Expose = 'local' }
 	switch ("$Expose $UiBind $DeviceBind") {
-		'local  ' { return 'only this computer' }
-		'local 127.0.0.1 127.0.0.1' { return 'only this computer' }
-		'network 0.0.0.0 0.0.0.0' { return 'other computers and devices in the network' }
+		{ @('local  ', 'local 127.0.0.1 127.0.0.1') -contains $_ } { return 'only this computer' }
+		{ @('network  ', 'network 0.0.0.0 0.0.0.0') -contains $_ } { return 'other computers and devices in the network' }
 	}
 	"addresses from .env: web interface $UiBind, devices $DeviceBind"
 }
@@ -352,7 +351,6 @@ function Install-ThingsBoard {
 		if ($problem) { throw "$name ${value}: $problem" }
 	}
 	$samePort = 'The web interface and remote integrations cannot have the same port. Choose different ones with -Port and -IntegrationsPort.'
-	if ($Port -and $Port -eq $IntegrationsPort) { throw $samePort }
 	$family = Get-VersionFamily $ScriptVersion
 	if ($Version -and (-not (Test-Version $Version) -or (Get-VersionFamily $Version) -ne $family)) {
 		throw "This script installs ThingsBoard $family.x, for example -Version $ScriptVersion."
@@ -360,6 +358,13 @@ function Install-ThingsBoard {
 	$defaultDir = Join-Path $env:USERPROFILE 'thingsboard'
 	if (-not $Dir) { $Dir = $defaultDir }
 	$Dir = $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($Dir)
+	$ports = @($Port, $IntegrationsPort)
+	if ($Yes -and -not (Test-Path -LiteralPath (Join-Path $Dir '.env'))) {
+		# Both ports are known already, so a mistake shows before Docker is installed.
+		if (-not $Port) { $ports[0] = '8080' }
+		if (-not $IntegrationsPort) { $ports[1] = '9090' }
+	}
+	if ($ports[0] -and $ports[0] -eq $ports[1]) { throw $samePort }
 
 	# The whole command for another run: a script from a pipe has no file to run again.
 	$commandEnd = ''
@@ -506,6 +511,7 @@ function Install-ThingsBoard {
 				$IntegrationsPort = Read-Port 'Port for remote integrations' $oldIntegrationsPort $Port
 			}
 		}
+		$chosenExpose = $Expose
 		if (-not $Expose) { $Expose = $oldExpose }
 		if (-not $Expose) { $Expose = 'local' }
 		if (-not $Port) { $Port = $oldPort }
@@ -518,12 +524,12 @@ function Install-ThingsBoard {
 		$uiBind = '127.0.0.1'
 		if ($Expose -eq 'network') { $uiBind = '0.0.0.0' }
 		$deviceBind = $uiBind
-		$asked = $state -eq 'new' -or $Reconfigure
+		$change = $state -eq 'new' -or $Reconfigure
 		# The user may have chosen other addresses in .env, for example behind a proxy.
-		if (-not $asked -or $Expose -eq $oldExpose) {
+		if (-not $change -or $Expose -eq $oldExpose) {
 			# After the answer "only this computer", no port may stay open to everyone.
 			$dropped = ''
-			if ($asked -and $Expose -eq 'local') { $dropped = '0.0.0.0' }
+			if ($change -and $chosenExpose -eq 'local') { $dropped = '0.0.0.0' }
 			if ($oldUiBind -and $oldUiBind -ne $dropped) { $uiBind = $oldUiBind }
 			if ($oldDeviceBind -and $oldDeviceBind -ne $dropped) { $deviceBind = $oldDeviceBind }
 		}
@@ -703,11 +709,11 @@ function Install-ThingsBoard {
 			$lines += '', "In Settings, set the base URL to $url. ThingsBoard uses it in the links it creates itself."
 		}
 		$lines += ''
-		if ($Expose -eq 'network') {
+		if ("$Expose $uiBind $deviceBind" -eq 'network 0.0.0.0 0.0.0.0') {
 			$lines += 'The connection is plain HTTP; use it in a network you trust.'
 			$lines += "Open TCP $Port, 1883, 8883, 7070, $IntegrationsPort and UDP 5683-5688 in the Windows firewall and, on a cloud"
 			$lines += "server, in the provider's firewall."
-		} elseif ((Get-Reach $Expose $uiBind $deviceBind) -ne 'only this computer') {
+		} elseif ("$Expose $uiBind $deviceBind" -ne 'local 127.0.0.1 127.0.0.1') {
 			$lines += "The addresses from .env decide who can reach it: web interface $uiBind, devices $deviceBind."
 		} else {
 			$lines += 'Only this computer can reach it. To connect devices, run this and change the settings:'
