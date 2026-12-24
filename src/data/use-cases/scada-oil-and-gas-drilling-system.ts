@@ -7,12 +7,20 @@ export const data: UseCaseData = {
 	description:
 		'Monitor and control drawworks, mud pumps, and blowout preventers with oil and gas SCADA in ThingsBoard. Track rig parameters live in the demo.',
 	pageSlug: 'scada-oil-and-gas-drilling-system',
+	cta: {
+		title: 'Build oil and gas SCADA faster',
+		text: 'Install the SCADA drilling system template with a Modbus emulator, or ask our team to develop SCADA for your rigs.',
+		button: {
+			label: 'Get the solution template',
+			href: '/iot-hub/solution-templates/scada-drilling-system/',
+		},
+	},
 	about: {
 		shortText:
-			'SCADA (Supervisory Control and Data Acquisition) and the ThingsBoard platform play a crucial role in automating oil and gas drilling processes.',
+			'Oil and gas SCADA in ThingsBoard brings drilling rig data into one live view: drawworks, mud pumps, blowout preventer, and drill bit, each with its own state and alarms. Operators monitor the whole rig and control equipment from the same dashboard.',
 		longText: [
-			'The main advantage of SCADA (Supervisory Control and Data Acquisition) systems is their ability to monitor production processes in real time and respond quickly to deviations. ThingsBoard provides comprehensive tools to collect, process, and visualize data from SCADA components, such as PLCs (Programmable Logic Controllers) and RTUs (Remote Terminal Units), enabling seamless integration with various industrial processes.',
-			'To illustrate the flexibility of ThingsBoard\'s SCADA integration, we have developed the <a href="/iot-hub/solution-templates/scada-drilling-system/">drilling management system template</a>. This solution demonstrates how SCADA symbols—such as drilling rigs, rotors, hoists, pumps, and preventers—can be utilized to create an efficient and automated drilling control system. It enables the entire drilling process to be visualized on a dashboard, allowing for real-time monitoring of drilling parameters, equipment performance, and safety conditions, ensuring timely detection of anomalies and improved operational efficiency.',
+			'ThingsBoard collects data from PLCs and RTUs on the rig, shows the whole drilling process on one SCADA dashboard, and sends commands back to the equipment.',
+			'The <a href="/iot-hub/solution-templates/scada-drilling-system/">drilling management system template</a> includes a Modbus emulator, so you can run it before connecting real equipment. More examples: the <a href="/use-cases/scada/">SCADA dashboard demo</a> and <a href="/use-cases/scada-energy-management/">energy management</a>.',
 		],
 		demoUrl:
 			'https://thingsboard.cloud/dashboard/febfdb90-3170-11f0-858a-67efd1bc8a87?publicId=7aa99e80-8acd-11ef-a59e-a9c993dbec14',
@@ -45,7 +53,7 @@ export const data: UseCaseData = {
 		],
 	},
 	solutionStructure: {
-		title: 'Solution structure',
+		title: 'How oil and gas SCADA works',
 		shortText: '',
 		schemeSrc: '/src/assets/schemas/oil-and-gas.svg',
 		schemeAlt: 'SCADA oil and gas drilling solution structure',
@@ -55,6 +63,7 @@ export const data: UseCaseData = {
 		benefits: SCADA_COMMON_BENEFITS,
 	},
 	scadaKeyFunctions: {
+		title: 'SCADA symbols for drilling rigs',
 		highPerformance: [
 			{
 				title: 'Connection components',
@@ -109,7 +118,7 @@ export const data: UseCaseData = {
 		traditional: [],
 	},
 	dashboardStructure: {
-		title: 'Dashboard structure',
+		title: 'Drilling rig SCADA dashboard',
 		panels: [
 			{
 				title: 'Main drilling SCADA system state',
@@ -198,7 +207,7 @@ export const data: UseCaseData = {
 		contactUsId: 'UseCases_ScadaDrilling_ContactUs',
 	},
 	applications: {
-		title: 'Applications of SCADA systems',
+		title: 'Other industries that use SCADA',
 		applications: [
 			{
 				title: 'Mining and material extraction',
@@ -242,4 +251,76 @@ export const data: UseCaseData = {
 			},
 		],
 	},
+	advantages: {
+		title: 'Why ThingsBoard for oil and gas SCADA',
+		cards: [
+			{
+				icon: 'tabler:chart-bar',
+				color: 'red',
+				title: 'Drilling rig SCADA',
+				description: 'Monitor drawworks, mud pumps, the blowout preventer, and the drill bit on one SCADA dashboard.',
+				href: '/iot-hub/solution-templates/scada-drilling-system/',
+				linkText: 'See the drilling system template',
+			},
+			{
+				icon: 'tabler:plug-connected',
+				color: 'purple',
+				title: 'Modbus rig equipment',
+				description:
+					'Connect rig PLCs over Modbus or OPC UA through the IoT Gateway and control equipment from the dashboard.',
+				href: '/docs/pe/user-guide/connectivity-guide/',
+				linkText: 'Learn more about connectivity',
+			},
+			{
+				icon: 'tabler:circuit-bulb',
+				color: 'green',
+				title: 'Alarms on drilling parameters',
+				description: 'Raise alarms when pressure, rotation, or mud parameters leave the safe range.',
+				href: '/docs/pe/user-guide/rule-engine/',
+				linkText: 'Learn more about data processing',
+			},
+			{
+				icon: 'tabler:shield',
+				color: 'blue',
+				title: 'Secure remote operations',
+				description:
+					'TLS-encrypted connections, role-based access control, and audit logs protect remote control of field equipment.',
+				href: '/trust-center/',
+				linkText: 'Visit the Trust Center',
+			},
+		],
+	},
+	faq: [
+		{
+			id: 'scada-oil-and-gas-drilling-system-faq',
+			label: 'FAQ',
+			items: [
+				{
+					id: 'what-does-scada-do-in-oil',
+					question: 'What does SCADA do in oil and gas drilling?',
+					answer:
+						'<p>It collects real-time data from rig equipment for hoisting, rotation, mud circulation, and well control, shows it to operators, and helps them respond to deviations quickly. In ThingsBoard, the same dashboard also sends commands back to equipment.</p>',
+					defaultOpen: true,
+				},
+				{
+					id: 'which-drilling-equipment-can-i-monitor',
+					question: 'Which drilling equipment can I monitor?',
+					answer:
+						'<p>The demo covers the drilling rig, drawworks, blowout preventer, drill bit, and drilling mud system.</p>',
+				},
+				{
+					id: 'how-does-rig-equipment-connect-to',
+					question: 'How does rig equipment connect to ThingsBoard?',
+					answer:
+						'<p>Rig PLCs that use Modbus, OPC UA, or another industrial protocol connect through the ThingsBoard IoT Gateway, which sends the data to the platform. Details are in the <a href="/docs/pe/user-guide/connectivity-guide/">connectivity guide</a>.</p>',
+				},
+				{
+					id: 'can-i-run-the-system-before',
+					question: 'Can I run the system before connecting real equipment?',
+					answer:
+						'<p>Yes. The <a href="/iot-hub/solution-templates/scada-drilling-system/">SCADA Oil & Gas drilling system template</a> includes a Modbus emulator, so the dashboard works with simulated rig data from the start.</p>',
+				},
+			],
+		},
+	],
 };

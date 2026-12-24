@@ -6,12 +6,20 @@ export const data: UseCaseData = {
 	description:
 		'Track excavators, haul trucks, and other machinery across mining and industrial sites in real time. Catch geofence violations with alarms in the live demo.',
 	pageSlug: 'site-fleet-tracking',
+	cta: {
+		title: 'Launch IoT fleet tracking faster',
+		text: 'Start from a ready-made fleet tracking template, or ask our team to build a solution for your vehicles, machines, and sites.',
+		button: {
+			label: 'Explore fleet tracking templates',
+			href: '/iot-hub/solution-templates/?useCases=Fleet+Tracking',
+		},
+	},
 	about: {
 		shortText:
-			'Clay mining operations present a high-risk, high-movement environment, where visibility, safety, and fuel efficiency are critical. Coordinating fleets of excavators and haul trucks across loading, unloading, and restricted zones requires more than GPS — it demands precision logic and real-time automation.',
+			'IoT fleet tracking shows where every vehicle and machine is, what it is doing, and how much fuel it burns. This live demo tracks excavators and haul trucks at a clay mine: loading, unloading, and restricted zones, alerts when a truck leaves its zone, and fuel and idle-time analysis for each machine.',
 		longText: [
-			'ThingsBoard delivers a robust answer to this challenge. Built with scalability, real-time analytics, and geospatial control at its core, the platform transforms how mine operators monitor and manage their equipment — all without using Rule Chains.',
-			'This Clay Mine Site solution leverages calculated fields, geofencing logic, and alarm rules only to streamline configuration, reduce deployment time, and drive intelligent insights from the ground up. With zero-code automation and dynamic dashboards, operations become more predictable, safer, and easier to scale.',
+			'The same setup fits construction sites, quarries, material yards, and forestry operations. Geofencing runs in calculated fields, so you configure zones and alarms without writing code.',
+			'<a href="/case-studies/awake/">Awake</a> uses ThingsBoard to manage its rental fleet, including geofencing and multi-channel alerts.',
 		],
 		demoUrl:
 			'https://thingsboard.cloud/dashboard/3b0ab5a0-f838-11f0-a24d-13b2783631c6?publicId=7aa99e80-8acd-11ef-a59e-a9c993dbec14',
@@ -44,9 +52,9 @@ export const data: UseCaseData = {
 		],
 	},
 	solutionStructure: {
-		title: 'Solution structure of the site fleet tracking monitoring solution',
+		title: 'How IoT fleet tracking works',
 		shortText:
-			'The solution architecture consists of GPS-enabled excavators and haul trucks, transmitting telemetry to ThingsBoard via MQTT or HTTP protocols. Devices report location, fuel levels, speed, pressure, and more.',
+			'GPS-enabled excavators and haul trucks send location, fuel level, speed, pressure, and other telemetry to ThingsBoard directly over MQTT or HTTP.',
 		longText: [
 			'Instead of traditional rule chains, all processing is handled by Calculated Fields, allowing operations teams to configure logic like: zone detection via Geofencing Calculated Fields, fuel burn rate and hydraulic pressure thresholds, speed analysis and usage KPIs, machine state transitions (idle, working, unloading).',
 			'All alerts are configured through Alarm Rules, creating a clean, no-code environment that is easy to maintain and adapt across multiple sites.',
@@ -57,9 +65,9 @@ export const data: UseCaseData = {
 			'IoT Fleet Tracking solution architecture: IoT devices connect via gateways to the cloud for processing, visualization, and automation',
 	},
 	dashboardStructure: {
-		title: 'Dashboard structure of the site fleet tracking monitoring solution',
+		title: 'Fleet tracking dashboard',
 		subtitle:
-			'The solution includes a set of modular dashboards designed to give mine operators full situational control — from zone-level events to individual machine analytics. The primary Mine Overview Dashboard presents a full satellite view of the site with color-coded zones (Loading, Unloading, Restricted), live machine positions, fuel levels, and telemetry streams. Interactive widgets highlight: machines per zone, fuel usage per day, active alarms with severity, zone-specific transitions and KPIs',
+			'The main dashboard shows a satellite view of the site with loading, unloading, and restricted zones, live machine positions, fuel levels, and alarms. From there you open zone and machine dashboards.',
 		panels: [
 			{
 				title: 'Main Overview Dashboard',
@@ -150,9 +158,8 @@ export const data: UseCaseData = {
 		contactUsId: 'UseCases_FleetTracking_ContactUs',
 	},
 	applications: {
-		title: 'Applications of site fleet tracking solution',
-		subtitle:
-			'The fleet tracking approach can be easily adapted to various heavy industry and logistics sectors',
+		title: 'Where IoT fleet tracking is used',
+		subtitle: 'The same approach works in mining, construction, material yards, infrastructure projects, and forestry.',
 		applications: [
 			{
 				title: 'Mining & quarrying',
@@ -196,8 +203,86 @@ export const data: UseCaseData = {
 			},
 		],
 	},
+	advantages: {
+		title: 'Why ThingsBoard for IoT fleet tracking',
+		cards: [
+			{
+				icon: 'tabler:chart-bar',
+				color: 'red',
+				title: 'Live fleet map',
+				description: 'See every excavator and haul truck on a live map with zones, routes, and status.',
+				href: '/iot-hub/solution-templates/?useCases=Fleet+Tracking',
+				linkText: 'See fleet tracking templates',
+			},
+			{
+				icon: 'tabler:circuit-bulb',
+				color: 'green',
+				title: 'Geofencing without code',
+				description:
+					'Detect zone entry and exit with geofencing calculated fields, and alert dispatchers through alarm rules.',
+				href: '/docs/pe/user-guide/rule-engine/',
+				linkText: 'Learn more about data processing',
+			},
+			{
+				icon: 'tabler:plug-connected',
+				color: 'purple',
+				title: 'GPS trackers and telematics',
+				description:
+					'Connect GPS trackers and telematics units directly over MQTT or HTTP, or from a LoRaWAN or NB-IoT network, and pick pre-integrated trackers in the IoT Hub.',
+				href: '/docs/pe/user-guide/connectivity-guide/',
+				linkText: 'Learn more about connectivity',
+			},
+			{
+				icon: 'tabler:device-mobile',
+				color: 'purple',
+				title: 'Fleet status on mobile',
+				description: 'Give site managers machine status and alarms on their phones with a ThingsBoard mobile app.',
+				href: '/docs/mobile/pe/',
+				linkText: 'Learn more about the mobile application',
+			},
+		],
+	},
+	faq: [
+		{
+			id: 'site-fleet-tracking-faq',
+			label: 'FAQ',
+			items: [
+				{
+					id: 'how-does-iot-fleet-tracking-work',
+					question: 'How does IoT fleet tracking work?',
+					answer:
+						'<p>Each vehicle carries a GPS tracker that sends its position and sensor data over a cellular network. ThingsBoard shows the fleet on a live map, compares positions with the zones you draw, and alerts your team about events such as zone violations or long idling.</p>',
+					defaultOpen: true,
+				},
+				{
+					id: 'can-i-see-all-my-vehicles',
+					question: 'Can I see all my vehicles and assets on one map?',
+					answer:
+						'<p>Yes. Map widgets show live positions and route history for the whole fleet, and you can open any vehicle’s dashboard from the map.</p>',
+				},
+				{
+					id: 'can-i-set-geofences-and-get',
+					question: 'Can I set geofences and get alerts when a vehicle leaves a zone?',
+					answer:
+						'<p>Yes. You draw zones on the map, and geofencing calculated fields detect when a vehicle enters or leaves them. <a href="/docs/pe/user-guide/rule-engine/">Alarm rules</a> then notify the right people.</p>',
+				},
+				{
+					id: 'which-vehicles-and-machines-can-i',
+					question: 'Which vehicles and machines can I track?',
+					answer:
+						'<p>Anything with a GPS tracker or telematics unit, such as trucks, excavators, loaders, cars, or trailers. Trackers connect directly over MQTT or HTTP, or from a LoRaWAN or NB-IoT network, and you can pick pre-integrated trackers in the <a href="/iot-hub/">IoT Hub</a>. Details are in the <a href="/docs/pe/user-guide/connectivity-guide/">connectivity guide</a>.</p>',
+				},
+				{
+					id: 'can-i-try-it-before-installing',
+					question: 'Can I try it before installing trackers?',
+					answer:
+						'<p>Yes. <a href="/iot-hub/solution-templates/?useCases=Fleet+Tracking">Fleet tracking templates</a> start with simulated vehicles, so you can set up zones, alarms, and dashboards first and connect real trackers later.</p>',
+				},
+			],
+		},
+	],
 	summary: {
-		title: 'Summary of the site fleet tracking monitoring solution',
+		title: 'IoT fleet tracking with ThingsBoard in short',
 		text: 'ThingsBoard’s Clay Mine Monitoring Solution sets a new benchmark for no-code industrial IoT. By eliminating Rule Chains and relying solely on calculated fields and alarm rules, it reduces configuration overhead, speeds up deployment, and empowers teams to operate smarter and safer.\n\nThe platform provides everything needed for real-time tracking, performance analysis, geofencing control, and automated alerts — all through a powerful and flexible dashboard layer.\n\nWhether applied to clay mines or other heavy equipment scenarios, this solution offers unmatched operational clarity and scalability.',
 		icon: '/src/assets/images/usecases/health-care/summary.svg',
 		iconAlt: 'Text summary icon',

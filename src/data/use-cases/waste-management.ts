@@ -6,12 +6,20 @@ export const data: UseCaseData = {
 	description:
 		'Monitor bin fill levels in real time, optimize collection routes and schedules, and cut operating costs. Explore the live waste management demo.',
 	pageSlug: 'waste-management',
+	cta: {
+		title: 'Launch smart waste management faster',
+		text: 'Install the Waste management template with fill-level monitoring, or ask our team to build a solution for your bins and collection routes.',
+		button: {
+			label: 'Get the solution template',
+			href: '/iot-hub/solution-templates/waste-monitoring/',
+		},
+	},
 	about: {
 		shortText:
-			'As urban populations grow and sustainability standards tighten, waste management systems must evolve to be more efficient, scalable, and data-driven. Traditional methods — based on fixed collection schedules and manual checks —often result in overflows, resource waste, and high operational costs. ThingsBoard IoT Platform effectively addresses these challenges, offering powerful tools for real-time monitoring, automation, and optimization of waste operations.',
+			'As cities grow and sustainability standards tighten, waste collection has to become more efficient and data-driven. Fixed collection schedules and manual checks often lead to overflows, wasted trips, and high operating costs. ThingsBoard gives you real-time monitoring, automation, and route planning for waste operations.',
 		longText: [
 			'ThingsBoard IoT platform transforms waste collection logistics for cities, campuses, and enterprises by enabling real-time monitoring through sensor-equipped bins. As these sensors transmit live data on fill levels, battery status, and connectivity, ThingsBoard processes the telemetry instantly, allowing operators to reduce unnecessary pickups, lower emissions, and respond proactively to service needs. With its flexible device integration, rule-based automation, and customizable dashboards, ThingsBoard empowers waste management teams to deploy quickly, scale easily, and make smarter decisions based on actionable insights.',
-			'Supporting industry-standard protocols like MQTT, CoAP, and HTTP, ThingsBoard enables seamless sensor connectivity at scale. Its Rule Engine allows for complex event processing and alarming, while multi-tenant architecture supports parallel use by multiple stakeholders — from city departments to private contractors. Combined with powerful analytics and visualization tools, ThingsBoard delivers a complete, future-ready solution for intelligent waste management.',
+			'Bin sensors connect directly over MQTT, HTTP, or CoAP, or from a LoRaWAN or NB-IoT network. The rule engine processes events and raises alarms, and the multi-tenant setup lets city departments and private contractors work in one system, each with access to their own bins.',
 		],
 		demoUrl:
 			'https://thingsboard.cloud/dashboard/7814f8a0-8fa9-11ef-baa8-4521077809fd?publicId=7aa99e80-8acd-11ef-a59e-a9c993dbec14',
@@ -59,9 +67,9 @@ export const data: UseCaseData = {
 		],
 	},
 	solutionStructure: {
-		title: 'Solution structure of waste management',
+		title: 'How smart waste management works',
 		shortText:
-			'The ThingsBoard-powered <a href="/iot-hub/solution-templates/waste-monitoring/">waste management solution</a> begins at the edge — where IoT sensors installed in bins monitor fill levels and battery status in real time. These devices send telemetry data to ThingsBoard using supported protocols such as MQTT, CoAP, or HTTP. Thanks to ThingsBoard gateway and built-in integration capabilities, even legacy systems and non-IP sensors can be seamlessly connected.',
+			'In the ThingsBoard-powered <a href="/iot-hub/solution-templates/waste-monitoring/">waste management solution</a>, sensors in bins report fill levels and battery status in real time. They connect directly over MQTT, HTTP, or CoAP or from LoRaWAN and NB-IoT networks, and legacy systems and non-IP sensors connect through the IoT Gateway and platform integrations.',
 		longText: [
 			'Once the data reaches the platform, it is processed and stored in a time-series database. Rule Engine chains trigger alarms based on predefined conditions such as low battery or bins nearing capacity. Finally, this structured information is presented on interactive dashboards, allowing operators to make timely decisions and optimize collection routes. All of this can be managed in a multi-tenant environment, enabling smart city operators, private contractors, and utility providers to co-manage waste operations securely.',
 		],
@@ -72,9 +80,9 @@ export const data: UseCaseData = {
 			'IoT solution architecture: devices connect via protocols and gateways to ThingsBoard for processing, visualization, and automation',
 	},
 	dashboardStructure: {
-		title: 'Waste management dashboard structure',
+		title: 'Smart waste management dashboard',
 		subtitle:
-			'The dashboard structure in the ThingsBoard waste management solution is modular and intuitive, combining high-level overviews with detailed sensor-level insights. It includes map-based bin tracking, alarm configuration panels, device management interfaces, and historical analytics — ensuring full operational visibility and control from a single interface.',
+			'The dashboard combines a map of bins with fill levels, alarm settings, device management, and history in one place.',
 		panels: [
 			{
 				title: 'Dashboard overview and sensor states',
@@ -129,7 +137,7 @@ export const data: UseCaseData = {
 		contactUsId: 'UseCases_WasteManagement_ContactUs',
 	},
 	applications: {
-		title: 'Applications of waste management solution',
+		title: 'Where smart waste management is used',
 		applications: [
 			{
 				title: 'Municipal services',
@@ -173,8 +181,73 @@ export const data: UseCaseData = {
 			},
 		],
 	},
+	advantages: {
+		title: 'Why ThingsBoard for smart waste management',
+		cards: [
+			{
+				icon: 'tabler:chart-bar',
+				color: 'red',
+				title: 'Bin fill levels on a map',
+				description: 'See fill levels and battery status for every bin on a city map.',
+				href: '/iot-hub/solution-templates/waste-monitoring/',
+				linkText: 'See the Waste management template',
+			},
+			{
+				icon: 'tabler:circuit-bulb',
+				color: 'green',
+				title: 'Collection alerts',
+				description:
+					'Get alerts when bins near capacity or sensor batteries run low, and plan collection around real need.',
+				href: '/docs/pe/user-guide/rule-engine/',
+				linkText: 'Learn more about data processing',
+			},
+			{
+				icon: 'tabler:plug-connected',
+				color: 'purple',
+				title: 'Bin sensor connectivity',
+				description:
+					'Connect fill-level sensors directly over MQTT, HTTP, or CoAP, or from a LoRaWAN or NB-IoT network.',
+				href: '/docs/pe/user-guide/connectivity-guide/',
+				linkText: 'Learn more about connectivity',
+			},
+			{
+				icon: 'tabler:building-skyscraper',
+				color: 'blue',
+				title: 'Shared by cities and contractors',
+				description: 'Give municipalities, campuses, and collection contractors separate access to their own bins.',
+				href: '/docs/pe/user-guide/digital-twins/entities/',
+				linkText: 'Learn more about multi-tenancy',
+			},
+		],
+	},
+	faq: [
+		{
+			id: 'waste-management-faq',
+			label: 'FAQ',
+			items: [
+				{
+					id: 'how-does-smart-waste-management-work',
+					question: 'How does smart waste management work?',
+					answer:
+						'<p>Sensors in bins measure fill level and battery status and send readings to ThingsBoard. Collection teams see which bins are nearly full and plan routes around them instead of following a fixed schedule.</p>',
+					defaultOpen: true,
+				},
+				{
+					id: 'can-i-get-alerts-when-bins',
+					question: 'Can I get alerts when bins are almost full?',
+					answer: '<p>Yes. Alarm rules trigger when a bin nears capacity or a sensor battery runs low.</p>',
+				},
+				{
+					id: 'who-can-access-the-data',
+					question: 'Who can access the data?',
+					answer:
+						'<p>Each organization gets its own access. A city, a campus, and a collection contractor can work in one system and see only their own bins. See how <a href="/docs/pe/user-guide/digital-twins/entities/">customers and access</a> work.</p>',
+				},
+			],
+		},
+	],
 	summary: {
-		title: 'Summary of waste management',
+		title: 'Smart waste management with ThingsBoard in short',
 		text: "ThingsBoard's waste management solution addresses a critical urban and industrial challenge with precision, scalability, and real-time intelligence. From seamless sensor integration to customizable dashboards and proactive alarming, it empowers stakeholders to manage waste efficiently and sustainably. With IoT at its core, this solution lays the foundation for smarter, cleaner cities and optimized resource management.",
 		icon: '/src/assets/images/usecases/health-care/summary.svg',
 		iconAlt: 'Text summary icon',

@@ -6,12 +6,20 @@ export const data: UseCaseData = {
 	description:
 		'Build SCADA dashboards and HMIs in ThingsBoard. Control a swimming pool system in the live demo in high-performance or traditional HMI mode.',
 	pageSlug: 'scada',
+	cta: {
+		title: 'Build your SCADA system faster',
+		text: 'Start from a ready-made SCADA template in the IoT Hub, or ask our team to build SCADA dashboards and HMIs for your process.',
+		button: {
+			label: 'Explore SCADA templates',
+			href: '/iot-hub/solution-templates/?useCases=SCADA',
+		},
+	},
 	about: {
 		shortText:
-			'SCADA systems are generally divided into two types: Traditional, which focuses on basic monitoring and control, and High-Performance, emphasizing streamlined interfaces, faster decision-making, and enhanced operational efficiency.',
+			'ThingsBoard lets you build SCADA dashboards and HMIs on the same platform you use for IoT data. This live demo controls a swimming pool system with filtration, pumps, heating, valves, and water quality, and switches between high-performance and traditional HMI modes. The same approach works for any process.',
 		longText: [
-			'The main advantage of SCADA (Supervisory Control and Data Acquisition) systems is their ability to monitor production processes in real time and respond quickly to deviations. ThingsBoard provides comprehensive tools to collect, process, and visualize data from SCADA components, such as PLCs (Programmable Logic Controllers) and RCUs (Remote Control Units), enabling seamless integration with various industrial processes.',
-			'To illustrate the flexibility of ThingsBoard\'s SCADA integration, we have developed the <a href="/iot-hub/solution-templates/swimming-pool-scada-system/">swimming pool management system template</a>. This solution demonstrates how SCADA symbols\u2014such as valves, motors, filters and tanks\u2014can be utilized to create simple yet powerful process control systems. It enables any production process to be visualized on a dashboard, allowing for real-time monitoring of equipment operation and timely detection of alarm signals. The template is designed to accommodate both Traditional and High-Performance SCADA systems.',
+			'SCADA (supervisory control and data acquisition) lets operators watch a process in real time and react quickly to deviations. ThingsBoard collects data from PLCs and RTUs, shows it on SCADA diagrams, and sends commands back to the equipment.',
+			'More SCADA examples: <a href="/use-cases/scada-oil-and-gas-drilling-system/">oil and gas drilling</a> and <a href="/use-cases/scada-energy-management/">energy management</a>.',
 		],
 		demoUrl:
 			'https://thingsboard.cloud/dashboard/231a5800-ce96-11ef-852e-bd51c2b30fde?publicId=7aa99e80-8acd-11ef-a59e-a9c993dbec14',
@@ -54,7 +62,7 @@ export const data: UseCaseData = {
 		],
 	},
 	solutionStructure: {
-		title: 'Solution structure',
+		title: 'How a SCADA system works in ThingsBoard',
 		shortText: '',
 		schemeSrc: '/src/assets/schemas/swimming-pool.svg',
 		schemeAlt:
@@ -95,6 +103,7 @@ export const data: UseCaseData = {
 		],
 	},
 	scadaKeyFunctions: {
+		title: 'SCADA symbols for process control',
 		highPerformance: [
 			{
 				title: 'Connectors and flow Direction',
@@ -178,7 +187,7 @@ export const data: UseCaseData = {
 		],
 	},
 	scadaDashboardStructure: {
-		title: 'Dashboard structure',
+		title: 'SCADA dashboard: high-performance and traditional HMI',
 		panels: [
 			{
 				title: 'Swimming pool SCADA system state',
@@ -227,7 +236,7 @@ export const data: UseCaseData = {
 		contactUsId: 'UseCases_SCADA_ContactUs',
 	},
 	applications: {
-		title: 'Applications of SCADA systems',
+		title: 'Where SCADA systems are used',
 		applications: [
 			{
 				title: 'Water and wastewater management',
@@ -266,4 +275,81 @@ export const data: UseCaseData = {
 			},
 		],
 	},
+	advantages: {
+		title: 'Why ThingsBoard for SCADA',
+		cards: [
+			{
+				icon: 'tabler:chart-bar',
+				color: 'red',
+				title: 'SCADA symbol libraries',
+				description:
+					'Build HMIs from ready symbols for pumps, valves, tanks, pipes, and filters, and switch between high-performance and traditional modes.',
+				href: '/iot-hub/solution-templates/?useCases=SCADA',
+				linkText: 'See SCADA templates',
+			},
+			{
+				icon: 'tabler:plug-connected',
+				color: 'purple',
+				title: 'PLC and Modbus connectivity',
+				description: 'Read PLCs and RTUs over Modbus, OPC UA, or S7 and send commands back to the equipment.',
+				href: '/docs/pe/user-guide/connectivity-guide/',
+				linkText: 'Learn more about connectivity',
+			},
+			{
+				icon: 'tabler:circuit-bulb',
+				color: 'green',
+				title: 'Alarms on process deviations',
+				description:
+					'Raise alarms when pressure, flow, or temperature leaves the normal range and notify operators right away.',
+				href: '/docs/pe/user-guide/rule-engine/',
+				linkText: 'Learn more about data processing',
+			},
+			{
+				icon: 'tabler:server',
+				color: 'orange',
+				title: 'SCADA at IoT scale',
+				description: 'Run SCADA dashboards for one site or hundreds on a platform that scales horizontally.',
+				href: '/docs/pe/reference/architecture/microservices/',
+				linkText: 'Learn more about scalability',
+			},
+		],
+	},
+	faq: [
+		{
+			id: 'scada-faq',
+			label: 'FAQ',
+			items: [
+				{
+					id: 'can-thingsboard-be-used-as-a',
+					question: 'Can ThingsBoard be used as a SCADA system?',
+					answer:
+						'<p>Yes. ThingsBoard collects data from PLCs and RTUs, shows it on SCADA dashboards built from symbol libraries, lets operators send commands back to equipment, and raises alarms on deviations. Equipment that uses Modbus, OPC UA, or another industrial protocol connects through the ThingsBoard IoT Gateway. Details are in the <a href="/docs/pe/user-guide/connectivity-guide/">connectivity guide</a>.</p>',
+					defaultOpen: true,
+				},
+				{
+					id: 'what-is-the-difference-between-high',
+					question: 'What is the difference between high-performance and traditional HMI?',
+					answer:
+						'<p>A traditional HMI mirrors the equipment with detailed, colorful graphics. A high-performance HMI uses muted colors and highlights only abnormal states, so operators notice problems faster. The demo lets you switch between both.</p>',
+				},
+				{
+					id: 'can-i-build-a-scada-dashboard',
+					question: 'Can I build a SCADA dashboard like this for my own process?',
+					answer:
+						'<p>Yes. The symbols, such as pumps, valves, tanks, pipes, and filters, are reusable widgets. Start from one of the <a href="/iot-hub/solution-templates/?useCases=SCADA">SCADA templates</a>, replace the pool equipment with your own devices, and rearrange the symbols on the diagram. Other examples: <a href="/use-cases/scada-oil-and-gas-drilling-system/">oil and gas drilling</a> and <a href="/use-cases/scada-energy-management/">energy management</a>.</p>',
+				},
+				{
+					id: 'is-there-a-live-scada-demo',
+					question: 'Is there a live SCADA demo?',
+					answer: '<p>Yes. Open the live demo on this page. No sign-up is needed.</p>',
+				},
+				{
+					id: 'can-your-team-build-a-scada',
+					question: 'Can your team build a SCADA system for our plant?',
+					answer:
+						'<p>Yes. Our team develops SCADA dashboards and equipment integrations for specific processes. <a href="/case-studies/crai/">CRAI</a>, for example, uses ThingsBoard for remote control and data acquisition. Tell us about your equipment through the <a href="/contact-us/?subject=Custom+Development+Service">contact form</a>.</p>',
+				},
+			],
+		},
+	],
 };
