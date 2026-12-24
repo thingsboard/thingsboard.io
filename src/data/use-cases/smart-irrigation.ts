@@ -89,49 +89,51 @@ export const data: UseCaseData = {
 				description:
 					'This interface allows users to add new fields, define crop types, and set individual soil moisture thresholds. These values are used to trigger automated irrigation actions or alarms. Custom moisture thresholds per field help tailor irrigation plans to specific crop needs, increasing efficiency.',
 				image: '/src/assets/images/usecases/smart-irrigation/smart-irrigation-2.webp',
-				imageAlt: 'Individual zone dashboard with soil moisture, temperature, and rainfall data',
+				imageAlt: 'Add field dialog with field name, label, crop type, and moisture thresholds',
 			},
 			{
 				title: 'Edit field',
 				description:
 					'Users can edit field parameters, update crop labels, and reconfigure map boundaries using a visual map editor. This ensures that geospatial information is always accurate and actionable. Accurate geolocation enhances field-specific analytics and irrigation zoning precision.',
 				image: '/src/assets/images/usecases/smart-irrigation/smart-irrigation-3.webp',
-				imageAlt: 'Irrigation schedule configuration with time-based and threshold-based settings',
+				imageAlt: 'Edit field dialog with crop type, moisture thresholds, and the field boundary on a map',
 			},
 			{
 				title: 'SI Field 1 dashboard with sensor data and irrigation logs',
 				description:
 					'Displays real-time soil moisture readings from all sensors, average moisture levels, water consumption, alarms, and detailed irrigation task logs. Combining sensor data and water logs offers a complete view for effective irrigation planning and validation.',
 				image: '/src/assets/images/usecases/smart-irrigation/smart-irrigation-4.webp',
-				imageAlt: 'Water consumption analytics with per-zone and per-cycle usage data',
+				imageAlt:
+					'Dashboard of one wheat field with its irrigation schedule, moisture sensors, map, irrigation tasks, and moisture and consumption chart',
 			},
 			{
 				title: 'Add new sensor',
 				description:
 					'Quickly integrate a new sensor by assigning a name and label, seamlessly extending system coverage as your infrastructure grows. Easy sensor addition supports scalability and fast deployment across multiple zones.',
 				image: '/src/assets/images/usecases/smart-irrigation/smart-irrigation-5.webp',
-				imageAlt: 'Weather station data with temperature, humidity, wind, and rainfall readings',
+				imageAlt: 'Add moisture sensor dialog with sensor name and label',
 			},
 			{
 				title: 'Create irrigation schedule',
 				description:
 					'Users can define irrigation conditions such as start time, repetition, water volume, and stop rules (e.g., water volume or duration). The system then triggers irrigation commands automatically. Automating irrigation based on real thresholds reduces human error and conserves water.',
 				image: '/src/assets/images/usecases/smart-irrigation/smart-irrigation-6.webp',
-				imageAlt: 'Alarm center with system alerts, equipment status, and recommended actions',
+				imageAlt: 'Create irrigation schedule dialog with start date and time, stop condition, and repeat option',
 			},
 			{
 				title: 'Alarm monitoring panel',
 				description:
 					'This view aggregates all critical and warning-level alarms related to soil moisture and device health, helping users quickly react to anomalies. Centralized alarm management ensures prompt responses to avoid crop stress or system failures.',
 				image: '/src/assets/images/usecases/smart-irrigation/smart-irrigation-7.webp',
-				imageAlt: 'Valve and controller status dashboard with manual override controls',
+				imageAlt: 'Alarm list with critical low moisture alarms and low battery warnings',
 			},
 			{
 				title: 'SI Field 2 dashboard state',
 				description:
 					'Similar to the first field dashboard, this view provides detailed monitoring for another crop zone (corn), showcasing ThingsBoard’s multi-field, multi-crop support. Supporting multiple field dashboards promotes centralized yet granular monitoring for large-scale operations.',
 				image: '/src/assets/images/usecases/smart-irrigation/smart-irrigation-8.webp',
-				imageAlt: 'Historical irrigation performance report with efficiency metrics and trends',
+				imageAlt:
+					'Dashboard of one corn field with five major alarms, its irrigation schedule, moisture sensors, map, and irrigation tasks',
 			},
 		],
 		demoUrl:
@@ -153,36 +155,36 @@ export const data: UseCaseData = {
 				imageTitle: 'Precision agriculture',
 			},
 			{
-				title: 'Municipal parks & landscaping',
-				description:
-					'Solves the challenge of wide-area water efficiency by offering centralized dashboard control, alarm notifications, and device management for public green spaces.',
-				desktopImage: '/src/assets/images/usecases/smart-irrigation/greenhouse-1.svg',
-				imageAlt: 'Park',
-				imageTitle: 'Municipal parks & landscaping',
-			},
-			{
-				title: 'Agri-Tech research & experimental farms',
-				description:
-					'Meets the need for accurate environmental data collection and testing flexibility by enabling detailed telemetry tracking, custom rule chains, and rapid integration of new devices.',
-				desktopImage: '/src/assets/images/usecases/smart-irrigation/parks-1.svg',
-				imageAlt: 'Research farm',
-				imageTitle: 'Agri-Tech research & experimental farms',
-			},
-			{
 				title: 'Smart greenhouses',
 				description:
 					'Fulfills the demand for microclimate-based watering by supporting multi-zone sensor management and conditional scheduling, ensuring healthy plant growth with minimal manual intervention.',
-				desktopImage: '/src/assets/images/usecases/smart-irrigation/fields-1.svg',
+				desktopImage: '/src/assets/images/usecases/smart-irrigation/greenhouse-1.svg',
 				imageAlt: 'Greenhouse',
 				imageTitle: 'Smart greenhouses',
+			},
+			{
+				title: 'Municipal parks & landscaping',
+				description:
+					'Solves the challenge of wide-area water efficiency by offering centralized dashboard control, alarm notifications, and device management for public green spaces.',
+				desktopImage: '/src/assets/images/usecases/smart-irrigation/parks-1.svg',
+				imageAlt: 'Park',
+				imageTitle: 'Municipal parks & landscaping',
 			},
 			{
 				title: 'Golf courses & sports fields',
 				description:
 					'Addresses the requirement for uniform turf quality with zone-specific moisture monitoring, historical analytics, and rule-based irrigation triggers to maintain optimal soil conditions.',
-				desktopImage: '/src/assets/images/usecases/smart-irrigation/research-1.svg',
+				desktopImage: '/src/assets/images/usecases/smart-irrigation/fields-1.svg',
 				imageAlt: 'Golf course',
 				imageTitle: 'Golf courses & sports fields',
+			},
+			{
+				title: 'Agri-Tech research & experimental farms',
+				description:
+					'Meets the need for accurate environmental data collection and testing flexibility by enabling detailed telemetry tracking, custom rule chains, and rapid integration of new devices.',
+				desktopImage: '/src/assets/images/usecases/smart-irrigation/research-1.svg',
+				imageAlt: 'Research farm',
+				imageTitle: 'Agri-Tech research & experimental farms',
 			},
 		],
 	},

@@ -89,7 +89,7 @@ export const data: UseCaseData = {
 				description:
 					'This form guides users through adding a new sensor by entering its serial number and assigning a label. It’s the first step in onboarding a tank into the system. Simple onboarding flows are critical for scaling the monitoring system with minimal manual work or technical barriers.',
 				image: '/src/assets/images/usecases/tank-level-monitoring/tank-level-monitoring-2.webp',
-				imageAlt: 'Individual tank detail view with gauges and historical trend charts',
+				imageAlt: 'Add sensor dialog with serial number and sensor label',
 				imageTitle: 'Sensor add interface',
 			},
 			{
@@ -97,7 +97,7 @@ export const data: UseCaseData = {
 				description:
 					'This screen lets users configure threshold values for alarms based on remaining level, temperature, and battery status. Alarms are triggered when incoming data crosses defined boundaries. Such visual rule management helps organizations enforce control policies and reduce downtime through preventive alarms.',
 				image: '/src/assets/images/usecases/tank-level-monitoring/tank-level-monitoring-3.webp',
-				imageAlt: 'Alarm management panel with severity filters and escalation history',
+				imageAlt: 'Alarm rules dialog with limits for remaining level, temperature, and battery level',
 				imageTitle: 'Alarm rules configuration',
 			},
 			{
@@ -105,7 +105,7 @@ export const data: UseCaseData = {
 				description:
 					'This state allows users to edit key sensor details, including the serial number, custom label, tank assignment, and related metadata. It provides a clean, form-based interface to ensure sensor information stays accurate and organized across the system. Maintaining consistent sensor data is essential for reliable monitoring, especially in large-scale deployments with many connected devices.',
 				image: '/src/assets/images/usecases/tank-level-monitoring/tank-level-monitoring-4.webp',
-				imageAlt: 'Consumption analytics dashboard with usage patterns and trend comparisons',
+				imageAlt: 'Edit sensor dialog with the serial number and label of Tank 1133',
 				imageTitle: 'Edit sensor',
 			},
 			{
@@ -113,7 +113,8 @@ export const data: UseCaseData = {
 				description:
 					'This state provides a detailed view of an individual tank, displaying current fuel level with visual indicators, real-time telemetry, historical data logs, and refill or drain events. It also includes a list of recent alarms related to this tank, such as level drops or temperature spikes, with timestamps and statuses. Such granular visualization helps operators track tank behavior over time, identify abnormal patterns, and take preventive action before issues escalate.',
 				image: '/src/assets/images/usecases/tank-level-monitoring/tank-level-monitoring-5.webp',
-				imageAlt: 'Device management interface for tank sensor registration and configuration',
+				imageAlt:
+					'Tank 1289 dashboard with fuel level, temperature, battery, consumption log, and remaining fuel chart',
 				imageTitle: 'Tank details dashboard state',
 			},
 			{
@@ -121,7 +122,7 @@ export const data: UseCaseData = {
 				description:
 					'This state allows users to define the physical characteristics of a tank — including its shape (e.g., cylinder, capsule, or oval), dimensions, and total capacity — which are crucial for accurate volume calculation. Users can also configure how the sensor interprets level data based on the tank geometry and select the preferred measurement method (fill height or remaining space). Precise calibration of sensor readings to the real tank shape significantly improves measurement accuracy and ensures correct volume representation on dashboards.',
 				image: '/src/assets/images/usecases/tank-level-monitoring/tank-level-monitoring-6.webp',
-				imageAlt: 'Notification and reporting center with multi-channel alert configuration',
+				imageAlt: 'Edit sensor dialog with tank shape, measurement system, dimensions, and capacity',
 				imageTitle: 'Tank shape',
 			},
 		],

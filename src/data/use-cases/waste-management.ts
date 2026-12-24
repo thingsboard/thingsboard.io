@@ -109,8 +109,7 @@ export const data: UseCaseData = {
 					'Operators can define and adjust threshold values that trigger alarms — such as battery dropping below 30% or bin fill level exceeding 90%. These thresholds are fully configurable, allowing the system to adapt to evolving operational needs or seasonal waste patterns. This flexibility ensures timely maintenance, prevents overflow, and keeps devices functioning reliably, while the visual rule editor makes it easy to fine-tune alarm logic in just a few clicks.',
 				image: '/src/assets/images/usecases/waste-monitoring/waste-3.webp',
 				imageAlt: 'Alarm rule configuration for bin fullness and battery level',
-				imageTitle:
-					'Alarm configuration panel for setting fullness and battery thresholds with severity levels',
+				imageTitle: 'Alarm configuration panel for setting fullness and battery thresholds',
 			},
 			{
 				title: 'Sensor edit interface',

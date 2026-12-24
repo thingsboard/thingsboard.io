@@ -64,9 +64,9 @@ export const data: UseCaseData = {
 		],
 		schemeSrc: '/src/assets/schemas/environment-monitoring.svg',
 		schemeAlt:
-			'IoT solution architecture: devices connect via protocols and gateways to ThingsBoard for alarms, dashboards, notifications, and data lakes',
+			'IoT solution architecture: devices connect directly or through platform integrations to ThingsBoard for alarms, dashboards, notifications, and data lakes',
 		schemeCaption:
-			'IoT solution architecture: devices connect via protocols and gateways to ThingsBoard for processing, visualization, and automation',
+			'IoT solution architecture: devices connect directly or through platform integrations to ThingsBoard for processing, visualization, and automation',
 	},
 	dashboardStructure: {
 		title: 'Environmental monitoring dashboard',

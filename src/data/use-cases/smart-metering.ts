@@ -100,7 +100,7 @@ export const data: UseCaseData = {
 				description:
 					'The next layer shows a building layout and associated apartments. Energy and water data is displayed per apartment, alongside a localized alarm feed. By visualizing metrics at the building level, operators can pinpoint inefficiencies or leaks with precision.',
 				image: '/src/assets/images/usecases/smart-metering/smart-metering-3.webp',
-				imageAlt: 'Building A layout with apartment-level energy and water data',
+				imageAlt: 'Building A1 layout with apartment-level energy and water data',
 			},
 			{
 				title: 'Apartment A1-1 dashboard state',
@@ -114,7 +114,7 @@ export const data: UseCaseData = {
 				description:
 					'Similar structure with Building B1 and B2. Users can compare utility consumption across districts and buildings for better decision-making. Comparative visual data allows stakeholders to benchmark efficiency and replicate best practices across locations.',
 				image: '/src/assets/images/usecases/smart-metering/smart-metering-5.webp',
-				imageAlt: 'District B with cross-district utility consumption comparison',
+				imageAlt: 'District B dashboard with Buildings B1 and B2 on a map and their energy and water consumption',
 			},
 			{
 				title: 'Building B1 overview state',

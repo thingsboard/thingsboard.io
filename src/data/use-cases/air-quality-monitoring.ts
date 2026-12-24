@@ -30,7 +30,7 @@ export const data: UseCaseData = {
 		carouselImages: [
 			{
 				src: '/src/assets/images/usecases/air-quality/aiq-1.webp',
-				alt: 'Interactive AQI heatmap of Los Angeles on the ThingsBoard IoT Platform',
+				alt: 'Map of Los Angeles with AQI values at each sensor location on a ThingsBoard dashboard',
 				title: 'AQI map of Los Angeles monitored via ThingsBoard',
 				width: 1302,
 				height: 699,
@@ -90,39 +90,41 @@ export const data: UseCaseData = {
 				imageAlt: 'Individual station dashboard with pollutant readings and trend charts',
 			},
 			{
-				title: 'Dashboard list: access management ',
+				title: 'Dashboard list: access management',
 				description:
 					'Displays all available dashboards: public for general visibility and administrative for sensor configuration. Separation of access ensures operational control while maintaining public transparency.',
 				image: '/src/assets/images/usecases/air-quality/aiq-3.webp',
-				imageAlt: 'Historical air quality data charts with configurable time ranges',
+				imageAlt: 'Dashboard list with the administration and public air quality dashboards and their groups',
 			},
 			{
 				title: 'Admin dashboard: sensor status and map overview state',
 				description:
 					'The administrator panel shows sensor connectivity, battery status, last AQI readings, and geolocation. This enables rapid identification of sensor issues or local air quality anomalies.',
 				image: '/src/assets/images/usecases/air-quality/aiq-4.webp',
-				imageAlt: 'Air quality alarm management interface with threshold violations',
+				imageAlt:
+					'Admin dashboard with a sensor table, a low battery alarm, and sensor markers on a map of Los Angeles',
 			},
 			{
 				title: 'Sensor detail view state',
 				description:
 					'Shows real-time values for each pollutant, battery trend, historical connection status, and location on the map. It supports deep technical analysis and validation of specific sensor performance.',
 				image: '/src/assets/images/usecases/air-quality/aiq-5.webp',
-				imageAlt: 'Comparative view of multiple monitoring stations with side-by-side data',
+				imageAlt:
+					'Beverly Hills sensor details with pollutant readings, battery chart, connection history, and location map',
 			},
 			{
 				title: 'Add sensor interface',
 				description:
 					'Simple form for registering new sensors with ID, label, and coordinates. This supports fast expansion of the network without any development effort.',
 				image: '/src/assets/images/usecases/air-quality/aiq-6.webp',
-				imageAlt: 'Environmental parameters dashboard with weather and atmospheric data',
+				imageAlt: 'Add sensor dialog with fields for sensor ID, label, latitude, and longitude',
 			},
 			{
 				title: 'Alarm rule configuration',
 				description:
 					'Rule editor for triggering alarms based on battery level or lost connectivity. Enables proactive maintenance and ensures data reliability over time.',
 				image: '/src/assets/images/usecases/air-quality/aiq-7.webp',
-				imageAlt: 'Aggregated AQI trends and regulatory compliance reporting dashboard',
+				imageAlt: 'Alarm rules dialog with limits for battery level and lost connection',
 			},
 		],
 		demoUrl:

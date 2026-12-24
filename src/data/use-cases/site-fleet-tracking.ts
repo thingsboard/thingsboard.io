@@ -83,7 +83,8 @@ export const data: UseCaseData = {
 				description:
 					'Focused on Excavator A, this dashboard tracks its speed, fuel level, and operational alarms. The map shows the loading zone, while the sidebar lists alarms for low fuel and hydraulic pressure. Operators can easily monitor zone-specific performance and address machine-level issues in context.',
 				image: '/src/assets/images/usecases/fleet-tracking/zone-l1.webp',
-				imageAlt: 'Loading zone L1 dashboard with vehicle presence and cycle time tracking',
+				imageAlt:
+					'Loading zone L1 dashboard with Excavator A on the site map and its hydraulic pressure and fuel alarms',
 				imageTitle: 'Zone L1 – Loading Area',
 			},
 			{
@@ -91,7 +92,7 @@ export const data: UseCaseData = {
 				description:
 					'Displays Excavator B actively working in the unloading area, with its fuel level, speed, and a critical speed limit alarm. Alarms are logged instantly. This dashboard provides quick access to machine status and zone compliance — a key element for high-traffic unloading areas.',
 				image: '/src/assets/images/usecases/fleet-tracking/zone-u1.webp',
-				imageAlt: 'Unloading zone U1 dashboard with vehicle queue and duration tracking',
+				imageAlt: 'Unloading zone U1 dashboard with Excavator B on the site map and a speed limit alarm',
 				imageTitle: 'Zone U1 – Unloading Area',
 			},
 			{
@@ -99,8 +100,7 @@ export const data: UseCaseData = {
 				description:
 					'This screen shows Haul Truck B parked in a restricted zone with a critical overload alarm. The map provides immediate zone context, and the alarm panel flags violations in real time. This visual enforcement helps prevent unsafe operation or zone breaches.',
 				image: '/src/assets/images/usecases/fleet-tracking/zone-r1.webp',
-				imageAlt:
-					'Restricted zone R1 dashboard with unauthorized entry alerts and intrusion history',
+				imageAlt: 'Restricted zone R1 dashboard with Haul Truck B on the site map and a critical overload alarm',
 				imageTitle: 'Zone R1 – Restricted Area',
 			},
 			{
@@ -116,7 +116,7 @@ export const data: UseCaseData = {
 				description:
 					'Highlights repeated speed limit violations, fuel burn, and load data. The route history is shown with all zone transitions. This enables supervisors to analyze driver behavior, optimize travel paths, and reduce excess wear or unsafe driving.',
 				image: '/src/assets/images/usecases/fleet-tracking/haul-truck-a.webp',
-				imageAlt: 'Haul Truck A behavior dashboard with speed profiles and driving analytics',
+				imageAlt: 'Haul Truck A dashboard with fuel, speed, and load charts, route history, and speed limit alarms',
 				imageTitle: 'Haul Truck A – Behavior Dashboard',
 			},
 			{
@@ -124,7 +124,7 @@ export const data: UseCaseData = {
 				description:
 					'Shows a vehicle in a restricted zone with a 62,000 lb load and no movement. An active overload alarm is triggered. This dashboard is essential for spotting inefficient use of assets or safety violations that need immediate action.',
 				image: '/src/assets/images/usecases/fleet-tracking/haul-truck-b.webp',
-				imageAlt: 'Haul Truck B dashboard showing idle time tracking and overload detection',
+				imageAlt: 'Haul Truck B dashboard with zero speed, a 62,000 lb load, and a critical overload alarm',
 				imageTitle: 'Haul Truck B – Idle & Overload State',
 			},
 			{
@@ -132,7 +132,7 @@ export const data: UseCaseData = {
 				description:
 					'Monitors hydraulic pressure, movement, and fuel trends. Alarm logs indicate repeated pressure spikes. Used in tandem with maintenance schedules, this helps detect early signs of mechanical stress.',
 				image: '/src/assets/images/usecases/fleet-tracking/excavator-a.webp',
-				imageAlt: 'Excavator A performance dashboard with efficiency metrics and uptime analytics',
+				imageAlt: 'Excavator A dashboard with fuel, speed, and hydraulic pressure charts and repeated pressure alarms',
 				imageTitle: 'Excavator A – Performance Analysis',
 			},
 			{
@@ -140,7 +140,7 @@ export const data: UseCaseData = {
 				description:
 					'Vehicle is detected outside of the mine’s geofence, triggering a critical perimeter breach alarm. Combined with a low-fuel warning, the system prompts immediate resolution — reducing risk and ensuring operational boundaries are respected.',
 				image: '/src/assets/images/usecases/fleet-tracking/haul-truck-c.webp',
-				imageAlt: 'Haul Truck C dashboard with geofencing violation alerts and response tracking',
+				imageAlt: 'Haul Truck C dashboard with the truck outside the mine perimeter and two active alarms',
 				imageTitle: 'Haul Truck C – Out-of-Zone Alert',
 			},
 			{
@@ -166,7 +166,7 @@ export const data: UseCaseData = {
 				description:
 					'Track machines across loading, transport, and restricted zones using automated alarms and fuel analytics.',
 				desktopImage: '/src/assets/images/usecases/fleet-tracking/mining-1.svg',
-				imageAlt: 'Mining excavator',
+				imageAlt: 'Pickaxe and rock',
 				imageTitle: 'Mining & quarrying',
 			},
 			{
@@ -198,7 +198,7 @@ export const data: UseCaseData = {
 				description:
 					'Use geofencing to protect environmental boundaries and track equipment in remote forest sectors.',
 				desktopImage: '/src/assets/images/usecases/fleet-tracking/forest-1.svg',
-				imageAlt: 'Forestry equipment',
+				imageAlt: 'Trees and logs',
 				imageTitle: 'Forestry operations',
 			},
 		],

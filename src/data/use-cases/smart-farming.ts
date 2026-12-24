@@ -61,7 +61,7 @@ export const data: UseCaseData = {
 					'Displays a geographic map with locations, real-time stats (aeration, crop level, temperature, moisture), charts for crop level and temperature, and an alarm panel. Consolidates multiple data points for instant status tracking and efficient response.',
 				image: '/src/assets/images/usecases/smart-farming/smart-farming-1.webp',
 				imageAlt:
-					'Farm overview dashboard with field conditions and storage status on interactive map',
+					'Silo overview dashboard with a map of three silos, their readings, temperature and crop level charts, and alarms',
 				imageTitle: 'Overview dashboard state',
 			},
 			{
@@ -76,15 +76,15 @@ export const data: UseCaseData = {
 				title: 'Silo A state',
 				description:
 					'Features local map, moisture graph, crop level chart, temperature trends, and aeration control toggle. Focused monitoring supports precise diagnostics and device-level control.',
-				image: '/src/assets/images/usecases/smart-farming/smart-farming-3.webp',
-				imageAlt: 'Silo climate control dashboard with temperature and humidity monitoring',
+				image: '/src/assets/images/usecases/smart-farming/smart-farming-5.webp',
+				imageAlt: 'Silo A dashboard with moisture, crop level, and temperature charts and an aeration switch',
 				imageTitle: 'Silo A state',
 			},
 			{
 				title: 'Silo B state',
 				description:
 					'Similar layout, highlighting real-time moisture, crop level, indoor/outdoor temperature comparison. Enables insights into environmental conditions and ventilation efficiency.',
-				image: '/src/assets/images/usecases/smart-farming/smart-farming-4.webp',
+				image: '/src/assets/images/usecases/smart-farming/smart-farming-3.webp',
 				imageAlt: 'Silo B dashboard with moisture, crop level, and indoor and outdoor temperature',
 				imageTitle: 'Silo B state',
 			},
@@ -92,8 +92,8 @@ export const data: UseCaseData = {
 				title: 'Silo C state',
 				description:
 					'Displays readings from a silo with aeration turned off, helping to assess impact on crop conditions. Supports preventive maintenance and smarter control strategies.',
-				image: '/src/assets/images/usecases/smart-farming/smart-farming-5.webp',
-				imageAlt: 'Silo C dashboard with aeration turned off and its effect on crop conditions',
+				image: '/src/assets/images/usecases/smart-farming/smart-farming-4.webp',
+				imageAlt: 'Silo C dashboard with moisture, crop level, and temperature charts, and aeration turned off',
 				imageTitle: 'Silo C state',
 			},
 		],

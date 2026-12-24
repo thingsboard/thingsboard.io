@@ -32,7 +32,7 @@ export const data: UseCaseData = {
 			{
 				src: '/src/assets/images/usecases/scada-drilling-system/scada-drilling-overview-1.webp',
 				alt: 'Main state of SCADA drilling system dashboard',
-				title: 'Main mimic diagram: rig, pumps, mud tanks and flow',
+				title: 'Main mimic diagram: rig, pump, mud tanks and flow',
 				width: 1310,
 				height: 679,
 			},
@@ -134,18 +134,17 @@ export const data: UseCaseData = {
 				description:
 					'This interactive SCADA dashboard allows operators to monitor real-time drilling performance, equipment status, and environmental conditions. Users can track drill bit position, well pressure, mud flow, and mechanical tension, ensuring optimal drilling efficiency. The dashboard provides control options for key components such as the rotor, preventer, and drawworks, allowing operators to make adjustments directly from the interface. By analyzing real-time data on temperature, vibration, and gas cut levels, the system helps prevent equipment failures and operational risks, enhancing drilling safety and performance.',
 				image: '/src/assets/images/usecases/scada-drilling-system/drilling-data.webp',
-				imageAlt: 'Data monitoring SCADA dashboard with telemetry tables and trend charts',
-				imageTitle:
-					'Data monitoring view with real-time telemetry tables and historical trend analysis',
+				imageAlt:
+					'Data monitoring SCADA dashboard with live readings of the drill bit, preventer, rotor, drawwork, and drilling mud, and equipment controls',
+				imageTitle: 'Data monitoring view with real-time readings and equipment controls',
 			},
 			{
 				title: 'Drilling rig state',
 				description:
 					'Operators can oversee and control drilling rig operations, including rotary speed, hoisting speed, and pressure monitoring. The dashboard includes real-time graphs for load analysis and drilling progress, ensuring operational safety and efficiency.',
 				image: '/src/assets/images/usecases/scada-drilling-system/drilling-rig.webp',
-				imageAlt: 'Drilling rig SCADA dashboard with structural status indicators',
-				imageTitle:
-					'Drilling rig overview with real-time structural and mechanical status monitoring',
+				imageAlt: 'Drilling rig SCADA dashboard with hoist speed, pressure, rotary speed, and hook load',
+				imageTitle: 'Drilling rig overview with real-time mechanical readings',
 			},
 			{
 				title: 'Drawwork state',
@@ -153,7 +152,8 @@ export const data: UseCaseData = {
 					'This section focuses on hoisting and lowering the drill string. Operators can adjust the lifting speed and direction. The dashboard displays tension, vibration levels, position tracking, and inclination monitoring, providing full control over the drawwork system.',
 				image: '/src/assets/images/usecases/scada-drilling-system/drilling-drawwork.webp',
 				imageAlt: 'Drawwork SCADA dashboard with hoisting system parameters',
-				imageTitle: 'Drawwork monitoring dashboard showing drum speed, hook load, and brake status',
+				imageTitle:
+					'Drawwork monitoring dashboard showing tension, lifting speed, position, inclination, and vibration',
 			},
 			{
 				title: 'Preventer (BOP) state',
@@ -162,7 +162,7 @@ export const data: UseCaseData = {
 				image: '/src/assets/images/usecases/scada-drilling-system/drilling-preventer.webp',
 				imageAlt: 'BOP preventer SCADA dashboard with safety status indicators',
 				imageTitle:
-					'Blowout Preventer monitoring with accumulator pressure and ram status indicators',
+					'Blowout Preventer monitoring with well pressure, temperature, system leak, vibration, and flow rate',
 			},
 			{
 				title: 'Drill bit state',
@@ -170,15 +170,14 @@ export const data: UseCaseData = {
 					'This section tracks drilling speed, bit position, vibration, and temperature at the bottom of the well. Operators can assess the rate of penetration (ROP) and ensure that drilling conditions remain within optimal parameters.',
 				image: '/src/assets/images/usecases/scada-drilling-system/drilling-bit.webp',
 				imageAlt: 'Drill bit SCADA dashboard with performance metrics and trends',
-				imageTitle:
-					'Drill bit performance monitoring with weight on bit, torque, and rate of penetration',
+				imageTitle: 'Drill bit monitoring with well depth, vibration, and bottom-hole temperature',
 			},
 			{
 				title: 'Drilling mud state',
 				description:
 					'Operators can monitor and control drilling fluid properties, including flow rate, mud level, density, pressure, and temperature. The system provides real-time tracking of fluid circulation, ensuring proper lubrication and cooling of the drill bit.',
 				image: '/src/assets/images/usecases/scada-drilling-system/drilling-tank.webp',
-				imageAlt: 'Drilling mud SCADA dashboard with pump pressure and tank levels',
+				imageAlt: 'Drilling mud SCADA dashboard with tank levels, flow rate, density, temperature, and pressure',
 				imageTitle:
 					'Drilling mud system monitoring with circulation parameters and tank level indicators',
 			},
@@ -187,9 +186,8 @@ export const data: UseCaseData = {
 				description:
 					'This dashboard section logs real-time alerts and system warnings, enabling operators to identify and respond to critical issues such as equipment failures, abnormal pressure readings, or unexpected temperature.',
 				image: '/src/assets/images/usecases/scada-drilling-system/drilling-alarms.webp',
-				imageAlt: 'Drilling system alarms dashboard with severity categories and timeline',
-				imageTitle:
-					'Centralized alarm management with severity-based categorization and event timeline',
+				imageAlt: 'Drilling system alarm list with time, severity, originator, type, and status',
+				imageTitle: 'Centralized alarm list with the severity, type, and status of each alarm',
 			},
 			{
 				title: 'Modbus gateway & device connectivity',
@@ -197,8 +195,7 @@ export const data: UseCaseData = {
 					'This section provides an overview of all connected devices, showing their status, protocol (Modbus), and data communication. Operators can configure connections, monitor device health, and troubleshoot errors in real-time.',
 				image: '/src/assets/images/usecases/scada-drilling-system/drilling-gateway.webp',
 				imageAlt: 'Modbus gateway dashboard showing device connectivity and communication status',
-				imageTitle:
-					'IoT Gateway monitoring with Modbus device connectivity status and data throughput',
+				imageTitle: 'IoT Gateway monitoring with the connection status of each Modbus device',
 			},
 		],
 		demoUrl:

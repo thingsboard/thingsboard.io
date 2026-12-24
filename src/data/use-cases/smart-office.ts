@@ -33,7 +33,7 @@ export const data: UseCaseData = {
 				src: '/src/assets/images/usecases/smart-office/smart-office-1-v2.webp',
 				alt: 'HVAC switch, temperature and power chart, device list, and floor plan with sensor locations',
 				title:
-					'HVAC system dashboard: includes temperature control knob, power chart, connected devices, and interactive floor plan in ThingsBoard',
+					'HVAC system dashboard: includes temperature control, power chart, connected devices, and interactive floor plan in ThingsBoard',
 				width: 2048,
 				height: 951,
 			},
@@ -97,7 +97,7 @@ export const data: UseCaseData = {
 				imageAlt:
 					'HVAC switch, temperature and power chart, device list, and floor plan with sensor locations',
 				imageTitle:
-					'HVAC system dashboard: includes temperature control knob, power chart, connected devices, and interactive floor plan in ThingsBoard',
+					'HVAC system dashboard: includes temperature control, power chart, connected devices, and interactive floor plan in ThingsBoard',
 			},
 			{
 				title: 'Energy meter state',

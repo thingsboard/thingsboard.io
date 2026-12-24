@@ -107,7 +107,8 @@ export const data: UseCaseData = {
 				description:
 					'This screen provides a global view of all supermarket locations on the map, where each store is marked with a color-coded status icon indicating Normal, Major, or Critical state, and the right-side panel lists all supermarkets with their addresses and current operational status.',
 				image: '/src/assets/images/usecases/smart-retail/smart-retail-1.webp',
-				imageAlt: 'Provider overview dashboard with customer locations and device statistics',
+				imageAlt:
+					'Map of San Francisco with three supermarkets in critical state, the supermarket list, and the alarm table',
 				imageTitle: 'Supermarket map overview state',
 			},
 			{
@@ -115,7 +116,7 @@ export const data: UseCaseData = {
 				description:
 					'This dashboard shows Supermarket S1 on the map with its address and current state. The side panel lists its devices with their statuses and all critical and major alarms of the last 7 days. Open the store details to see the floor plan with the real-time positions and statuses of sensors.',
 				image: '/src/assets/images/usecases/smart-retail/smart-retail-2.webp',
-				imageAlt: 'Supermarket floor plan with sensor placements and real-time data overlay',
+				imageAlt: 'Supermarket S1 selected on the map, with its device list and alarm table',
 				imageTitle: 'Supermarket S1 devices and alarms state',
 			},
 			{
@@ -123,7 +124,7 @@ export const data: UseCaseData = {
 				description:
 					'This state focuses on a specific motion sensor in a restricted area, showing its recent movement detection timeline, current critical state, battery level, and alarm log for security monitoring and maintenance control.',
 				image: '/src/assets/images/usecases/smart-retail/smart-retail-3.webp',
-				imageAlt: 'Device monitoring panel with real-time readings and alarm configuration',
+				imageAlt: 'Supermarket S1 floor plan with the selected motion sensor, its movement chart, and its alarms',
 				imageTitle: 'Supermarket S1: motion sensor detail state',
 			},
 			{
@@ -131,7 +132,8 @@ export const data: UseCaseData = {
 				description:
 					'This view shows Supermarket S2 on the map and lists its devices: a door sensor, a freezer, a chiller, and a smart shelf. The dashboard alerts users about a broken door (critical) and a temperature breach in the chiller (major).',
 				image: '/src/assets/images/usecases/smart-retail/smart-retail-4.webp',
-				imageAlt: 'Temperature monitoring dashboard for retail refrigeration units',
+				imageAlt:
+					'Supermarket S2 selected on the map, with its device list and alarms for the door sensor and the chiller',
 				imageTitle: 'Supermarket S2 devices and alarms state',
 			},
 			{
@@ -139,7 +141,7 @@ export const data: UseCaseData = {
 				description:
 					'This dashboard monitors the freezer labeled "Meat" in Supermarket S2, displaying the 7-day temperature history, current temperature status in the normal range, and confirming that no alarms were raised during the observed period.',
 				image: '/src/assets/images/usecases/smart-retail/smart-retail-5.webp',
-				imageAlt: 'Energy consumption analytics dashboard with usage trends and breakdowns',
+				imageAlt: 'Supermarket S2 floor plan with the Meat freezer selected and its seven-day temperature chart',
 				imageTitle: 'Supermarket S2: freezer temperature monitoring state',
 			},
 			{
@@ -147,7 +149,8 @@ export const data: UseCaseData = {
 				description:
 					'This state shows Supermarket S3 on the map and lists its devices with their types and statuses, including a door sensor in critical state and a freezer and a chiller in major state, and offers quick insights into recent alarms.',
 				image: '/src/assets/images/usecases/smart-retail/smart-retail-6.webp',
-				imageAlt: 'Alarm management panel with severity indicators and acknowledgment controls',
+				imageAlt:
+					'Supermarket S3 selected on the map, with its device list and alarms for the door sensor, the freezer, and the chiller',
 				imageTitle: 'Supermarket S3 devices and alarms state',
 			},
 			{
@@ -156,7 +159,7 @@ export const data: UseCaseData = {
 					'This dashboard visualizes temperature telemetry from the "Milk" chiller in Supermarket S3, where temperature exceeded the major limit of 10°C, resulting in an active unacknowledged high temperature alarm with full context available in the alarm log.',
 				image: '/src/assets/images/usecases/smart-retail/smart-retail-7.webp',
 				imageAlt:
-					'Device provisioning interface with configuration and customer assignment options',
+					'Supermarket S3 floor plan with the Milk chiller selected, its temperature chart, and a high temperature alarm',
 				imageTitle: 'Supermarket S3: chiller analytics state',
 			},
 		],
@@ -191,7 +194,7 @@ export const data: UseCaseData = {
 				description:
 					'The platform helps logistics operators maintain precise environmental conditions, monitor access points, and comply with food safety standards across their storage facilities.',
 				desktopImage: '/src/assets/images/usecases/smart-retail/logistics-1.svg',
-				imageAlt: 'Warehouse',
+				imageAlt: 'Truck with boxes',
 				imageTitle: 'Logistics and cold chain warehouses',
 			},
 			{
