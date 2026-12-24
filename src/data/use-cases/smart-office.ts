@@ -92,7 +92,7 @@ export const data: UseCaseData = {
 			{
 				title: 'Smart office overview state',
 				description:
-					'This state provides a general overview of all connected devices, displaying the status of the HVAC system, current temperature, energy consumption, and active alarms. It also includes a 3D office floor plan indicating the locations of the Energy Meter, Smart Sensor, HVAC, and Water Meter.',
+					'This state provides a general overview of all connected devices, displaying the status of the HVAC system, current temperature, energy consumption, and active alarms. It also includes an office floor plan indicating the locations of the Energy Meter, Smart Sensor, HVAC, and Water Meter.',
 				image: '/src/assets/images/usecases/smart-office/smart-office-1-v2.webp',
 				imageAlt:
 					'HVAC switch, temperature and power chart, device list, and floor plan with sensor locations',

@@ -74,7 +74,7 @@ export const data: UseCaseData = {
 	dashboardStructure: {
 		title: 'Tank level monitoring dashboard',
 		subtitle:
-			'Each panel shows data from one tank or a group of tanks. You can drill down from the map to a single tank and filter by fuel type or region.',
+			'Each panel shows data from one tank or a group of tanks. You can drill down from the map to a single tank and filter tanks by alarm type.',
 		panels: [
 			{
 				title: 'Interactive map and tank status overview state',
@@ -119,7 +119,7 @@ export const data: UseCaseData = {
 			{
 				title: 'Tank shape',
 				description:
-					'This state allows users to define the physical characteristics of a tank — including its shape (e.g., cylindrical, rectangular), dimensions, and total capacity — which are crucial for accurate volume calculation. Users can also configure how the sensor interprets level data based on the tank geometry and select the preferred measurement method (e.g., linear, step-based). Precise calibration of sensor readings to the real tank shape significantly improves measurement accuracy and ensures correct volume representation on dashboards.',
+					'This state allows users to define the physical characteristics of a tank — including its shape (e.g., cylinder, capsule, or oval), dimensions, and total capacity — which are crucial for accurate volume calculation. Users can also configure how the sensor interprets level data based on the tank geometry and select the preferred measurement method (fill height or remaining space). Precise calibration of sensor readings to the real tank shape significantly improves measurement accuracy and ensures correct volume representation on dashboards.',
 				image: '/src/assets/images/usecases/tank-level-monitoring/tank-level-monitoring-6.webp',
 				imageAlt: 'Notification and reporting center with multi-channel alert configuration',
 				imageTitle: 'Tank shape',
@@ -238,7 +238,7 @@ export const data: UseCaseData = {
 					id: 'can-i-get-low-level-or',
 					question: 'Can I get low-level or overflow alerts?',
 					answer:
-						'<p>Yes. You configure <a href="/docs/pe/user-guide/rule-engine/">alarm rules</a> for each tank, and notifications go out by email, SMS, Slack, Microsoft Teams, or the ThingsBoard mobile app.</p>',
+						'<p>Yes. You configure <a href="/docs/pe/user-guide/alarm-rules/">alarm rules</a> for each tank, and notifications go out by email, SMS, Slack, Microsoft Teams, or the ThingsBoard mobile app.</p>',
 				},
 				{
 					id: 'is-there-a-ready-made-widget',

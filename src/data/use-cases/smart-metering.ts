@@ -20,7 +20,7 @@ export const data: UseCaseData = {
 			'Smart metering gives utilities and property managers accurate consumption data without manual readings. ThingsBoard collects electricity and water readings from smart meters, aggregates them by apartment, building, and district, and shows each customer their own usage.',
 		longText: [
 			'The live demo follows how utilities organize their data: districts contain buildings, buildings contain apartments, and each level has its own dashboard. Operators see the whole network, and an apartment-level dashboard can be shared with the resident.',
-			'The rule engine stores readings, raises alarms on abnormal consumption, and forwards data to billing and other systems.',
+			'The rule engine stores readings and forwards data to billing and other systems, while alarm rules raise alarms on abnormal consumption.',
 		],
 		demoUrl:
 			'https://thingsboard.cloud/dashboard/4a4f5380-cc87-11f1-adf1-29dbfc808686?publicId=7aa99e80-8acd-11ef-a59e-a9c993dbec14',
@@ -96,7 +96,7 @@ export const data: UseCaseData = {
 				imageAlt: 'District A buildings with utility metrics and alarm table',
 			},
 			{
-				title: 'Building A dashboard state',
+				title: 'Building A1 dashboard state',
 				description:
 					'The next layer shows a building layout and associated apartments. Energy and water data is displayed per apartment, alongside a localized alarm feed. By visualizing metrics at the building level, operators can pinpoint inefficiencies or leaks with precision.',
 				image: '/src/assets/images/usecases/smart-metering/smart-metering-3.webp',
@@ -119,7 +119,7 @@ export const data: UseCaseData = {
 			{
 				title: 'Building B1 overview state',
 				description:
-					'Displays apartment-level data for energy and water use. No alarms present, suggesting normal operation. Alarm - free dashboards confirm system stability and simplify routine checks.',
+					'Displays apartment-level data for energy and water use. No alarms present, suggesting normal operation. Alarm-free dashboards confirm system stability and simplify routine checks.',
 				image: '/src/assets/images/usecases/smart-metering/smart-metering-6.webp',
 				imageAlt: 'Building B1 apartment-level energy and water data',
 			},
@@ -192,7 +192,7 @@ export const data: UseCaseData = {
 				title: 'District, building, and apartment hierarchy',
 				description:
 					'Aggregate meter data by district, building, and apartment, and give each customer access to their own consumption only.',
-				href: '/docs/pe/user-guide/digital-twins/entities/',
+				href: '/docs/pe/concepts/multi-tenancy/',
 				linkText: 'Learn more about multi-tenancy',
 			},
 			{
@@ -264,7 +264,7 @@ export const data: UseCaseData = {
 					id: 'can-customers-see-their-own-consumption',
 					question: 'Can customers see their own consumption?',
 					answer:
-						'<p>Yes. Each customer gets access only to their own meters and dashboards, so a utility can share data with residents or tenants without exposing anyone else’s. See how <a href="/docs/pe/user-guide/digital-twins/entities/">customers and access</a> work.</p>',
+						'<p>Yes. Each customer gets access only to their own meters and dashboards, so a utility can share data with residents or tenants without exposing anyone else’s. See how <a href="/docs/pe/user-guide/customers/">customers and access</a> work.</p>',
 				},
 			],
 		},

@@ -16,10 +16,10 @@ export const data: UseCaseData = {
 	},
 	about: {
 		shortText:
-			'As cities grow and sustainability standards tighten, waste collection has to become more efficient and data-driven. Fixed collection schedules and manual checks often lead to overflows, wasted trips, and high operating costs. ThingsBoard gives you real-time monitoring, automation, and route planning for waste operations.',
+			'As cities grow and sustainability standards tighten, waste collection has to become more efficient and data-driven. Fixed collection schedules and manual checks often lead to overflows, wasted trips, and high operating costs. ThingsBoard gives you real-time monitoring, automation, and the bin data you need to plan collection routes.',
 		longText: [
 			'ThingsBoard IoT platform transforms waste collection logistics for cities, campuses, and enterprises by enabling real-time monitoring through sensor-equipped bins. As these sensors transmit live data on fill levels, battery status, and connectivity, ThingsBoard processes the telemetry instantly, allowing operators to reduce unnecessary pickups, lower emissions, and respond proactively to service needs. With its flexible device integration, rule-based automation, and customizable dashboards, ThingsBoard empowers waste management teams to deploy quickly, scale easily, and make smarter decisions based on actionable insights.',
-			'Bin sensors connect directly over MQTT, HTTP, or CoAP, or from a LoRaWAN or NB-IoT network. The rule engine processes events and raises alarms, and the multi-tenant setup lets city departments and private contractors work in one system, each with access to their own bins.',
+			'Bin sensors connect directly over MQTT, HTTP, or CoAP, or from a LoRaWAN or NB-IoT network. The rule engine processes events, alarm rules raise alarms, and the multi-tenant setup lets city departments and private contractors work in one system, each with access to their own bins.',
 		],
 		demoUrl:
 			'https://thingsboard.cloud/dashboard/7814f8a0-8fa9-11ef-baa8-4521077809fd?publicId=7aa99e80-8acd-11ef-a59e-a9c993dbec14',
@@ -71,7 +71,7 @@ export const data: UseCaseData = {
 		shortText:
 			'In the ThingsBoard-powered <a href="/iot-hub/solution-templates/waste-monitoring/">waste management solution</a>, sensors in bins report fill levels and battery status in real time. They connect directly over MQTT, HTTP, or CoAP or from LoRaWAN and NB-IoT networks, and legacy systems and non-IP sensors connect through the IoT Gateway and platform integrations.',
 		longText: [
-			'Once the data reaches the platform, it is processed and stored in a time-series database. Rule Engine chains trigger alarms based on predefined conditions such as low battery or bins nearing capacity. Finally, this structured information is presented on interactive dashboards, allowing operators to make timely decisions and optimize collection routes. All of this can be managed in a multi-tenant environment, enabling smart city operators, private contractors, and utility providers to co-manage waste operations securely.',
+			'Once the data reaches the platform, it is processed and stored in a time-series database. Alarm rules trigger alarms based on predefined conditions such as low battery or bins nearing capacity. Finally, this structured information is presented on interactive dashboards, allowing operators to make timely decisions and optimize collection routes. All of this can be managed in a multi-tenant environment, enabling smart city operators, private contractors, and utility providers to co-manage waste operations securely.',
 		],
 		schemeSrc: '/src/assets/schemas/use-case.svg',
 		schemeAlt:
@@ -215,7 +215,7 @@ export const data: UseCaseData = {
 				color: 'blue',
 				title: 'Shared by cities and contractors',
 				description: 'Give municipalities, campuses, and collection contractors separate access to their own bins.',
-				href: '/docs/pe/user-guide/digital-twins/entities/',
+				href: '/docs/pe/concepts/multi-tenancy/',
 				linkText: 'Learn more about multi-tenancy',
 			},
 		],
@@ -241,7 +241,7 @@ export const data: UseCaseData = {
 					id: 'who-can-access-the-data',
 					question: 'Who can access the data?',
 					answer:
-						'<p>Each organization gets its own access. A city, a campus, and a collection contractor can work in one system and see only their own bins. See how <a href="/docs/pe/user-guide/digital-twins/entities/">customers and access</a> work.</p>',
+						'<p>Each organization gets its own access. A city, a campus, and a collection contractor can work in one system and see only their own bins. See how <a href="/docs/pe/user-guide/customers/">customers and access</a> work.</p>',
 				},
 			],
 		},

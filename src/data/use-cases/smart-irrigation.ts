@@ -63,7 +63,7 @@ export const data: UseCaseData = {
 		shortText:
 			'In the <a href="/iot-hub/solution-templates/smart-irrigation/">smart irrigation solution template</a>, soil moisture sensors and water meters in each field zone collect moisture, temperature, and water flow. They send data directly over MQTT, HTTP, or CoAP, or from a LoRaWAN or NB-IoT network.',
 		longText: [
-			'ThingsBoard’s rule engine processes, stores, and visualizes the data. When a threshold is crossed, for example low soil moisture, the platform can start irrigation or notify staff.',
+			'ThingsBoard stores the data, processes it in the rule engine, and shows it on dashboards. When a threshold is crossed, for example, low soil moisture, the platform can start irrigation or notify staff.',
 			'With flexible device provisioning, edge processing, and a multi-tenant architecture, ThingsBoard scales seamlessly from small farms to enterprise operations, supporting both manual oversight and fully automated control.',
 		],
 		schemeSrc: '/src/assets/schemas/use-case.svg',
@@ -220,7 +220,7 @@ export const data: UseCaseData = {
 				color: 'blue',
 				title: 'From one farm to many sites',
 				description: 'Manage farms, parks, and greenhouses as separate customers in one tenant.',
-				href: '/docs/pe/user-guide/digital-twins/entities/',
+				href: '/docs/pe/concepts/multi-tenancy/',
 				linkText: 'Learn more about multi-tenancy',
 			},
 		],
@@ -241,13 +241,13 @@ export const data: UseCaseData = {
 					id: 'can-i-schedule-irrigation',
 					question: 'Can I schedule irrigation?',
 					answer:
-						'<p>Yes. The demo lets you create irrigation schedules for each field alongside automatic, moisture-based control.</p>',
+						'<p>Yes. The <a href="/iot-hub/solution-templates/smart-irrigation/">solution template</a> lets you create irrigation schedules for each field alongside automatic, moisture-based control.</p>',
 				},
 				{
 					id: 'which-sensors-and-valves-can-i',
 					question: 'Which sensors and valves can I connect?',
 					answer:
-						'<p>Soil moisture sensors, water meters, and valve controllers connect directly over MQTT, HTTP, or CoAP, or from a LoRaWAN or NB-IoT network for remote fields. <a href="/case-studies/seymour-ag-instruments/">Seymour Ag Instruments</a> uses ThingsBoard this way and cut irrigation water by 40%. For storage and greenhouses, see <a href="/use-cases/smart-farming/">smart farming</a>.</p>',
+						'<p>Soil moisture sensors, water meters, and valve controllers connect directly over MQTT, HTTP, or CoAP, or from a LoRaWAN or NB-IoT network for remote fields. <a href="/case-studies/seymour-ag-instruments/">Seymour Ag Instruments</a> connects its soil probes and irrigation controllers to ThingsBoard and helps growers use 20–40% less irrigation water. For storage and greenhouses, see <a href="/use-cases/smart-farming/">smart farming</a>.</p>',
 				},
 			],
 		},

@@ -19,7 +19,7 @@ export const data: UseCaseData = {
 			'IoT energy monitoring shows where energy goes in your buildings, floor by floor and meter by meter. ThingsBoard collects voltage, current, frequency, and consumption from smart and Modbus meters, alerts your team to anomalies, and turns the data into reports that help you cut costs.',
 		longText: [
 			'<strong>What an energy monitoring system tracks.</strong> At the meter level, voltage, current, frequency, and consumption. At the building level, totals per floor or area, peaks, and trends over time. The live demo shows a three-floor building with a meter on each floor.',
-			'For generation and storage, see <a href="/use-cases/scada-energy-management/">SCADA energy management</a>. Energy meter maker <a href="/case-studies/circutor/">Circutor</a> and <a href="/case-studies/energroup/">EnerGroup</a> build their energy products on ThingsBoard.',
+			'For generation and storage, see <a href="/use-cases/scada-energy-management/">SCADA energy management</a>. Energy meter maker <a href="/case-studies/circutor/">Circutor</a> and <a href="/case-studies/energroup/">EnerGroup</a> run their energy platforms on ThingsBoard.',
 		],
 		demoUrl:
 			'https://thingsboard.cloud/dashboard/d6a89f80-cc6e-11f1-8752-fd5e7804cfb4?publicId=7aa99e80-8acd-11ef-a59e-a9c993dbec14',
@@ -95,7 +95,7 @@ export const data: UseCaseData = {
 			{
 				title: 'Smart energy state',
 				description:
-					'This unified dashboard provides a comprehensive real-time view of voltage, amperage, frequency, and energy consumption across all three floors. Operators can monitor Smart Meters A, B, and C, analyze, compare performance, and detect anomalies instantly. Alarm widgets notify users about critical events like low or high voltage, while interactive charts and tables offer full control and insight — all from a single interface.',
+					'This unified dashboard provides a comprehensive real-time view of voltage, amperage, power, and energy consumption across all three floors. Operators can monitor Smart Meters A, B, and C, analyze, compare performance, and detect anomalies instantly. Alarm widgets notify users about critical events like low or high voltage, while interactive charts and tables offer full control and insight — all from a single interface.',
 				image: '/src/assets/images/usecases/smart-energy/smart-energy-1.webp',
 				imageAlt: 'ThingsBoard dashboard in light theme showing energy data from smart meters',
 				imageTitle:
@@ -114,7 +114,7 @@ export const data: UseCaseData = {
 			{
 				title: 'Smart Meter B — 2nd Floor state',
 				description:
-					'Live voltage, frequency, amperage, and consumption for the second floor, with a weekly consumption graph. No alarms are active, so this view shows normal operation.',
+					'Live voltage, frequency, amperage, and consumption for the second floor, with a weekly consumption graph. No alarms are active at the moment.',
 				image: '/src/assets/images/usecases/smart-energy/smart-energy-4.webp',
 				imageAlt:
 					'Smart Meter B dashboard on the 2nd floor with energy data and real-time frequency',
@@ -219,7 +219,7 @@ export const data: UseCaseData = {
 				title: 'Anomaly alerts and energy KPIs',
 				description:
 					'Catch voltage anomalies with alarm rules and calculate indicators such as energy per unit produced.',
-				href: '/docs/pe/user-guide/rule-engine/',
+				href: '/docs/pe/concepts/data-processing/',
 				linkText: 'Learn more about data processing',
 			},
 			{

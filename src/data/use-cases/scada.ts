@@ -347,7 +347,7 @@ export const data: UseCaseData = {
 					id: 'can-your-team-build-a-scada',
 					question: 'Can your team build a SCADA system for our plant?',
 					answer:
-						'<p>Yes. Our team develops SCADA dashboards and equipment integrations for specific processes. <a href="/case-studies/crai/">CRAI</a>, for example, uses ThingsBoard for remote control and data acquisition. Tell us about your equipment through the <a href="/contact-us/?subject=Custom+Development+Service">contact form</a>.</p>',
+						'<p>Yes. Our team develops SCADA dashboards and equipment integrations for specific processes. Automation companies also build their own systems on ThingsBoard: <a href="/case-studies/crai/">CRAI</a>, for example, uses it for remote control and data acquisition. Tell us about your equipment through the <a href="/contact-us/?subject=Custom+Development+Service">contact form</a>.</p>',
 				},
 			],
 		},

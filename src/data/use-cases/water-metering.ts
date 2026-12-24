@@ -251,7 +251,7 @@ export const data: UseCaseData = {
 				title: 'Multi-customer water utilities',
 				description:
 					'Manage many customers, meters, and buildings in one tenant, with separate access for every customer.',
-				href: '/docs/pe/user-guide/digital-twins/entities/',
+				href: '/docs/pe/concepts/multi-tenancy/',
 				linkText: 'Learn more about multi-tenancy',
 			},
 		],

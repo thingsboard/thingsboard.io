@@ -16,7 +16,7 @@ export const data: UseCaseData = {
 	},
 	about: {
 		shortText:
-			'IoT fleet tracking shows where every vehicle and machine is, what it is doing, and how much fuel it burns. This live demo tracks excavators and haul trucks at a clay mine: loading, unloading, and restricted zones, alerts when a truck leaves its zone, and fuel and idle-time analysis for each machine.',
+			'IoT fleet tracking shows where every vehicle and machine is, what it is doing, and how much fuel it burns. This live demo tracks excavators and haul trucks at a clay mine: loading, unloading, and restricted zones, alerts when a truck leaves the site, and fuel and speed analysis for each machine.',
 		longText: [
 			'The same setup fits construction sites, quarries, material yards, and forestry operations. Geofencing runs in calculated fields, so you configure zones and alarms without writing code.',
 			'<a href="/case-studies/awake/">Awake</a> uses ThingsBoard to manage its rental fleet, including geofencing and multi-channel alerts.',
@@ -72,7 +72,7 @@ export const data: UseCaseData = {
 			{
 				title: 'Main Overview Dashboard',
 				description:
-					'This dashboard displays a full satellite map of the mine with real-time overlays for each vehicle. Vehicles are color-coded by type and zone, while the right panel shows a live machine list with fuel status and operational state. KPIs summarize daily consumption, number of vehicles in each zone, and triggered alarms. It enables full operational awareness at a glance.',
+					'This dashboard displays a full satellite map of the mine with real-time overlays for each vehicle. Vehicles are color-coded by zone, while the right panel shows a live machine list with fuel status and operational state. KPIs summarize daily fuel consumption and the number of vehicles in each zone, and a table lists triggered alarms. It enables full operational awareness at a glance.',
 				image: '/src/assets/images/usecases/fleet-tracking/site-fleet-tracking-1.webp',
 				imageAlt:
 					'Main fleet tracking dashboard with vehicle positions and geofencing zones on interactive map',
@@ -81,7 +81,7 @@ export const data: UseCaseData = {
 			{
 				title: 'Zone L1 – Loading Area',
 				description:
-					'Focused on Excavator A, this dashboard tracks its speed, fuel level, and operational alarms. The map zooms into the loading zone, while the sidebar lists alarms for low fuel and hydraulic pressure. Operators can easily monitor zone-specific performance and address machine-level issues in context.',
+					'Focused on Excavator A, this dashboard tracks its speed, fuel level, and operational alarms. The map shows the loading zone, while the sidebar lists alarms for low fuel and hydraulic pressure. Operators can easily monitor zone-specific performance and address machine-level issues in context.',
 				image: '/src/assets/images/usecases/fleet-tracking/zone-l1.webp',
 				imageAlt: 'Loading zone L1 dashboard with vehicle presence and cycle time tracking',
 				imageTitle: 'Zone L1 – Loading Area',
@@ -89,7 +89,7 @@ export const data: UseCaseData = {
 			{
 				title: 'Zone U1 – Unloading Area',
 				description:
-					'Displays Excavator B actively working in the unloading area with fuel and minor speed violations. Alarms are logged instantly. This dashboard provides quick access to machine status and zone compliance — a key element for high-traffic unloading areas.',
+					'Displays Excavator B actively working in the unloading area, with its fuel level, speed, and a critical speed limit alarm. Alarms are logged instantly. This dashboard provides quick access to machine status and zone compliance — a key element for high-traffic unloading areas.',
 				image: '/src/assets/images/usecases/fleet-tracking/zone-u1.webp',
 				imageAlt: 'Unloading zone U1 dashboard with vehicle queue and duration tracking',
 				imageTitle: 'Zone U1 – Unloading Area',
@@ -97,7 +97,7 @@ export const data: UseCaseData = {
 			{
 				title: 'Zone R1 – Restricted Area',
 				description:
-					'This screen shows Haul Truck B parked in a restricted zone, triggering a critical overload alarm. The map provides immediate zone context, and the alarm panel flags violations in real time. This visual enforcement helps prevent unsafe operation or zone breaches.',
+					'This screen shows Haul Truck B parked in a restricted zone with a critical overload alarm. The map provides immediate zone context, and the alarm panel flags violations in real time. This visual enforcement helps prevent unsafe operation or zone breaches.',
 				image: '/src/assets/images/usecases/fleet-tracking/zone-r1.webp',
 				imageAlt:
 					'Restricted zone R1 dashboard with unauthorized entry alerts and intrusion history',
@@ -122,7 +122,7 @@ export const data: UseCaseData = {
 			{
 				title: 'Haul Truck B – Idle & Overload State',
 				description:
-					'Shows a vehicle in a restricted zone with 28-ton load and no movement. An active overload alarm is triggered. This dashboard is essential for spotting inefficient use of assets or safety violations that need immediate action.',
+					'Shows a vehicle in a restricted zone with a 62,000 lb load and no movement. An active overload alarm is triggered. This dashboard is essential for spotting inefficient use of assets or safety violations that need immediate action.',
 				image: '/src/assets/images/usecases/fleet-tracking/haul-truck-b.webp',
 				imageAlt: 'Haul Truck B dashboard showing idle time tracking and overload detection',
 				imageTitle: 'Haul Truck B – Idle & Overload State',
@@ -146,7 +146,7 @@ export const data: UseCaseData = {
 			{
 				title: 'Calculated Fields Panel',
 				description:
-					'The admin interface shows all backend logic built through calculated fields — fuel formulas, geofence status, speed over limits, etc. Everything is visual, editable, and instantly applied to the data model — zero Rule Chains required. This low-code logic layer drastically reduces setup complexity and speeds up scaling across fleets.',
+					'The admin interface shows all backend logic built through calculated fields — fuel formulas, geofence status, machine counters, etc. Everything is visual, editable, and instantly applied to the data model — zero Rule Chains required. This low-code logic layer drastically reduces setup complexity and speeds up scaling across fleets.',
 				image: '/src/assets/images/usecases/fleet-tracking/calc-fields.webp',
 				imageAlt: 'Calculated fields configuration panel showing zone detection and fleet logic',
 				imageTitle: 'Calculated Fields Panel',
@@ -220,8 +220,8 @@ export const data: UseCaseData = {
 				title: 'Geofencing without code',
 				description:
 					'Detect zone entry and exit with geofencing calculated fields, and alert dispatchers through alarm rules.',
-				href: '/docs/pe/user-guide/rule-engine/',
-				linkText: 'Learn more about data processing',
+				href: '/docs/pe/user-guide/calculated-fields/geofencing/',
+				linkText: 'Learn more about geofencing',
 			},
 			{
 				icon: 'tabler:plug-connected',
@@ -264,7 +264,7 @@ export const data: UseCaseData = {
 					id: 'can-i-set-geofences-and-get',
 					question: 'Can I set geofences and get alerts when a vehicle leaves a zone?',
 					answer:
-						'<p>Yes. You draw zones on the map, and geofencing calculated fields detect when a vehicle enters or leaves them. <a href="/docs/pe/user-guide/rule-engine/">Alarm rules</a> then notify the right people.</p>',
+						'<p>Yes. You draw zones on the map, and geofencing calculated fields detect when a vehicle enters or leaves them. <a href="/docs/pe/user-guide/alarm-rules/">Alarm rules</a> then raise an alarm, and <a href="/docs/pe/user-guide/notifications/">notifications</a> reach the right people.</p>',
 				},
 				{
 					id: 'which-vehicles-and-machines-can-i',

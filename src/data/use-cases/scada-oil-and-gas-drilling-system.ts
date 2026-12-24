@@ -17,7 +17,7 @@ export const data: UseCaseData = {
 	},
 	about: {
 		shortText:
-			'Oil and gas SCADA in ThingsBoard brings drilling rig data into one live view: drawworks, mud pumps, blowout preventer, and drill bit, each with its own state and alarms. Operators monitor the whole rig and control equipment from the same dashboard.',
+			'Oil and gas SCADA in ThingsBoard brings drilling rig data into one live view: drawworks, drilling mud, blowout preventer, and drill bit, each with its own state and alarms. Operators monitor the whole rig and control equipment from the same dashboard.',
 		longText: [
 			'ThingsBoard collects data from PLCs and RTUs on the rig, shows the whole drilling process on one SCADA dashboard, and sends commands back to the equipment.',
 			'The <a href="/iot-hub/solution-templates/scada-drilling-system/">drilling management system template</a> includes a Modbus emulator, so you can run it before connecting real equipment. More examples: the <a href="/use-cases/scada/">SCADA dashboard demo</a> and <a href="/use-cases/scada-energy-management/">energy management</a>.',
@@ -150,7 +150,7 @@ export const data: UseCaseData = {
 			{
 				title: 'Drawwork state',
 				description:
-					'This section focuses on hoisting and lowering the drill string. Operators can adjust the lifting speed, direction, and tension. The dashboard displays vibration levels, position tracking, and inclination monitoring, providing full control over the drawwork system.',
+					'This section focuses on hoisting and lowering the drill string. Operators can adjust the lifting speed and direction. The dashboard displays tension, vibration levels, position tracking, and inclination monitoring, providing full control over the drawwork system.',
 				image: '/src/assets/images/usecases/scada-drilling-system/drilling-drawwork.webp',
 				imageAlt: 'Drawwork SCADA dashboard with hoisting system parameters',
 				imageTitle: 'Drawwork monitoring dashboard showing drum speed, hook load, and brake status',
@@ -258,7 +258,8 @@ export const data: UseCaseData = {
 				icon: 'tabler:chart-bar',
 				color: 'red',
 				title: 'Drilling rig SCADA',
-				description: 'Monitor drawworks, mud pumps, the blowout preventer, and the drill bit on one SCADA dashboard.',
+				description:
+					'Monitor drawworks, drilling mud, the blowout preventer, and the drill bit on one SCADA dashboard.',
 				href: '/iot-hub/solution-templates/scada-drilling-system/',
 				linkText: 'See the drilling system template',
 			},
@@ -318,7 +319,7 @@ export const data: UseCaseData = {
 					id: 'can-i-run-the-system-before',
 					question: 'Can I run the system before connecting real equipment?',
 					answer:
-						'<p>Yes. The <a href="/iot-hub/solution-templates/scada-drilling-system/">SCADA Oil & Gas drilling system template</a> includes a Modbus emulator, so the dashboard works with simulated rig data from the start.</p>',
+						'<p>Yes. The <a href="/iot-hub/solution-templates/scada-drilling-system/">SCADA Oil & Gas drilling system template</a> includes a Modbus emulator. Start it in Docker, and the dashboard works with simulated rig data.</p>',
 				},
 			],
 		},

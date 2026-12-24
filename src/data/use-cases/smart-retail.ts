@@ -111,28 +111,28 @@ export const data: UseCaseData = {
 				imageTitle: 'Supermarket map overview state',
 			},
 			{
-				title: 'Supermarket S1 layout and devices state',
+				title: 'Supermarket S1 devices and alarms state',
 				description:
-					'This dashboard displays the detailed layout of Supermarket S1 with real-time positions and statuses of sensors, while highlighting all critical and major alarms directly on the floor plan, and also provides access to the device list and full alarm history.',
+					'This dashboard shows Supermarket S1 on the map with its address and current state. The side panel lists its devices with their statuses and all critical and major alarms of the last 7 days. Open the store details to see the floor plan with the real-time positions and statuses of sensors.',
 				image: '/src/assets/images/usecases/smart-retail/smart-retail-2.webp',
 				imageAlt: 'Supermarket floor plan with sensor placements and real-time data overlay',
-				imageTitle: 'Supermarket S1 layout and devices state',
+				imageTitle: 'Supermarket S1 devices and alarms state',
 			},
 			{
 				title: 'Supermarket S1: motion sensor detail state',
 				description:
-					'This state focuses on a specific motion sensor in a restricted area, showing its recent movement detection timeline, current critical state, battery level history, and alarm log for security monitoring and maintenance control.',
+					'This state focuses on a specific motion sensor in a restricted area, showing its recent movement detection timeline, current critical state, battery level, and alarm log for security monitoring and maintenance control.',
 				image: '/src/assets/images/usecases/smart-retail/smart-retail-3.webp',
 				imageAlt: 'Device monitoring panel with real-time readings and alarm configuration',
 				imageTitle: 'Supermarket S1: motion sensor detail state',
 			},
 			{
-				title: 'Supermarket S2 layout and devices state',
+				title: 'Supermarket S2 devices and alarms state',
 				description:
-					'This view shows the layout of Supermarket S2 where several sensors such as door, chiller, freezer, and smart shelves are displayed, and the dashboard alarms users about critical issues including broken doors and temperature breaches.',
+					'This view shows Supermarket S2 on the map and lists its devices: a door sensor, a freezer, a chiller, and a smart shelf. The dashboard alerts users about a broken door (critical) and a temperature breach in the chiller (major).',
 				image: '/src/assets/images/usecases/smart-retail/smart-retail-4.webp',
 				imageAlt: 'Temperature monitoring dashboard for retail refrigeration units',
-				imageTitle: 'Supermarket S2 layout and devices state',
+				imageTitle: 'Supermarket S2 devices and alarms state',
 			},
 			{
 				title: 'Supermarket S2: freezer temperature monitoring state',
@@ -143,17 +143,17 @@ export const data: UseCaseData = {
 				imageTitle: 'Supermarket S2: freezer temperature monitoring state',
 			},
 			{
-				title: 'Supermarket S3 layout and devices state',
+				title: 'Supermarket S3 devices and alarms state',
 				description:
-					'This state presents the plan of Supermarket S3, showing active devices including a critically malfunctioning door sensor and chiller, along with their types and statuses, and offers quick insights into recent critical alarms.',
+					'This state shows Supermarket S3 on the map and lists its devices with their types and statuses, including a door sensor in critical state and a freezer and a chiller in major state, and offers quick insights into recent alarms.',
 				image: '/src/assets/images/usecases/smart-retail/smart-retail-6.webp',
 				imageAlt: 'Alarm management panel with severity indicators and acknowledgment controls',
-				imageTitle: 'Supermarket S3 layout and devices state',
+				imageTitle: 'Supermarket S3 devices and alarms state',
 			},
 			{
 				title: 'Supermarket S3: chiller analytics state',
 				description:
-					'This dashboard visualizes temperature telemetry from the "Milk" chiller in Supermarket S3, where temperature exceeded the critical limit of 15°C, resulting in an active unacknowledged high temperature alarm with full context available in the alarm log.',
+					'This dashboard visualizes temperature telemetry from the "Milk" chiller in Supermarket S3, where temperature exceeded the major limit of 10°C, resulting in an active unacknowledged high temperature alarm with full context available in the alarm log.',
 				image: '/src/assets/images/usecases/smart-retail/smart-retail-7.webp',
 				imageAlt:
 					'Device provisioning interface with configuration and customer assignment options',
@@ -236,8 +236,8 @@ export const data: UseCaseData = {
 				color: 'blue',
 				title: 'Multi-customer retail chains',
 				description:
-					'Provision stores and customers in bulk, and give each chain or franchise access to its own stores only.',
-				href: '/docs/pe/user-guide/digital-twins/entities/',
+					'Provision stores and devices in bulk, and give each chain or franchise access to its own stores only.',
+				href: '/docs/pe/concepts/multi-tenancy/',
 				linkText: 'Learn more about multi-tenancy',
 			},
 			{
@@ -272,19 +272,19 @@ export const data: UseCaseData = {
 					id: 'can-thingsboard-spot-unusual-temperature-patterns',
 					question: 'Can ThingsBoard spot unusual temperature patterns, not just threshold breaches?',
 					answer:
-						'<p>Alarm rules handle thresholds and durations. For pattern-based anomaly detection, for example a defrost cycle that runs longer than usual, use <a href="/products/trendz/">Trendz Analytics</a>. It adds anomaly detection and forecasting on top of ThingsBoard data.</p>',
+						'<p>Alarm rules handle thresholds and durations. For pattern-based anomaly detection, for example, a defrost cycle that runs longer than usual, use <a href="/products/trendz/">Trendz Analytics</a>. It adds anomaly detection and forecasting on top of ThingsBoard data.</p>',
 				},
 				{
 					id: 'can-i-see-all-my-stores',
 					question: 'Can I see all my stores on one map?',
 					answer:
-						'<p>Yes. The demo starts with a map of all supermarkets. Click a store to see its floor plan and devices, then a device to see its history.</p>',
+						'<p>Yes. The demo starts with a map of all supermarkets. Click a store to see its devices and alarms, open the store details for its floor plan, then click a device to see its history.</p>',
 				},
 				{
 					id: 'which-store-devices-can-i-connect',
 					question: 'Which store devices can I connect?',
 					answer:
-						'<p>Motion sensors, temperature probes, smoke detectors, door sensors, and refrigeration controllers. They connect directly over MQTT, HTTP, or CoAP, through the ThingsBoard IoT Gateway, or from a LoRaWAN network. For storage and transport, see the <a href="/iot-hub/solution-templates/cold-chain/">Cold chain solution template</a>. Details are in the <a href="/docs/pe/user-guide/connectivity-guide/">connectivity guide</a>.</p>',
+						'<p>Motion sensors, temperature probes, smoke detectors, door sensors, and refrigeration controllers. They connect directly over MQTT, HTTP, or CoAP, through the ThingsBoard IoT Gateway, or from a LoRaWAN network. For goods in transit, see the <a href="/iot-hub/solution-templates/cold-chain/">Cold chain solution template</a>. Details are in the <a href="/docs/pe/user-guide/connectivity-guide/">connectivity guide</a>.</p>',
 				},
 				{
 					id: 'does-it-work-for-large-retail',
