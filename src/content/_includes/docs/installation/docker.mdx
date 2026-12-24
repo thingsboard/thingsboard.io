@@ -3,82 +3,11 @@ import { Aside, Code, Steps } from '@astrojs/starlight/components';
 import Tabs from '@components/Tabs.astro';
 import TabItem from '@components/TabItem.astro';
 import { PE_FULL_VER, TRENDZ_VER } from '~/data/versions';
+import { inMemoryYaml } from '@data/docker-compose';
 import { Products } from '~/models/site.models';
 import DocSection from '~/components/DocSection.astro';
 import QueueIntro from '@includes/docs/installation/queue-intro.mdx';
 import TsPartitioningNote from '@includes/docs/installation/ts-partitioning-note.mdx';
-
-export const inMemoryYaml = `services:
-  postgres:
-    restart: always
-    image: "postgres:18"
-    ports:
-      - "5432"
-    environment:
-      POSTGRES_DB: thingsboard
-      POSTGRES_PASSWORD: postgres
-    volumes:
-      - postgres-data:/var/lib/postgresql
-    healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U postgres -d thingsboard"]
-      interval: 10s
-      timeout: 5s
-      retries: 5
-      start_period: 10s
-  thingsboard:
-    restart: always
-    image: "thingsboard/tb-node:${PE_FULL_VER}"
-    ports:
-      - "8080:8080"
-      - "1883:1883"
-      - "8883:8883"
-      - "9090:9090"
-      - "7070:7070"
-      - "5683-5688:5683-5688/udp"
-    logging:
-      driver: "json-file"
-      options:
-        max-size: "100m"
-        max-file: "10"
-    environment:
-      TB_SERVICE_ID: tb-node
-      # TB_LICENSE_SECRET: PUT_YOUR_LICENSE_SECRET_HERE
-      TB_LICENSE_INSTANCE_DATA_FILE: /data/license.data
-      REPORTS_SERVER_ENDPOINT_URL: http://tb-web-report:8383
-      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/thingsboard
-      SPRING_DATASOURCE_PASSWORD: postgres
-      # Pre-configured for optional Trendz Analytics integration
-      DEFAULT_TRENDZ_URL: http://trendz:8888
-      DEFAULT_TB_URL: http://thingsboard:8080
-    volumes:
-      - license-data:/data
-    depends_on:
-      postgres:
-        condition: service_healthy
-  tb-web-report:
-    restart: always
-    image: "thingsboard/tb-web-report:${PE_FULL_VER}"
-    ports:
-      - "8383"
-    depends_on:
-      - thingsboard
-    environment:
-      HTTP_BIND_ADDRESS: 0.0.0.0
-      HTTP_BIND_PORT: 8383
-      LOGGER_LEVEL: info
-      LOG_FOLDER: logs
-      LOGGER_FILENAME: tb-web-report-%DATE%.log
-      DOCKER_MODE: true
-      DEFAULT_PAGE_NAVIGATION_TIMEOUT: 120000
-      DASHBOARD_IDLE_WAIT_TIME: 3000
-      USE_NEW_PAGE_FOR_REPORT: true
-volumes:
-  postgres-data:
-    name: tb-postgres-data
-    driver: local
-  license-data:
-    name: tb-license-data
-    driver: local`;
 
 export const kafkaYaml = `services:
   postgres:
@@ -278,7 +207,7 @@ export const trendzYaml = `services:
       TB_API_URL: http://thingsboard:8080
       SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/trendz
       SPRING_DATASOURCE_USERNAME: postgres
-      SPRING_DATASOURCE_PASSWORD: postgres
+      SPRING_DATASOURCE_PASSWORD: \${TB_POSTGRES_PASSWORD:-postgres}
       SCRIPT_ENGINE_DOCKER_PROVIDER_URL: trendz-python-executor:8181
       SCRIPT_ENGINE_TIMEOUT: 30000
     volumes:
@@ -318,6 +247,68 @@ volumes:
 {props.section === 'intro' && (
   <p>This guide covers a single-node ThingsBoard installation using Docker Compose on {props.platform === 'windows' ? 'Windows' : 'Linux or macOS'}. By the end, you will have a licensed, activated ThingsBoard instance — free, no credit card required — with a system administrator account and, optionally, a demo tenant, running on your machine. For cluster setup, see <DocLink product={props.product} path="installation/docker-compose-setup" target="_blank">Cluster Setup with Docker Compose</DocLink>.</p>
 )}
+
+<DocSection id="quick-install" current={props.section}>
+
+The installer starts ThingsBoard, PostgreSQL, and the reporting component on this computer, without the manual steps below.
+
+{props.platform === 'windows' ? (
+  <Code code="irm https://thingsboard.io/install.ps1 | iex" lang="powershell" title="PowerShell" />
+) : (
+  <Code code="curl -fsSL https://thingsboard.io/install | bash" lang="bash" />
+)}
+
+The installer:
+
+1. Checks for Docker. If it is missing, the script offers to install it where that is possible, and otherwise links to the Docker instructions.
+2. Asks three questions, where **Enter** keeps the suggested answer:
+   - **Who should be able to reach ThingsBoard:** With **Only this computer**, the web UI and the device ports are open on `localhost` only. With **Other computers and devices in the network**, they are open on all network interfaces, over plain HTTP.
+   - **Port of the web interface:** 8080 by default.
+   - **Port for remote integrations:** 9090 by default.
+3. Downloads the images, prepares the database, and starts ThingsBoard.
+4. Prints the address of the web interface. If only this computer can reach it, the script also opens it in the browser where that is possible.
+
+{props.platform === 'windows' && (
+  <p>If the script installs Docker Desktop, restart Windows afterwards, start Docker Desktop, and run the command again.</p>
+)}
+
+After the start, open the address that the script prints, then [activate your instance](#step-4-license-and-activate-your-instance) and [create the administrator account](#step-5-create-your-administrator-account). If other computers can reach the address, do it right away: until the account exists, anyone who opens the address can create it.
+
+To answer some questions in advance, pass options. With {props.platform === 'windows' ? <code>-Yes</code> : <code>--yes</code>}, the script asks nothing: it uses the options and the defaults, and agrees to install Docker if needed. {props.platform === 'windows' ? <code>-Help</code> : <code>--help</code>} lists all options.
+
+{props.platform === 'windows' ? (
+  <Code code="& ([scriptblock]::Create((irm https://thingsboard.io/install.ps1))) -Expose network -Port 9000" lang="powershell" title="PowerShell" />
+) : (
+  <Code code="curl -fsSL https://thingsboard.io/install | bash -s -- --expose network --port 9000" lang="bash" />
+)}
+
+{props.platform !== 'windows' && (
+  <p>On CentOS and RHEL, the Cockpit web console often uses port 9090, which ThingsBoard needs for remote integrations. In that case, the script suggests another port.</p>
+)}
+
+To manage ThingsBoard afterwards, go to the installation folder with `cd ~/thingsboard` and run:
+
+| Command | What it does |
+|---|---|
+| `docker compose ps` | Shows the state of the containers |
+| `docker compose logs -f` | Follows the logs |
+| `docker compose stop` | Stops ThingsBoard |
+| `docker compose up -d` | Starts it again |
+| `docker compose down` | Removes the containers and keeps your data |
+
+{props.platform !== 'windows' && (
+  <p>On Linux, add <code>sudo</code> before <code>docker</code> if your user is not in the <code>docker</code> group.</p>
+)}
+
+Run the install command again to change the settings or to update ThingsBoard to a newer version within the same release family. Your data and the settings in `.env` stay unless you change them, but the script rewrites `docker-compose.yml`. Put your own changes into `docker-compose.override.yml`. The Trendz commands below use `-f`, so if you have this file, add `-f docker-compose.override.yml` to them.
+
+<Aside type="note">
+The installer keeps its files in the `thingsboard` folder of your home directory and creates its own database. It does not take over an installation made with the manual steps. To read the script before you run it, open {props.platform === 'windows' ? <a href="/install.ps1" target="_blank">install.ps1</a> : <a href="/install.sh" target="_blank">install.sh</a>}.
+</Aside>
+
+To set up everything yourself, or to use Kafka, follow the manual steps.
+
+</DocSection>
 
 <DocSection id="prerequisites" current={props.section}>
 
