@@ -57,7 +57,7 @@ export const DISTRIBUTORS: Distributor[] = [
 		regions: ["Asia"],
 		countries: ["China"],
 		email: "service@augesmart.com",
-		website: "augesmart.com",
+		website: "www.augesmart.com",
 	},
 	{
 		name: "Basari Muhendislik",
@@ -78,7 +78,7 @@ export const DISTRIBUTORS: Distributor[] = [
 		regions: ["Asia"],
 		countries: ["India"],
 		email: "inquiry@bhavamish.com",
-		website: "bhavamish.com",
+		website: "",
 	},
 	{
 		name: "Capgemini Engineering",
@@ -141,7 +141,7 @@ export const DISTRIBUTORS: Distributor[] = [
 		regions: ["Asia"],
 		countries: ["Malaysia"],
 		email: "sales@deltaglobal.com.my",
-		website: "deltaglobal.com.my",
+		website: "",
 	},
 	{
 		name: "DEPS",
@@ -156,13 +156,6 @@ export const DISTRIBUTORS: Distributor[] = [
 		countries: ["Mauritius"],
 		email: "johan@digitaltwin.mu",
 		website: "digitaltwin.mu",
-	},
-	{
-		name: "Digitory LLC",
-		regions: ["Africa"],
-		countries: ["Morocco"],
-		email: "yelgoutbi@digitory.ma",
-		website: "digitory.ma",
 	},
 	{
 		name: "Dimalog OY LTD",
@@ -267,7 +260,7 @@ export const DISTRIBUTORS: Distributor[] = [
 		regions: ["Asia"],
 		countries: ["India"],
 		email: "connect@ibotcontrols.com",
-		website: "ibotcontrols.com",
+		website: "iamibot.com",
 	},
 	{
 		name: "IBT Systems",
@@ -337,7 +330,7 @@ export const DISTRIBUTORS: Distributor[] = [
 		regions: ["Asia"],
 		countries: ["Japan"],
 		email: "",
-		website: "macnica.co.jp",
+		website: "www.macnica.co.jp",
 	},
 	{
 		name: "Master Chips",
@@ -386,7 +379,7 @@ export const DISTRIBUTORS: Distributor[] = [
 		regions: ["Europe"],
 		countries: ["Italy"],
 		email: "roberto.pozzoli@omnicon.it",
-		website: "omnicon.it",
+		website: "www.omnicon.it",
 	},
 	{
 		name: "OneData",
@@ -554,7 +547,7 @@ export const DISTRIBUTORS: Distributor[] = [
 		regions: ["Asia"],
 		countries: ["India"],
 		email: "contact@techyugadi.com",
-		website: "techyugadi.com ",
+		website: "",
 	},
 	{
 		name: "Techno Pynė",
@@ -687,7 +680,7 @@ export const DISTRIBUTORS: Distributor[] = [
 		regions: ["North America","South America"],
 		countries: ["Anguilla","Antigua and Barbuda","Argentina","Aruba","Barbados","Belize","Bolivia","Brazil","British Virgin Islands","Canada","Caribbean Netherlands","Cayman Islands","Chile","Colombia","Costa Rica","Cuba","Curaçao","Dominica","Dominican Republic","Ecuador","El Salvador","Falkland Islands (Islas Malvinas)","French Guiana","Greenland","Grenada","Guadeloupe","Guatemala","Guyana","Haiti","Honduras","Jamaica","Martinique","Mexico","Montserrat","Nicaragua","Panama","Paraguay","Peru","Puerto Rico","Saint Barthélemy","Saint Kitts and Nevis","Saint Lucia","Saint Martin","Saint Pierre and Miquelon","Saint Vincent and the Grenadines","Sint Maarten","Suriname","The Bahamas","Trinidad and Tobago","Turks and Caicos Islands","U.S. Virgin Islands","United States of America","United States Minor Outlying Islands","Uruguay","Venezuela"],
 		email: "ingrid.gomez@tkmecloud.com",
-		website: "tkmecloud.io",
+		website: "tkmecloud.com",
 	},
 	{
 		name: "Teknei",
