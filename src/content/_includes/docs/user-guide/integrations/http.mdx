@@ -82,11 +82,11 @@ The uplink converter reads the HTTP request body and maps it to ThingsBoard enti
 
        // Reject messages without a valid device name.
        if (deviceName == null) {
-           raiseError("Device name is missing. Provide deviceName in the payload.");
+           raiseError("Device name is missing. Send deviceName in the payload, or change this converter to read the device name from another payload field.");
        }
 
-       // var customerName = 'Customer C';
-       // var groupName = 'thermostat devices';
+       // var customerName = data.customer; // e.g. "Customer C"
+       // var groupName = data.building; // e.g. "Building 1"
 
        // use assetName and assetType instead of deviceName and deviceType
        // to automatically create assets instead of devices.
@@ -100,8 +100,25 @@ The uplink converter reads the HTTP request body and maps it to ThingsBoard enti
        var timestamp = -1;
        if (data.ts != null) {
            timestamp = data.ts;
+       } else if (data.timestamp instanceof Number) {
+           // Unix milliseconds
+           timestamp = data.timestamp.longValue();
        } else if (data.timestamp != null) {
-           timestamp = new Date(data.timestamp).getTime();
+           var timestampText = data.timestamp.toString();
+           if (timestampText.matches("[A-Za-z]{3}, .*")) {
+               // RFC 1123, for example "Tue, 13 Oct 2026 12:00:00 GMT"
+               timestampText = new Date(timestampText).toISOString();
+           }
+           // JavaScript reads only milliseconds: keep exactly 3 fraction digits.
+           var iso = timestampText.replaceFirst("\\.(\\d+)", ".$100").replaceFirst("\\.(\\d{3})\\d*", ".$1");
+           // A short offset such as "+02" becomes "+02:00".
+           if (iso.matches(".*T.*[+-]\\d{2}")) {
+               iso = iso + ":00";
+           }
+           timestamp = Date.parse(iso);
+           if (timestamp == -1) {
+               raiseError("Cannot parse timestamp '" + data.timestamp + "'. Send it as ISO 8601, for example 2026-12-22T10:00:00.123Z, or send ts in Unix milliseconds.");
+           }
        }
        if (timestamp == -1) {
            timestamp = Date.now();
@@ -180,11 +197,11 @@ The uplink converter reads the HTTP request body and maps it to ThingsBoard enti
 
        // Reject messages without a valid device name.
        if (deviceName == null) {
-           throw new Error('Device name is missing. Provide deviceName in the payload.');
+           throw new Error('Device name is missing. Send deviceName in the payload, or change this converter to read the device name from another payload field.');
        }
 
-       // var customerName = 'Customer C';
-       // var groupName = 'thermostat devices';
+       // var customerName = data.customer; // e.g. "Customer C"
+       // var groupName = data.building; // e.g. "Building 1"
 
        // use assetName and assetType instead of deviceName and deviceType
        // to automatically create assets instead of devices.
@@ -198,8 +215,20 @@ The uplink converter reads the HTTP request body and maps it to ThingsBoard enti
        var timestamp = -1;
        if (data.ts != null) {
            timestamp = data.ts;
-       } else if (data.timestamp != null) {
+       } else if (typeof data.timestamp === 'number') {
+           // Unix milliseconds
            timestamp = new Date(data.timestamp).getTime();
+       } else if (data.timestamp != null) {
+           // JavaScript reads only milliseconds: keep exactly 3 fraction digits.
+           var iso = String(data.timestamp).replace(/\.(\d+)/, function (m, f) { return '.' + (f + '00').substring(0, 3); });
+           // A short offset such as "+02" becomes "+02:00".
+           if (/T.*[+-]\d{2}$/.test(iso)) {
+               iso = iso + ':00';
+           }
+           timestamp = new Date(iso).getTime();
+           if (isNaN(timestamp)) {
+               throw new Error("Cannot parse timestamp '" + data.timestamp + "'. Send it as ISO 8601, for example 2026-12-22T10:00:00.123Z, or send ts in Unix milliseconds.");
+           }
        }
        if (timestamp == -1) {
            timestamp = Date.now();
@@ -277,6 +306,12 @@ The uplink converter reads the HTTP request body and maps it to ThingsBoard enti
    </Tabs>
 
    The template stores the keys listed in `attributeKeyList` (by default, `serialNumber`) as attributes and every other payload field, except `deviceName`, `deviceType`, `ts`, and `timestamp`, as telemetry. To store other keys as attributes, add them to `attributeKeyList`. If `deviceName` is missing or empty, the decoder throws an error and the message is not processed. If `deviceType` is missing or empty, it is set to `default`.
+
+   The message time comes from `ts` (Unix milliseconds) or, if `ts` is missing, from `timestamp` (Unix milliseconds, or an ISO 8601 string such as `2026-12-22T10:00:00.123Z`). If neither is present, the decoder uses the current time. If `timestamp` can't be parsed, the decoder throws an error and the message is not processed. In an ISO 8601 string, include a time zone offset, for example `Z` or `+02:00`: TBEL and JavaScript read a time without one differently.
+
+   Keys in the <DocLink product={props.product} path="user-guide/integrations/uplink-data-converter/#update-only-keys-list" target="_blank">Update only keys list</DocLink> (under **Advanced decoding parameters**) are saved only when their value changes.
+
+   To assign new devices to a customer or an entity group, uncomment `customerName` or `groupName` in both places in the template. For the output format, see <DocLink product={props.product} path="user-guide/integrations/uplink-data-converter/#decoder-output" target="_blank">Decoder output</DocLink>.
 6. Click **Test decoder function** and check the result (see **[Test the Decoder](#test-the-decoder)**).
 7. Click **Add**.
 </Steps>
@@ -392,7 +427,7 @@ Send a request to the endpoint, then confirm that ThingsBoard decoded it and cre
 Replace `$YOUR_HTTP_ENDPOINT_URL` with the HTTP endpoint URL and run:
 
 ```bash
-curl -v -X POST -d '{"deviceName":"Thermometer A","deviceType":"thermostat","temperature":33}' $YOUR_HTTP_ENDPOINT_URL -H "Content-Type:application/json"
+curl -v -X POST -d '{"deviceName":"Thermometer A","deviceType":"thermostat","serialNumber":"SN-001","temperature":33}' $YOUR_HTTP_ENDPOINT_URL -H "Content-Type:application/json"
 ```
 
 The endpoint returns `204` by default, or `200` if **Replace response status from 'No-Content' to 'OK'** is on. HTTP/2 responses (for example, from ThingsBoard Cloud) show only the code (`HTTP/2 204`). HTTP/1.1 responses add the reason phrase (`HTTP/1.1 204 No Content`).
@@ -401,7 +436,7 @@ The endpoint returns `204` by default, or `200` if **Replace response status fro
 
 - **Integration events** — go to **Integrations &#8702; Integrations**, open the integration, and click the **Events** tab. The uplink appears with status **OK**.
 - **Converter events** — open `HTTP Uplink Converter` in **Integrations &#8702; Data converters** and click the **Events** tab. **In** shows the received body, **Out** shows the decoded result, and **Metadata** shows the request headers and integration name.
-- **Device** — go to **Devices & assets &#8702; Devices**. The integration has created **Thermometer A**. Open it and confirm `temperature = 33` on the **Latest telemetry** tab.
+- **Device** — go to **Devices & assets &#8702; Devices**. The integration has created **Thermometer A**. Open it and confirm `temperature = 33` on the **Latest telemetry** tab and `serialNumber = SN-001` on the **Attributes** tab, with **Client attributes** selected.
 
 ## Secure the Endpoint with Header Filters
 
@@ -425,7 +460,7 @@ Anyone who knows the endpoint URL can send data to it. A header filter rejects e
 
 ```bash
 curl -v -X POST \
-  -d '{"deviceName":"Thermometer A","deviceType":"thermostat","temperature":33,"model":"SN-001"}' \
+  -d '{"deviceName":"Thermometer A","deviceType":"thermostat","serialNumber":"SN-001","temperature":33}' \
   $YOUR_HTTP_ENDPOINT_URL \
   -H "Content-Type: application/json" \
   -H "Authorization: Bearer my-secret-token"
@@ -881,7 +916,7 @@ return result;
 | `403 Forbidden` | Header filters are on and a required header is missing or has the wrong value. | Match the request headers to the **Headers filter** settings. |
 | `404 Not Found` | Wrong integration key in the URL. | Copy the **HTTP endpoint URL** from the integration again. |
 | `500 Internal Server Error` | Processing failed after decoding. | Check the integration's **Events** tab for the error. |
-| Device not created | `deviceName` is empty or undefined. | Check **Out** in the converter events. Make sure the field exists in the payload. |
+| Device not created | `deviceName` is empty or undefined. | Check **Error** and **Out** in the converter events. Make sure the field exists in the payload. |
 | Telemetry not saved | The decoder returns `{}`, `[]`, or empty `values`. | Make sure `values` holds at least one key. |
 | Wrong timestamp | The device sends `ts` in seconds. | Convert it: `ts: data.ts * 1000`. |
 | Downlink not received | No uplink has been sent since the downlink was queued, or the uplink maps to another device. | Send an uplink for the same device name. Check the Root Rule Chain wiring. |
