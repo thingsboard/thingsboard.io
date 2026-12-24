@@ -152,6 +152,8 @@ export function wireChatLauncher(launcher: HTMLButtonElement, status: HTMLElemen
 		if (state === open) return;
 		open = state;
 		launcher.setAttribute('aria-expanded', String(state));
+		// Read by the styles of the launcher and the cookie card.
+		document.documentElement.toggleAttribute('data-chat-open', state);
 		// Closed by its own header button, the window leaves focus nowhere: back to the launcher.
 		if (!state && document.activeElement?.closest(`#${ROOT_ID}`)) launcher.focus();
 		syncHues();
@@ -188,6 +190,7 @@ export function wireChatLauncher(launcher: HTMLButtonElement, status: HTMLElemen
 			if (open) requestAnimationFrame(() => document.querySelector<HTMLElement>(`#${ROOT_ID} textarea`)?.focus());
 		} catch {
 			// Blocked, offline, or booted nowhere: the next click tries again.
+			reflect(Boolean(windowOpen()));
 			report('error');
 		} finally {
 			busy = false;
