@@ -28,7 +28,7 @@ These run in no pipeline, so run them by hand when the change touches what they 
 | Command | Run it after changing |
 |---|---|
 | `pnpm lint:dualrender` | IoT Hub listing cards, their clone templates, or `iot-hub-listing-card-bind.ts`: checks that the server render and the client-cloned render still agree |
-| `pnpm lint:landmarks` | pages or layouts, links to a Cloud or License Portal sign-up (such a page must load the `UtmTracker.astro` script), marketing comparison tables, the site-wide tags in `starlight/SkipLink.astro`, a `firstFrameAfter` id or its marker. Starlight already emits the page's one `<main>`, so a page never adds its own |
+| `pnpm lint:landmarks` | pages or layouts, links to a Cloud or License Portal sign-up (such a page must load the `UtmTracker.astro` script), marketing comparison tables, the site-wide tags in `starlight/SkipLink.astro`, a `firstFrameAfter` id or its marker, the docs breadcrumbs (`src/util/docs-trail.ts`, `starlight/PageTitle.astro`, `starlight/DocHero.astro`) or the sidebar groups they come from. Starlight already emits the page's one `<main>`, so a page never adds its own |
 | `pnpm lint:css` | a component with a large `<style>`, or `starlight/Head.astro` |
 
 Run the checks for what you changed once, not again after they pass, unless a later edit could have changed the result.
@@ -39,7 +39,7 @@ Run the checks for what you changed once, not again after they pass, unless a la
 - Most docs pages are thin stubs whose text is in `src/content/_includes/docs/`, shared between products. The rest hold their text themselves.
 - `src/pages/docs/` holds the data-driven docs routes the collection can't express: the per-family releases tables and upgrade instructions.
 - A new marketing landing gets its own social card only if `MARKETING_ALLOWLIST` (`src/util/ogContext.ts`) covers its pathname; add it if no `/*` entry does.
-- The sidebar is `astro.sidebar.ts`; `sidebarTabLinksByPrefix` there sets each product's tabs. It concatenates every product's items, and `src/routeData.ts` filters them per request.
+- The sidebar is `astro.sidebar.ts`; `sidebarTabLinksByPrefix` there sets each product's tabs. It concatenates every product's items, and `src/routeData.ts` filters them per request. The breadcrumbs above a docs title, and their structured data, take their names from it.
 - `src/components/starlight/` replaces Starlight's own components. `src/components/IotHub/IotHubMarkdown.astro` carries a copy of the `LinkButton` styles, because importing that component puts them on every page; compare the copy with the original when updating Starlight.
 - `config/integrations/llms-txt.ts` writes the `llms.txt` files after a build; `pnpm dev` does not serve them. A key page listed there that stops being indexable fails the build.
 
