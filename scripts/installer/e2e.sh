@@ -67,11 +67,13 @@ installer --yes || fail "second run"
 [ "$before" = "$(compose ps -q | sort)" ] || fail "containers were recreated"
 
 step "other settings, chosen in the questions"
+# An address that the user wrote into .env stays, because the first answer does not change.
+sed -i 's/^TB_DEVICE_BIND=.*/TB_DEVICE_BIND=127.0.0.2/' "$DIR/.env"
 # Change them: yes; reachable from: as before; web interface: 18081; remote integrations: 9091; update: no.
 printf 'y\n\n18081\n9091\n\n' >"$WORK/answers"
 TB_INSTALL_TTY="$WORK/answers" bash -s -- --dir "$DIR" --no-open <"$SCRIPT" || fail "change of settings"
 curl -fsS http://127.0.0.1:18081/api/noauth/setup/state >/dev/null || fail "the new port does not answer"
-docker port "$(compose ps -q thingsboard)" 9090 | grep -q ':9091$' || fail "the integrations port did not change"
+docker port "$(compose ps -q thingsboard)" 9090 | grep -qx '127.0.0.2:9091' || fail "the integrations port or its address"
 installer --yes --reconfigure --integrations-port 9090 || fail "change of settings with options"
 
 if [ "$previous" != "$current" ]; then

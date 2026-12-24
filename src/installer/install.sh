@@ -101,6 +101,7 @@ ask_expose() {
 # ask_port QUESTION DEFAULT OTHER: prints a port that is not OTHER.
 ask_port() {
 	local port problem end=0
+	[ "$2" != "$3" ] || set -- "$1" "$(next_port "$2" '')" "$3"
 	while :; do
 		printf '%s [%s]: ' "$1" "$2" >&2
 		port=''
@@ -117,11 +118,13 @@ ask_port() {
 
 # --- Files with KEY=VALUE lines ---------------------------------------------
 
-# read_kv FILE KEY: prints the value, or nothing.
+# read_kv FILE KEY: prints the value as Compose reads it, without quotes and comments, or nothing.
 read_kv() {
 	[ -f "$1" ] || return 0
 	# LC_ALL=C: tools on macOS stop at bytes that are not UTF-8, and the rest of the file would be lost.
-	LC_ALL=C tr -d '\r' <"$1" | LC_ALL=C sed -n "s/^$2=//p" | tail -n 1 | LC_ALL=C sed -e 's/^"\(.*\)"$/\1/' -e "s/^'\(.*\)'\$/\1/"
+	LC_ALL=C tr -d '\r' <"$1" | LC_ALL=C sed -n "s/^$2=//p" | tail -n 1 |
+		LC_ALL=C sed -e "s/^[[:space:]]*'\([^']*\)'.*/\1/" -e t -e 's/^[[:space:]]*"\([^"]*\)".*/\1/' -e t \
+			-e 's/[[:space:]]#.*//' -e 's/^[[:space:]]*//' -e 's/[[:space:]]*$//'
 }
 
 # set_kv FILE KEY VALUE: replaces or appends one line, keeps the others.
@@ -184,6 +187,11 @@ check_port_option() {
 	[ -z "$problem" ] || die "$1 $2: $problem"
 }
 
+check_different_ports() {
+	[ "$TB_UI_PORT" != "$TB_INTEGRATIONS_PORT" ] ||
+		die "Port $TB_UI_PORT cannot be both for the web interface and for remote integrations. Choose different ones with --port and --integrations-port."
+}
+
 parse_args() {
 	# cloud-init runs scripts without HOME.
 	TB_DIR="${HOME:+$HOME/thingsboard}"
@@ -224,10 +232,7 @@ parse_args() {
 		is_version "$TB_TARGET" && [ "$(family "$TB_TARGET")" = "$(family "$SCRIPT_VERSION")" ] ||
 			die "This script installs ThingsBoard $(family "$SCRIPT_VERSION").x, for example --version $SCRIPT_VERSION."
 	fi
-	[ "$TB_UI_PORT" != 9090 ] || [ -n "$TB_INTEGRATIONS_PORT" ] ||
-		die "Port 9090 is for remote integrations. Choose another one for --port."
-	[ -z "$TB_UI_PORT" ] || [ "$TB_UI_PORT" != "$TB_INTEGRATIONS_PORT" ] ||
-		die "--port and --integrations-port must be different; both are $TB_UI_PORT."
+	[ -z "$TB_UI_PORT" ] || check_different_ports
 	[ -n "$TB_DIR" ] || die "HOME is not set. Name the directory for ThingsBoard with --dir."
 	case "$TB_DIR" in /*) ;; *) TB_DIR="$PWD/$TB_DIR" ;; esac
 }
@@ -483,13 +488,14 @@ list_listeners() {
 
 # ports_in_use: one line per busy port that the chosen settings need, like "8080/tcp java".
 ports_in_use() {
-	list_listeners | awk -v ui="$TB_UI_PORT" -v integrations="$TB_INTEGRATIONS_PORT" -v expose="$TB_EXPOSE" '
+	list_listeners | awk -v ui="$TB_UI_PORT" -v integrations="$TB_INTEGRATIONS_PORT" -v ui_bind="$UI_BIND" -v device_bind="$DEVICE_BIND" '
 		BEGIN { n = split(ui "/tcp " integrations "/tcp 1883/tcp 8883/tcp 7070/tcp 5683/udp 5684/udp 5685/udp 5686/udp 5687/udp 5688/udp", need, " ") }
 		{
 			port = $2; sub(/.*:/, "", port)
-			address = substr($2, 1, length($2) - length(port) - 1); sub(/%.*/, "", address)
-			if (expose == "local" && address !~ /^(\*|0\.0\.0\.0|\[::\]|::|127\.0\.0\.1|\[::ffff:127\.0\.0\.1\])$/) next
+			address = substr($2, 1, length($2) - length(port) - 1); sub(/%.*/, "", address); gsub(/^\[|\]$|^\[?::ffff:/, "", address)
 			key = port "/" $1
+			bind = key == ui "/tcp" ? ui_bind : device_bind
+			if (bind != "0.0.0.0" && address != bind && address !~ /^(\*|0\.0\.0\.0|::)$/) next
 			if (!(key in busy) || busy[key] == "") busy[key] = $3
 		}
 		END { for (i = 1; i <= n; i++) if (need[i] in busy) print need[i] (busy[need[i]] == "" ? "" : " " busy[need[i]]) }'
@@ -514,11 +520,12 @@ next_port() {
 
 # busy_ports RUNNING: our own running containers hold the ports, except newly chosen ones.
 busy_ports() {
-	local busy
+	local busy port
 	busy="$(ports_in_use)"
 	if [ -n "$1" ]; then
-		[ "$TB_UI_PORT" = "$OLD_PORT" ] || printf '%s\n' "$busy" | grep "^$TB_UI_PORT/"
-		[ "$TB_INTEGRATIONS_PORT" = "$OLD_INTEGRATIONS_PORT" ] || printf '%s\n' "$busy" | grep "^$TB_INTEGRATIONS_PORT/"
+		for port in "$TB_UI_PORT" "$TB_INTEGRATIONS_PORT"; do
+			case "$port" in "$OLD_PORT" | "$OLD_INTEGRATIONS_PORT") ;; *) printf '%s\n' "$busy" | grep "^$port/" ;; esac
+		done
 	else
 		printf '%s\n' "$busy"
 	fi
@@ -545,12 +552,13 @@ Port 9090 belongs to Cockpit, the web console of this server. If you do not need
 		# The other ports cannot be changed, so with one of them busy there is nothing to ask.
 		[ "$ASSUME_YES" = 0 ] && [ -z "$others" ] || break
 		say ""
-		say "Other programs use port $taken.$cockpit"
+		say "Other programs use these ports:"
+		printf '%s\n' "$busy" | sed 's/^/  /'
+		[ -z "$cockpit" ] || say "${cockpit#"$NEWLINE"}"
 		if [ "$ui" != "$TB_UI_PORT" ]; then
 			TB_UI_PORT="$(ask_port "Another port for the web interface" "$ui" "$TB_INTEGRATIONS_PORT")" || exit 1
 		fi
 		if [ "$integrations" != "$TB_INTEGRATIONS_PORT" ]; then
-			[ "$integrations" != "$TB_UI_PORT" ] || integrations="$(next_port "$integrations" '')"
 			TB_INTEGRATIONS_PORT="$(ask_port "Another port for remote integrations" "$integrations" "$TB_UI_PORT")" || exit 1
 		fi
 	done
@@ -580,7 +588,7 @@ check_resources() {
 	*) [ "$memory" -ge 3700000000 ] || warn "Docker has less than 4 GB of memory; ThingsBoard may be slow or stop." ;;
 	esac
 	place="$(dk info --format '{{.DockerRootDir}}' 2>/dev/null </dev/null)"
-	[ -n "$place" ] && [ -d "$place" ] || place="$HOME"
+	[ -n "$place" ] && [ -d "$place" ] || place="${HOME:-/}"
 	free="$(df -Pk "$place" 2>/dev/null | awk 'NR == 2 { print $4 }')"
 	case "$free" in
 	'' | *[!0-9]*) ;;
@@ -613,8 +621,8 @@ database_in_use() {
 
 # Directory of the installation that the containers belong to, if they are still there.
 known_dir() {
-	dk ps -a --filter label=com.docker.compose.project=tb-installer --format '{{.Labels}}' </dev/null 2>/dev/null |
-		tr ',' '\n' | sed -n 's/^com\.docker\.compose\.project\.working_dir=//p' | head -n 1
+	dk ps -a --filter label=com.docker.compose.project=tb-installer --format '{{.Label "com.docker.compose.project.working_dir"}}' \
+		</dev/null 2>/dev/null | head -n 1
 }
 
 # Asks for another directory while TB_DIR belongs to something else.
@@ -643,6 +651,7 @@ Nothing was changed. Name the right directory with --dir."
 		answer="${answer:-${suggestion:-$TB_DIR}}"
 		case "$answer" in
 		/*) TB_DIR="$answer" ;;
+		\~) TB_DIR="${HOME:-}" ;;
 		\~/*) TB_DIR="${HOME:-}/${answer#\~/}" ;;
 		*) TB_DIR="$PWD/$answer" ;;
 		esac
@@ -684,13 +693,33 @@ Nothing was removed. Look at the logs: cd $(printf '%q' "$TB_DIR") && $DOCKER_CO
 	esac
 }
 
-# Fills TB_EXPOSE, TB_UI_PORT and TB_INTEGRATIONS_PORT from the options, questions, the earlier settings or the defaults.
-choose_settings() {
-	local other=0 port
+# check_env KEY PROBLEM: stops when the user's .env has a value that cannot be used.
+check_env() { [ -z "$2" ] || die "$1 in $TB_DIR/.env: $2"; }
+
+# Reads the earlier settings. .env may have been edited by hand.
+read_settings() {
 	OLD_PORT="$(read_kv "$TB_DIR/.env" TB_UI_PORT)"
 	OLD_EXPOSE="$(read_kv "$TB_DIR/.env" TB_EXPOSE)"
 	OLD_INTEGRATIONS_PORT="$(read_kv "$TB_DIR/.env" TB_INTEGRATIONS_PORT)"
 	OLD_INTEGRATIONS_PORT="${OLD_INTEGRATIONS_PORT:-9090}"
+	[ -z "$OLD_PORT" ] || check_env TB_UI_PORT "$(port_problem "$OLD_PORT")"
+	check_env TB_INTEGRATIONS_PORT "$(port_problem "$OLD_INTEGRATIONS_PORT")"
+	case "$OLD_EXPOSE" in '' | local | network) ;; *) check_env TB_EXPOSE "it must be local or network." ;; esac
+}
+
+# describe_reach EXPOSE UI_BIND DEVICE_BIND: says who can reach ThingsBoard.
+describe_reach() {
+	case "${1:-local} $2 $3" in
+	'local  ') echo "only this computer" ;;
+	'local 127.0.0.1 127.0.0.1') echo "only this computer" ;;
+	'network 0.0.0.0 0.0.0.0') echo "other computers and devices in the network" ;;
+	*) echo "addresses from .env: web interface $2, devices $3" ;;
+	esac
+}
+
+# Fills TB_EXPOSE, TB_UI_PORT and TB_INTEGRATIONS_PORT from the options, questions, the earlier settings or the defaults.
+choose_settings() {
+	local other=0
 	if [ "$STATE" != new ] && [ "$RECONFIGURE" = 0 ]; then
 		if [ "${TB_EXPOSE:-$OLD_EXPOSE}" != "$OLD_EXPOSE" ] || [ "${TB_UI_PORT:-$OLD_PORT}" != "$OLD_PORT" ] ||
 			[ "${TB_INTEGRATIONS_PORT:-$OLD_INTEGRATIONS_PORT}" != "$OLD_INTEGRATIONS_PORT" ]; then
@@ -701,11 +730,7 @@ choose_settings() {
 To change them, add --reconfigure."
 		elif [ "$STATE" = installed ] || [ "$other" = 1 ]; then
 			say "ThingsBoard is already in $TB_DIR:"
-			if [ "$OLD_EXPOSE" = network ]; then
-				say "  Reachable from:      other computers and devices in the network"
-			else
-				say "  Reachable from:      only this computer"
-			fi
+			say "  Reachable from:      $(describe_reach "$OLD_EXPOSE" "$(read_kv "$TB_DIR/.env" TB_UI_BIND)" "$(read_kv "$TB_DIR/.env" TB_DEVICE_BIND)")"
 			say "  Web interface:       port $OLD_PORT"
 			say "  Remote integrations: port $OLD_INTEGRATIONS_PORT"
 			if ask_yes "Change these settings?"; then
@@ -721,21 +746,54 @@ To change them, add --reconfigure."
 			TB_UI_PORT="$(ask_port "Port of the web interface" "${OLD_PORT:-8080}" "$TB_INTEGRATIONS_PORT")" || exit 1
 		fi
 		if [ -z "$TB_INTEGRATIONS_PORT" ]; then
-			port="$OLD_INTEGRATIONS_PORT"
-			[ "$port" != "$TB_UI_PORT" ] || port="$(next_port "$port" '')"
-			TB_INTEGRATIONS_PORT="$(ask_port "Port for remote integrations" "$port" "$TB_UI_PORT")" || exit 1
+			TB_INTEGRATIONS_PORT="$(ask_port "Port for remote integrations" "$OLD_INTEGRATIONS_PORT" "$TB_UI_PORT")" || exit 1
 		fi
 	fi
 	TB_EXPOSE="${TB_EXPOSE:-${OLD_EXPOSE:-local}}"
 	TB_UI_PORT="${TB_UI_PORT:-${OLD_PORT:-8080}}"
 	TB_INTEGRATIONS_PORT="${TB_INTEGRATIONS_PORT:-$OLD_INTEGRATIONS_PORT}"
-	[ "$TB_UI_PORT" != "$TB_INTEGRATIONS_PORT" ] || die "--port and --integrations-port must be different; both are $TB_UI_PORT."
+	check_different_ports
 }
 
-# Sets ACTION (install, update or start) and TARGET, the version to run.
-choose_action() {
-	local decision
+# Sets UI_BIND and DEVICE_BIND, the addresses on which the ports are open, and UI_HOST, where this computer reaches the web interface.
+choose_addresses() {
+	local kept asked=1
+	[ "$STATE" = new ] || [ "$RECONFIGURE" = 1 ] || asked=0
+	UI_BIND=127.0.0.1
+	[ "$TB_EXPOSE" = local ] || UI_BIND=0.0.0.0
+	DEVICE_BIND="$UI_BIND"
+	# The user may have chosen other addresses in .env, for example behind a proxy.
+	if [ "$asked" = 0 ] || [ "$TB_EXPOSE" = "$OLD_EXPOSE" ]; then
+		kept="$(read_kv "$TB_DIR/.env" TB_UI_BIND)"
+		# After the answer "only this computer", no port may stay open to everyone.
+		[ -z "$kept" ] || [ "$asked$TB_EXPOSE$kept" = 1local0.0.0.0 ] || UI_BIND="$kept"
+		kept="$(read_kv "$TB_DIR/.env" TB_DEVICE_BIND)"
+		[ -z "$kept" ] || [ "$asked$TB_EXPOSE$kept" = 1local0.0.0.0 ] || DEVICE_BIND="$kept"
+	fi
+	UI_HOST="$UI_BIND"
+	[ "$UI_BIND" != 0.0.0.0 ] || UI_HOST=127.0.0.1
+}
+
+# Sets TARGET, the version to run, and DECISION. Stops when the installed version cannot be replaced by it.
+check_version() {
 	TARGET="${TB_TARGET:-$SCRIPT_VERSION}"
+	[ "$STATE" = installed ] || return 0
+	DECISION="$(decide_action "$INSTALLED_VERSION" "$TARGET")"
+	# The installed version is newer than the default one, and nobody asked for another.
+	if [ -z "$TB_TARGET" ] && [ "$(family "$INSTALLED_VERSION")" = "$(family "$TARGET")" ] && [ "$DECISION" = refuse-downgrade ]; then
+		DECISION=same
+	fi
+	case "$DECISION" in
+	refuse-downgrade) die "ThingsBoard $INSTALLED_VERSION is installed; it cannot be replaced by the older $TARGET." ;;
+	refuse-family)
+		die "ThingsBoard $INSTALLED_VERSION is installed. This script cannot update it to $TARGET; nothing was changed.
+See $DOCS/installation/upgrade-instructions/"
+		;;
+	esac
+}
+
+# Sets ACTION: install, update or start. Without an update, TARGET is the installed version.
+choose_action() {
 	ACTION=install
 	if [ "$STATE" = unfinished ]; then
 		[ "$ASSUME_YES" = 0 ] || die "The previous installation was not finished. Run this command without --yes to start over."
@@ -745,25 +803,13 @@ choose_action() {
 	[ "$STATE" = installed ] || return 0
 
 	ACTION=start
-	decision="$(decide_action "$INSTALLED_VERSION" "$TARGET")"
-	# The installed version is newer than the default one, and nobody asked for another.
-	if [ -z "$TB_TARGET" ] && [ "$(family "$INSTALLED_VERSION")" = "$(family "$TARGET")" ] && [ "$decision" = refuse-downgrade ]; then
-		decision=same
-	fi
-	case "$decision" in
-	refuse-downgrade) die "ThingsBoard $INSTALLED_VERSION is installed; it cannot be replaced by the older $TARGET." ;;
-	refuse-family)
-		die "ThingsBoard $INSTALLED_VERSION is installed. This script cannot update it to $TARGET; nothing was changed.
-See $DOCS/installation/upgrade-instructions/"
-		;;
-	update)
-		if [ "$ASSUME_YES" = 1 ]; then
-			if [ "$ALLOW_UPGRADE" = 1 ]; then ACTION=update; else say "ThingsBoard $TARGET is available; $INSTALLED_VERSION stays. To update, add --upgrade."; fi
+	if [ "$DECISION" = update ]; then
+		if [ "$ASSUME_YES" = 1 ] && [ "$ALLOW_UPGRADE" = 0 ]; then
+			say "ThingsBoard $TARGET is available; $INSTALLED_VERSION stays. To update, add --upgrade."
 		elif [ "$ALLOW_UPGRADE" = 1 ] || ask_yes "Update ThingsBoard from $INSTALLED_VERSION to $TARGET?"; then
 			ACTION=update
 		fi
-		;;
-	esac
+	fi
 	[ "$ACTION" = update ] || TARGET="$INSTALLED_VERSION"
 }
 
@@ -779,15 +825,7 @@ random_password() {
 
 # Prepares the files in STAGE, a temporary directory. Nothing in TB_DIR changes until write_files.
 stage_files() {
-	local ui=127.0.0.1 device=127.0.0.1 kept
-	if [ "$TB_EXPOSE" = network ]; then ui=0.0.0.0 device=0.0.0.0; fi
-	if [ "$STATE" != new ] && [ "$RECONFIGURE" = 0 ]; then
-		# The user may have chosen other addresses in .env, for example behind a proxy.
-		kept="$(read_kv "$TB_DIR/.env" TB_UI_BIND)" && ui="${kept:-$ui}"
-		kept="$(read_kv "$TB_DIR/.env" TB_DEVICE_BIND)" && device="${kept:-$device}"
-	fi
-	UI_HOST=127.0.0.1
-	[ "$ui" = 0.0.0.0 ] || UI_HOST="$ui"
+	local password
 	STAGE="$(mktemp -d "${TMPDIR:-/tmp}/tb-installer.XXXXXX")" || die "Cannot create a temporary directory."
 	trap 'rm -rf "$STAGE"' EXIT
 	trap 'exit 130' INT
@@ -796,15 +834,15 @@ stage_files() {
 	[ ! -f "$TB_DIR/.env" ] || (umask 077 && cat "$TB_DIR/.env" >"$STAGE/.env")
 	# A password that is there stays exactly as it is written.
 	if [ -z "$(read_kv "$STAGE/.env" TB_POSTGRES_PASSWORD)" ]; then
-		kept="$(random_password)"
-		[ -n "$kept" ] || die "Cannot create a password for the database."
-		set_kv "$STAGE/.env" TB_POSTGRES_PASSWORD "$kept"
+		password="$(random_password)"
+		[ -n "$password" ] || die "Cannot create a password for the database."
+		set_kv "$STAGE/.env" TB_POSTGRES_PASSWORD "$password"
 	fi
 	set_kv "$STAGE/.env" TB_VERSION "$TARGET"
 	set_kv "$STAGE/.env" TB_EXPOSE "$TB_EXPOSE"
-	set_kv "$STAGE/.env" TB_UI_BIND "$ui"
+	set_kv "$STAGE/.env" TB_UI_BIND "$UI_BIND"
 	set_kv "$STAGE/.env" TB_UI_PORT "$TB_UI_PORT"
-	set_kv "$STAGE/.env" TB_DEVICE_BIND "$device"
+	set_kv "$STAGE/.env" TB_DEVICE_BIND "$DEVICE_BIND"
 	set_kv "$STAGE/.env" TB_INTEGRATIONS_PORT "$TB_INTEGRATIONS_PORT"
 }
 
@@ -901,12 +939,16 @@ server_address() {
 needs_setup() { [ "$SETUP_STATE" = LICENSE_REQUIRED ] || [ "$SETUP_STATE" = ACCOUNT_REQUIRED ]; }
 
 print_summary() {
-	local url="http://localhost:$TB_UI_PORT" cd_dir
-	[ "$TB_EXPOSE" = local ] || url="http://$(server_address):$TB_UI_PORT"
+	local cd_dir
+	case "$TB_EXPOSE $UI_BIND" in
+	'network 0.0.0.0') URL="http://$(server_address):$TB_UI_PORT" ;;
+	*' 0.0.0.0' | *' 127.0.0.1') URL="http://localhost:$TB_UI_PORT" ;;
+	*) URL="http://$UI_BIND:$TB_UI_PORT" ;;
+	esac
 	cd_dir="cd $(printf '%q' "$TB_DIR") && $DOCKER_COMMAND compose"
 
 	say ""
-	say "ThingsBoard $TARGET is running: $url"
+	say "ThingsBoard $TARGET is running: $URL"
 	if needs_setup; then
 		say ""
 		say "Open this address to get a license and create the administrator account."
@@ -915,10 +957,12 @@ print_summary() {
 			say "On a server with a public address, first allow only your own IP address in the firewall."
 		fi
 	fi
-	if { [ "$STATE" != new ] && [ "$TB_EXPOSE:$TB_UI_PORT" != "$OLD_EXPOSE:$OLD_PORT" ]; } ||
-		{ needs_setup && [ "$url" != "http://localhost:8080" ]; }; then
+	# With the web interface on localhost only, the network reaches it through a proxy whose address is not known here.
+	if [ "$TB_EXPOSE $UI_BIND" != "network 127.0.0.1" ] &&
+		{ { [ "$STATE" != new ] && [ "$TB_EXPOSE:$TB_UI_PORT" != "$OLD_EXPOSE:$OLD_PORT" ]; } ||
+			{ needs_setup && [ "$URL" != "http://localhost:8080" ]; }; }; then
 		say ""
-		say "In Settings, set the base URL to $url. ThingsBoard uses it in the links it creates itself."
+		say "In Settings, set the base URL to $URL. ThingsBoard uses it in the links it creates itself."
 	fi
 	say ""
 	if [ "$TB_EXPOSE" = network ]; then
@@ -926,6 +970,8 @@ print_summary() {
 		say "On a cloud server, open TCP $TB_UI_PORT, 1883, 8883, 7070, $TB_INTEGRATIONS_PORT and UDP 5683-5688 in the provider's"
 		say "firewall. Note that ufw does not block ports published by Docker."
 		[ "$WSL" = 0 ] || say "On WSL, other computers may not reach these ports unless you use Docker Desktop."
+	elif [ "$(describe_reach "$TB_EXPOSE" "$UI_BIND" "$DEVICE_BIND")" != "only this computer" ]; then
+		say "The addresses from .env decide who can reach it: web interface $UI_BIND, devices $DEVICE_BIND."
 	else
 		say "Only this computer can reach it. To connect devices, run this and change the settings:"
 		if [ "$ASSUME_YES" = 1 ]; then
@@ -945,7 +991,7 @@ print_summary() {
 
 # Opens the page for a person who sits at this computer and has the setup ahead.
 open_browser() {
-	local url="http://localhost:$TB_UI_PORT" opener=''
+	local opener=''
 	[ "$NO_OPEN" = 0 ] && [ "$ASSUME_YES" = 0 ] && [ "$TB_EXPOSE" = local ] && needs_setup || return 0
 	[ -z "${SSH_CONNECTION:-}" ] || return 0
 	if [ "$SYSTEM" = macos ]; then
@@ -955,7 +1001,7 @@ open_browser() {
 	fi
 	[ -n "$opener" ] && command -v "$opener" >/dev/null 2>&1 || return 0
 	# In the background: on some desktops xdg-open runs until the browser is closed.
-	("$opener" "$url" >/dev/null 2>&1 </dev/null &)
+	("$opener" "$URL" >/dev/null 2>&1 </dev/null &)
 }
 
 # --- Main -------------------------------------------------------------------
@@ -970,7 +1016,10 @@ main() {
 	detect_system
 	ensure_docker
 	inspect_dir
+	check_version
+	read_settings
 	choose_settings
+	choose_addresses
 	choose_action
 
 	local running=''
