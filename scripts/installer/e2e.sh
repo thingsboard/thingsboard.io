@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Runs the real installer with real Docker: install, repeat, break, start over, update, remove.
-#   scripts/installer/e2e.sh <rendered install.sh>
+# Run it by hand before a release, on Linux, with `pnpm dev` running:
+#   curl -fsSo /tmp/install.sh http://localhost:4321/install.sh && scripts/installer/e2e.sh /tmp/install.sh
 # Uses ports 18080, 1883, 8883, 7070, 9090 and 5683-5688. Refuses to run next to a real installation.
 set -u
 

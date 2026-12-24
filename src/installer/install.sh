@@ -194,7 +194,7 @@ detect_system() {
 	Linux)
 		SYSTEM=linux
 		case "$(uname -r)" in *[mM]icrosoft*) WSL=1 ;; esac
-		DISTRO="$(read_kv "${TB_INSTALL_OS_RELEASE:-/etc/os-release}" ID)"
+		DISTRO="$(read_kv /etc/os-release ID)"
 		;;
 	Darwin) SYSTEM=macos ;;
 	MINGW* | MSYS* | CYGWIN*)
@@ -467,7 +467,7 @@ next_port() {
 
 # check_ports RUNNING: our own running containers hold the ports, except newly chosen ones.
 check_ports() {
-	local busy new='' advice='Stop those programs and run this command again.' cockpit='' free='' options='' ui integrations
+	local busy new='' advice='Stop those programs and run this command again.' cockpit='' taken='' options='' ui integrations
 	busy="$(ports_in_use)"
 	if [ -n "$1" ]; then
 		[ "$TB_UI_PORT" = "$OLD_PORT" ] || new="$(printf '%s\n' "$busy" | grep "^$TB_UI_PORT/")"
@@ -477,23 +477,24 @@ check_ports() {
 	fi
 	[ -n "$busy" ] || return 0
 	ui="$TB_UI_PORT" integrations="$TB_INTEGRATIONS_PORT"
-	case "$NEWLINE$busy" in *"$NEWLINE$TB_UI_PORT/"*) free="$TB_UI_PORT" ui="$(next_port "$TB_UI_PORT" '')" ;; esac
+	case "$NEWLINE$busy" in *"$NEWLINE$TB_UI_PORT/"*) taken="$TB_UI_PORT" ui="$(next_port "$TB_UI_PORT" '')" ;; esac
 	case "$NEWLINE$busy" in *"$NEWLINE$TB_INTEGRATIONS_PORT/"*)
-		free="$free${free:+ and }$TB_INTEGRATIONS_PORT" integrations="$(next_port "$TB_INTEGRATIONS_PORT" "$ui")"
+		taken="$taken${taken:+ and }$TB_INTEGRATIONS_PORT" integrations="$(next_port "$TB_INTEGRATIONS_PORT" "$ui")"
 		# On CentOS and RHEL the web console of the server has port 9090 by default.
 		[ "$TB_INTEGRATIONS_PORT" != 9090 ] || ! systemctl is-active --quiet cockpit.socket 2>/dev/null || cockpit="
 Port 9090 belongs to Cockpit, the web console of this server. If you do not need it, you can turn it off instead:
   sudo systemctl disable --now cockpit.socket"
 		;;
 	esac
-	if [ -n "$free" ]; then
+	if [ -n "$taken" ]; then
 		[ "$STATE" = new ] || options=' --reconfigure'
-		[ "$TB_EXPOSE" = local ] || options="$options --expose $TB_EXPOSE"
+		[ "$STATE$TB_EXPOSE" = newlocal ] || options="$options --expose $TB_EXPOSE"
 		[ "$STATE$ui" = new8080 ] || options="$options --port $ui"
 		[ "$STATE$integrations" = new9090 ] || options="$options --integrations-port $integrations"
 		[ -z "$TB_TARGET" ] || options="$options --version $TB_TARGET"
+		[ "$ALLOW_UPGRADE" = 0 ] || options="$options --upgrade"
 		advice="$advice
-To use another port instead of $free, run
+To use another port instead of $taken, run
   $(command_with "${options# }")$([ "$ASSUME_YES" = 0 ] || echo ' --yes')$cockpit"
 	fi
 	die "These ports are used by other programs:
@@ -587,8 +588,8 @@ Nothing was removed. Look at the logs: cd $(printf '%q' "$TB_DIR") && $DOCKER_CO
 choose_settings() {
 	local expose port answer='' current=1
 	OLD_PORT="$(read_kv "$TB_DIR/.env" TB_UI_PORT)"
-	expose="$(read_kv "$TB_DIR/.env" TB_EXPOSE)"
-	port="$OLD_PORT"
+	OLD_EXPOSE="$(read_kv "$TB_DIR/.env" TB_EXPOSE)"
+	expose="$OLD_EXPOSE" port="$OLD_PORT"
 	OLD_INTEGRATIONS_PORT="$(read_kv "$TB_DIR/.env" TB_INTEGRATIONS_PORT)"
 	OLD_INTEGRATIONS_PORT="${OLD_INTEGRATIONS_PORT:-9090}"
 	if [ "$STATE" != new ] && [ "$RECONFIGURE" = 0 ]; then
@@ -801,7 +802,8 @@ print_summary() {
 			say "On a server with a public address, first allow only your own IP address in the firewall."
 		fi
 	fi
-	if [ "$RECONFIGURE" = 1 ] || { needs_setup && [ "$url" != "http://localhost:8080" ]; }; then
+	if { [ "$STATE" != new ] && [ "$TB_EXPOSE:$TB_UI_PORT" != "$OLD_EXPOSE:$OLD_PORT" ]; } ||
+		{ needs_setup && [ "$url" != "http://localhost:8080" ]; }; then
 		say ""
 		say "In Settings, set the base URL to $url. ThingsBoard uses it in the links it creates itself."
 	fi

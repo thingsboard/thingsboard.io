@@ -303,7 +303,6 @@ function Install-ThingsBoard {
 	if ($Dir -ne $defaultDir) { $commandEnd = " -Dir '$($Dir.Replace("'", "''"))'" }
 
 	$interactive = [Environment]::UserInteractive -and -not [Console]::IsInputRedirected
-	if ($env:TB_INSTALL_INTERACTIVE) { $interactive = $env:TB_INSTALL_INTERACTIVE -eq '1' }
 	if (-not $Yes -and -not $interactive) {
 		throw 'There is no console to ask questions in. Add -Yes to use the options and the defaults, and to agree to install Docker if needed.'
 	}
@@ -451,10 +450,11 @@ function Install-ThingsBoard {
 				if ($others -contains $IntegrationsPort) { $integrations = Get-NextPort $integrations @([int]$Port, $integrations, $ui) }
 				$options = ''
 				if ($state -ne 'new') { $options += ' -Reconfigure' }
-				if ($Expose -ne 'local') { $options += " -Expose $Expose" }
+				if ($state -ne 'new' -or $Expose -ne 'local') { $options += " -Expose $Expose" }
 				if ($state -ne 'new' -or $ui -ne 8080) { $options += " -Port $ui" }
 				if ($state -ne 'new' -or $integrations -ne 9090) { $options += " -IntegrationsPort $integrations" }
 				if ($Version) { $options += " -Version $Version" }
+				if ($Upgrade) { $options += ' -Upgrade' }
 				$options += $commandEnd
 				if ($Yes) { $options += ' -Yes' }
 				$advice += "`nTo use another port instead of $($others -join ' and '), run`n  $commandStart$options"
@@ -571,7 +571,8 @@ function Install-ThingsBoard {
 				$lines += 'On a server with a public address, first allow only your own IP address in the firewall.'
 			}
 		}
-		if ($Reconfigure -or ($needsSetup -and $url -ne 'http://localhost:8080')) {
+		$addressChanged = $state -ne 'new' -and ($Expose -ne $oldExpose -or $Port -ne $oldPort)
+		if ($addressChanged -or ($needsSetup -and $url -ne 'http://localhost:8080')) {
 			$lines += '', "In Settings, set the base URL to $url. ThingsBoard uses it in the links it creates itself."
 		}
 		$lines += ''
