@@ -19,6 +19,9 @@ const FAKE_THANKS_HTML = '<p>Thank you! Your message has been received.</p>';
 
 const SENDING_LABEL = 'Sending…';
 
+// The fallback for a stopped send that the browser does not report.
+const SENDING_TIMEOUT_MS = 30_000;
+
 type FieldElement = HTMLInputElement | HTMLTextAreaElement;
 
 export interface GuardedField {
@@ -141,9 +144,17 @@ function bindSendingState(form: HTMLFormElement): () => boolean {
 	let sending = false;
 	let posting = false;
 	let hadFocus = false;
+	let newTab = false;
+	let timeout = 0;
+
+	submit?.addEventListener('click', (e) => {
+		newTab = e.ctrlKey || e.metaKey || e.shiftKey;
+	});
 
 	const start = () => {
 		if (sending) return false;
+		// The answer opens in another tab or window, so nothing here would lift the lock.
+		if (newTab) return true;
 		sending = true;
 		posting = false;
 		status.textContent = SENDING_LABEL;
@@ -155,12 +166,14 @@ function bindSendingState(form: HTMLFormElement): () => boolean {
 			submit.replaceChildren(SENDING_LABEL);
 			submit.disabled = true;
 		}
+		timeout = window.setTimeout(stop, SENDING_TIMEOUT_MS);
 		return true;
 	};
 
 	const stop = () => {
 		if (!sending) return;
 		sending = false;
+		clearTimeout(timeout);
 		status.textContent = '';
 		if (submit) {
 			submit.style.cssText = style;
@@ -172,7 +185,7 @@ function bindSendingState(form: HTMLFormElement): () => boolean {
 
 	onPageRestore(stop);
 
-	// Missing in older browsers, where a stopped send stays locked until a reload.
+	// Missing in older browsers, where only the timeout unlocks a stopped send.
 	const { navigation } = window;
 	let unlock = 0;
 	navigation?.addEventListener('navigateerror', () => {
