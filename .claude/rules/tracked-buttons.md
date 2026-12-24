@@ -3,6 +3,8 @@ paths:
   - "src/components/**/*.astro"
   - "src/layouts/**"
   - "src/pages/**/*.astro"
+  - "src/data/menu-featured.ts"
+  - "src/scripts/pricing/**"
   - "src/util/{button-id,click-source}.ts"
   - "scripts/lint-buttons.ts"
 ---
