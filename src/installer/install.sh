@@ -18,7 +18,8 @@ DB_VOLUME='tb-installer-postgres-data'
 
 print_help() {
 	cat <<EOF_HELP
-Installs or updates ThingsBoard on Docker.
+Installs or updates ThingsBoard on Docker. It asks for the settings; the options are
+answers in advance.
 
   curl -fsSL https://thingsboard.io/install | bash -s -- [options]
 
@@ -32,7 +33,8 @@ Installs or updates ThingsBoard on Docker.
   --yes                   Do not ask; use the options and the defaults, and agree
                           to install or start Docker if needed
   --upgrade               With --yes: allow an update to a newer version
-  --reconfigure           Change the settings of an existing installation
+  --reconfigure           Change the settings of an existing installation; without
+                          --yes the script offers it itself
   --no-open               Do not open the browser
   --help                  Show this text
 
@@ -74,6 +76,43 @@ ask_yes() {
 	printf '%s [y/N] ' "$1" >&2
 	read -r answer <&3 || true
 	case "$answer" in [yY] | [yY][eE][sS]) return 0 ;; *) return 1 ;; esac
+}
+
+# ask_expose CURRENT: prints local or network.
+ask_expose() {
+	local answer number=1
+	[ "$1" != network ] || number=2
+	{
+		say "Who should be able to reach ThingsBoard?"
+		say "  1) Only this computer"
+		say "  2) Other computers and devices in the network"
+	} >&2
+	while :; do
+		printf 'Choose 1 or 2 [%s]: ' "$number" >&2
+		answer=''
+		read -r answer <&3 || true
+		case "${answer:-$number}" in
+		1) echo local && return ;;
+		2) echo network && return ;;
+		esac
+	done
+}
+
+# ask_port QUESTION DEFAULT OTHER: prints a port that is not OTHER.
+ask_port() {
+	local port problem end=0
+	while :; do
+		printf '%s [%s]: ' "$1" "$2" >&2
+		port=''
+		read -r port <&3 || end=1
+		port="${port:-$2}"
+		problem="$(port_problem "$port")"
+		[ "$port" != "$3" ] || problem="Port $port is already chosen for ThingsBoard. Choose another one."
+		[ -n "$problem" ] || break
+		[ "$end" = 0 ] || die "$problem"
+		say "$problem" >&2
+	done
+	echo "$port"
 }
 
 # --- Files with KEY=VALUE lines ---------------------------------------------
@@ -128,14 +167,21 @@ decide_action() {
 
 # --- Options ----------------------------------------------------------------
 
+# port_problem PORT: says why this port cannot be chosen, or nothing.
+port_problem() {
+	case "$1" in
+	'' | *[!0-9]* | 0* | ??????*) echo "A port is a number from 1 to 65535." ;;
+	1883 | 8883 | 7070) echo "ThingsBoard already uses port $1. Choose another one." ;;
+	*) [ "$1" -le 65535 ] || echo "A port is a number from 1 to 65535." ;;
+	esac
+}
+
 # check_port_option OPTION VALUE: an empty value means that the option was not given.
 check_port_option() {
-	case "$2" in
-	'') return 0 ;;
-	*[!0-9]* | 0* | ??????*) die "$1 must be a number from 1 to 65535." ;;
-	1883 | 8883 | 7070) die "ThingsBoard already uses port $2. Choose another one for $1." ;;
-	esac
-	[ "$2" -le 65535 ] || die "$1 must be a number from 1 to 65535."
+	local problem
+	[ -n "$2" ] || return 0
+	problem="$(port_problem "$2")"
+	[ -z "$problem" ] || die "$1 $2: $problem"
 }
 
 parse_args() {
@@ -451,8 +497,9 @@ ports_in_use() {
 
 # command_with OPTIONS: the whole command for another run; a script from a pipe has no file to run again.
 command_with() {
-	printf 'curl -fsSL https://thingsboard.io/install | bash -s -- %s' "$1"
-	[ "$TB_DIR" = "${HOME:-}/thingsboard" ] || printf ' --dir %q' "$TB_DIR"
+	local options="$1"
+	[ "$TB_DIR" = "${HOME:-}/thingsboard" ] || options="$options${options:+ }--dir $(printf '%q' "$TB_DIR")"
+	printf 'curl -fsSL https://thingsboard.io/install | bash%s' "${options:+ -s -- $options}"
 }
 
 # next_port PORT TAKEN: the next one that ThingsBoard does not use itself.
@@ -465,37 +512,59 @@ next_port() {
 	echo "$port"
 }
 
-# check_ports RUNNING: our own running containers hold the ports, except newly chosen ones.
-check_ports() {
-	local busy new='' advice='Stop those programs and run this command again.' cockpit='' taken='' options='' ui integrations
+# busy_ports RUNNING: our own running containers hold the ports, except newly chosen ones.
+busy_ports() {
+	local busy
 	busy="$(ports_in_use)"
 	if [ -n "$1" ]; then
-		[ "$TB_UI_PORT" = "$OLD_PORT" ] || new="$(printf '%s\n' "$busy" | grep "^$TB_UI_PORT/")"
-		[ "$TB_INTEGRATIONS_PORT" = "$OLD_INTEGRATIONS_PORT" ] ||
-			new="$new${new:+$NEWLINE}$(printf '%s\n' "$busy" | grep "^$TB_INTEGRATIONS_PORT/")"
-		busy="$new"
+		[ "$TB_UI_PORT" = "$OLD_PORT" ] || printf '%s\n' "$busy" | grep "^$TB_UI_PORT/"
+		[ "$TB_INTEGRATIONS_PORT" = "$OLD_INTEGRATIONS_PORT" ] || printf '%s\n' "$busy" | grep "^$TB_INTEGRATIONS_PORT/"
+	else
+		printf '%s\n' "$busy"
 	fi
-	[ -n "$busy" ] || return 0
-	ui="$TB_UI_PORT" integrations="$TB_INTEGRATIONS_PORT"
-	case "$NEWLINE$busy" in *"$NEWLINE$TB_UI_PORT/"*) taken="$TB_UI_PORT" ui="$(next_port "$TB_UI_PORT" '')" ;; esac
-	case "$NEWLINE$busy" in *"$NEWLINE$TB_INTEGRATIONS_PORT/"*)
-		taken="$taken${taken:+ and }$TB_INTEGRATIONS_PORT" integrations="$(next_port "$TB_INTEGRATIONS_PORT" "$ui")"
-		# On CentOS and RHEL the web console of the server has port 9090 by default.
-		[ "$TB_INTEGRATIONS_PORT" != 9090 ] || ! systemctl is-active --quiet cockpit.socket 2>/dev/null || cockpit="
+}
+
+# check_ports RUNNING: asks for other ports instead of the busy ones, or stops and says what to do.
+check_ports() {
+	local busy others advice cockpit taken options ui integrations
+	while :; do
+		busy="$(busy_ports "$1")"
+		[ -n "$busy" ] || return 0
+		advice='Stop those programs and run this command again.' cockpit='' taken='' options=''
+		others="$(printf '%s\n' "$busy" | grep -v "^$TB_UI_PORT/" | grep -v "^$TB_INTEGRATIONS_PORT/")"
+		ui="$TB_UI_PORT" integrations="$TB_INTEGRATIONS_PORT"
+		case "$NEWLINE$busy" in *"$NEWLINE$TB_UI_PORT/"*) taken="$TB_UI_PORT" ui="$(next_port "$TB_UI_PORT" '')" ;; esac
+		case "$NEWLINE$busy" in *"$NEWLINE$TB_INTEGRATIONS_PORT/"*)
+			taken="$taken${taken:+ and }$TB_INTEGRATIONS_PORT" integrations="$(next_port "$TB_INTEGRATIONS_PORT" "$ui")"
+			# On CentOS and RHEL the web console of the server has port 9090 by default.
+			[ "$TB_INTEGRATIONS_PORT" != 9090 ] || ! systemctl is-active --quiet cockpit.socket 2>/dev/null || cockpit="
 Port 9090 belongs to Cockpit, the web console of this server. If you do not need it, you can turn it off instead:
   sudo systemctl disable --now cockpit.socket"
-		;;
-	esac
-	if [ -n "$taken" ]; then
+			;;
+		esac
+		# The other ports cannot be changed, so with one of them busy there is nothing to ask.
+		[ "$ASSUME_YES" = 0 ] && [ -z "$others" ] || break
+		say ""
+		say "Other programs use port $taken.$cockpit"
+		if [ "$ui" != "$TB_UI_PORT" ]; then
+			TB_UI_PORT="$(ask_port "Another port for the web interface" "$ui" "$TB_INTEGRATIONS_PORT")" || exit 1
+		fi
+		if [ "$integrations" != "$TB_INTEGRATIONS_PORT" ]; then
+			[ "$integrations" != "$TB_UI_PORT" ] || integrations="$(next_port "$integrations" '')"
+			TB_INTEGRATIONS_PORT="$(ask_port "Another port for remote integrations" "$integrations" "$TB_UI_PORT")" || exit 1
+		fi
+	done
+	if [ -n "$taken" ] && [ "$ASSUME_YES" = 1 ]; then
+		# Without earlier settings in .env the defaults apply, and the command can stay short.
 		[ "$STATE" = new ] || options=' --reconfigure'
-		[ "$STATE$TB_EXPOSE" = newlocal ] || options="$options --expose $TB_EXPOSE"
-		[ "$STATE$ui" = new8080 ] || options="$options --port $ui"
-		[ "$STATE$integrations" = new9090 ] || options="$options --integrations-port $integrations"
+		[ "$OLD_PORT$TB_EXPOSE" = local ] || options="$options --expose $TB_EXPOSE"
+		[ "$OLD_PORT$ui" = 8080 ] || options="$options --port $ui"
+		[ "$OLD_PORT$integrations" = 9090 ] || options="$options --integrations-port $integrations"
 		[ -z "$TB_TARGET" ] || options="$options --version $TB_TARGET"
 		[ "$ALLOW_UPGRADE" = 0 ] || options="$options --upgrade"
 		advice="$advice
 To use another port instead of $taken, run
-  $(command_with "${options# }")$([ "$ASSUME_YES" = 0 ] || echo ' --yes')$cockpit"
+  $(command_with "${options# }") --yes$cockpit"
 	fi
 	die "These ports are used by other programs:
 $(printf '%s\n' "$busy" | sed 's/^/  /')
@@ -542,21 +611,52 @@ database_in_use() {
 	esac
 }
 
+# Directory of the installation that the containers belong to, if they are still there.
+known_dir() {
+	dk ps -a --filter label=com.docker.compose.project=tb-installer --format '{{.Labels}}' </dev/null 2>/dev/null |
+		tr ',' '\n' | sed -n 's/^com\.docker\.compose\.project\.working_dir=//p' | head -n 1
+}
+
+# Asks for another directory while TB_DIR belongs to something else.
+choose_dir() {
+	local problem question suggestion answer
+	while [ ! -f "$TB_DIR/.installer" ]; do
+		if [ "$HAS_DB" = 1 ]; then
+			problem="This computer already has a ThingsBoard database from this installer, but not in $TB_DIR.
+Only one installation per computer is supported."
+			question="Directory of that installation"
+			suggestion="$(known_dir)"
+			[ -f "$suggestion/.installer" ] || suggestion=''
+		elif [ -e "$TB_DIR" ] && { [ ! -d "$TB_DIR" ] || [ -n "$(ls -A "$TB_DIR")" ]; }; then
+			problem="$TB_DIR already has files that this installer did not create."
+			question="Another directory for ThingsBoard"
+			suggestion="${TB_DIR%/}-docker"
+		else
+			return 0
+		fi
+		[ "$ASSUME_YES" = 0 ] || die "$problem
+Nothing was changed. Name the right directory with --dir."
+		say "$problem"
+		printf '%s%s: ' "$question" "${suggestion:+ [$suggestion]}"
+		answer=''
+		read -r answer <&3 || [ -n "$answer$suggestion" ] || die "Nothing was changed."
+		answer="${answer:-${suggestion:-$TB_DIR}}"
+		case "$answer" in
+		/*) TB_DIR="$answer" ;;
+		\~/*) TB_DIR="${HOME:-}/${answer#\~/}" ;;
+		*) TB_DIR="$PWD/$answer" ;;
+		esac
+	done
+}
+
 # Sets STATE (new, unfinished or installed) and, unless new, INSTALLED_VERSION.
 # Stops when the directory or the volumes belong to something else.
 inspect_dir() {
 	INSTALLED_VERSION=''
 	STATE=new
 	find_database
-	if [ ! -f "$TB_DIR/.installer" ]; then
-		if [ -e "$TB_DIR" ] && { [ ! -d "$TB_DIR" ] || [ -n "$(ls -A "$TB_DIR")" ]; }; then
-			die "$TB_DIR already has files that this installer did not create. Nothing was changed.
-Choose another directory with --dir."
-		fi
-		[ "$HAS_DB" = 0 ] || die "This computer already has a ThingsBoard database from this installer, but not in $TB_DIR.
-If it is in another directory, name it with --dir. Only one installation per computer is supported."
-		return
-	fi
+	choose_dir
+	[ -f "$TB_DIR/.installer" ] || return 0
 	[ "$(read_kv "$TB_DIR/.installer" FORMAT)" = 1 ] || die "$TB_DIR was created by a newer installer."
 	if [ ! -f "$TB_DIR/.env" ]; then
 		[ "$HAS_DB" = 0 ] || die "$TB_DIR/.env is missing. It has the database password; restore it from a copy."
@@ -584,37 +684,50 @@ Nothing was removed. Look at the logs: cd $(printf '%q' "$TB_DIR") && $DOCKER_CO
 	esac
 }
 
-# Fills TB_EXPOSE, TB_UI_PORT and TB_INTEGRATIONS_PORT from the options, the earlier settings, a question or the defaults.
+# Fills TB_EXPOSE, TB_UI_PORT and TB_INTEGRATIONS_PORT from the options, questions, the earlier settings or the defaults.
 choose_settings() {
-	local expose port answer='' current=1
+	local other=0 port
 	OLD_PORT="$(read_kv "$TB_DIR/.env" TB_UI_PORT)"
 	OLD_EXPOSE="$(read_kv "$TB_DIR/.env" TB_EXPOSE)"
-	expose="$OLD_EXPOSE" port="$OLD_PORT"
 	OLD_INTEGRATIONS_PORT="$(read_kv "$TB_DIR/.env" TB_INTEGRATIONS_PORT)"
 	OLD_INTEGRATIONS_PORT="${OLD_INTEGRATIONS_PORT:-9090}"
 	if [ "$STATE" != new ] && [ "$RECONFIGURE" = 0 ]; then
-		if [ "${TB_EXPOSE:-$expose}" != "$expose" ] || [ "${TB_UI_PORT:-$port}" != "$port" ] ||
+		if [ "${TB_EXPOSE:-$OLD_EXPOSE}" != "$OLD_EXPOSE" ] || [ "${TB_UI_PORT:-$OLD_PORT}" != "$OLD_PORT" ] ||
 			[ "${TB_INTEGRATIONS_PORT:-$OLD_INTEGRATIONS_PORT}" != "$OLD_INTEGRATIONS_PORT" ]; then
-			die "ThingsBoard in $TB_DIR has other settings (--expose $expose --port $port --integrations-port $OLD_INTEGRATIONS_PORT).
-To change them, add --reconfigure."
+			other=1
 		fi
-	elif [ -z "$TB_EXPOSE" ] && [ "$ASSUME_YES" = 0 ]; then
-		[ "$expose" != network ] || current=2
-		{
-			say "Who should be able to reach ThingsBoard?"
-			say "  1) Only this computer"
-			say "  2) Other computers and devices in the network"
-			printf 'Choose 1 or 2 [%s]: ' "$current"
-		} >&2
-		read -r answer <&3 || true
-		case "${answer:-$current}" in
-		1) TB_EXPOSE=local ;;
-		2) TB_EXPOSE=network ;;
-		*) die "Choose 1 or 2." ;;
-		esac
+		if [ "$ASSUME_YES" = 1 ]; then
+			[ "$other" = 0 ] || die "ThingsBoard in $TB_DIR has other settings (--expose $OLD_EXPOSE --port $OLD_PORT --integrations-port $OLD_INTEGRATIONS_PORT).
+To change them, add --reconfigure."
+		elif [ "$STATE" = installed ] || [ "$other" = 1 ]; then
+			say "ThingsBoard is already in $TB_DIR:"
+			if [ "$OLD_EXPOSE" = network ]; then
+				say "  Reachable from:      other computers and devices in the network"
+			else
+				say "  Reachable from:      only this computer"
+			fi
+			say "  Web interface:       port $OLD_PORT"
+			say "  Remote integrations: port $OLD_INTEGRATIONS_PORT"
+			if ask_yes "Change these settings?"; then
+				RECONFIGURE=1
+			elif [ "$other" = 1 ]; then
+				die "Nothing was changed. The options ask for other settings."
+			fi
+		fi
 	fi
-	TB_EXPOSE="${TB_EXPOSE:-${expose:-local}}"
-	TB_UI_PORT="${TB_UI_PORT:-${port:-8080}}"
+	if [ "$ASSUME_YES" = 0 ] && { [ "$STATE" = new ] || [ "$RECONFIGURE" = 1 ]; }; then
+		[ -n "$TB_EXPOSE" ] || TB_EXPOSE="$(ask_expose "$OLD_EXPOSE")"
+		if [ -z "$TB_UI_PORT" ]; then
+			TB_UI_PORT="$(ask_port "Port of the web interface" "${OLD_PORT:-8080}" "$TB_INTEGRATIONS_PORT")" || exit 1
+		fi
+		if [ -z "$TB_INTEGRATIONS_PORT" ]; then
+			port="$OLD_INTEGRATIONS_PORT"
+			[ "$port" != "$TB_UI_PORT" ] || port="$(next_port "$port" '')"
+			TB_INTEGRATIONS_PORT="$(ask_port "Port for remote integrations" "$port" "$TB_UI_PORT")" || exit 1
+		fi
+	fi
+	TB_EXPOSE="${TB_EXPOSE:-${OLD_EXPOSE:-local}}"
+	TB_UI_PORT="${TB_UI_PORT:-${OLD_PORT:-8080}}"
 	TB_INTEGRATIONS_PORT="${TB_INTEGRATIONS_PORT:-$OLD_INTEGRATIONS_PORT}"
 	[ "$TB_UI_PORT" != "$TB_INTEGRATIONS_PORT" ] || die "--port and --integrations-port must be different; both are $TB_UI_PORT."
 }
@@ -814,8 +927,12 @@ print_summary() {
 		say "firewall. Note that ufw does not block ports published by Docker."
 		[ "$WSL" = 0 ] || say "On WSL, other computers may not reach these ports unless you use Docker Desktop."
 	else
-		say "Only this computer can reach it. To connect devices, run"
-		say "  $(command_with '--reconfigure --expose network')"
+		say "Only this computer can reach it. To connect devices, run this and change the settings:"
+		if [ "$ASSUME_YES" = 1 ]; then
+			say "  $(command_with '--reconfigure --expose network --yes')"
+		else
+			say "  $(command_with '')"
+		fi
 	fi
 	say ""
 	say "Logs:              $cd_dir logs -f"

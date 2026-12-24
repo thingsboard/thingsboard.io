@@ -9,6 +9,8 @@ interface ComposeValues {
 	/** Goes before the other device ports: empty, or a bind address with a colon. */
 	deviceBind: string;
 	volumePrefix: string;
+	/** A line for people who edit the file themselves. The installer rewrites its file, so a key there would be lost. */
+	licenseHint: string;
 	/** The `ports` lines of a service that only other containers need. */
 	internalPort: (port: number) => string;
 }
@@ -46,8 +48,7 @@ ${v.internalPort(5432)}    environment:
         max-file: "10"
     environment:
       TB_SERVICE_ID: tb-node
-      # TB_LICENSE_SECRET: PUT_YOUR_LICENSE_SECRET_HERE
-      TB_LICENSE_INSTANCE_DATA_FILE: /data/license.data
+${v.licenseHint}      TB_LICENSE_INSTANCE_DATA_FILE: /data/license.data
       REPORTS_SERVER_ENDPOINT_URL: http://tb-web-report:8383
       SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/thingsboard
       SPRING_DATASOURCE_PASSWORD: ${v.password}
@@ -90,6 +91,7 @@ export const inMemoryYaml = inMemoryCompose({
 	integrationsPort: '9090',
 	deviceBind: '',
 	volumePrefix: 'tb',
+	licenseHint: '      # TB_LICENSE_SECRET: PUT_YOUR_LICENSE_SECRET_HERE\n',
 	internalPort: (port) => `    ports:\n      - "${port}"\n`,
 });
 
@@ -104,5 +106,6 @@ ${inMemoryCompose({
 	integrationsPort: '${TB_DEVICE_BIND}:${TB_INTEGRATIONS_PORT}',
 	deviceBind: '${TB_DEVICE_BIND}:',
 	volumePrefix: 'tb-installer',
+	licenseHint: '',
 	internalPort: () => '',
 })}`;

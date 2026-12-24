@@ -14,6 +14,7 @@ paths:
 - `install.sh` must run in bash 3.2 (macOS), and everything in it is a function called on the last line, so a partly downloaded script does nothing.
 - `install.ps1` must run in Windows PowerShell 5.1: ASCII only, no `??`, `?.`, ternary or `&&`, and never `exit`, which closes the user's window.
 - People run a new script on old installations: a new variable in the Compose file must also be written to an existing `.env`.
-- The Compose file has one template for the installer and the docs page, `src/data/docker-compose.ts`.
+- The Compose file has one template for the installer and the docs page, `src/data/docker-compose.ts`. The Kafka variant, `kafkaYaml` in the docs page below, is separate: a new variable or port usually belongs there too.
+- Without `--yes` the scripts ask for every setting that a user may want to change. An option is only an answer in advance: do not add a setting that has an option and no question. `--dir` is asked for when the default directory cannot be used, `--version` never.
 - No pipeline tests the scripts. After a change run `scripts/installer/e2e.sh` (real Docker, several minutes; its header says how), and `install.ps1` by hand on Windows with Docker Desktop.
 - The commands are documented in the `quick-install` section of `src/content/_includes/docs/installation/docker.mdx`.

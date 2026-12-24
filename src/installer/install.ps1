@@ -12,7 +12,8 @@ $ScriptVersion = '@@TB_VERSION@@'
 
 function Show-InstallerHelp {
 	@"
-Installs or updates ThingsBoard on Docker.
+Installs or updates ThingsBoard on Docker. It asks for the settings; the options are
+answers in advance.
 
   & ([scriptblock]::Create((irm https://thingsboard.io/install.ps1))) [options]
 
@@ -26,7 +27,8 @@ Installs or updates ThingsBoard on Docker.
   -Yes                   Do not ask; use the options and the defaults, and agree
                          to install or start Docker if needed
   -Upgrade               With -Yes: allow an update to a newer version
-  -Reconfigure           Change the settings of an existing installation
+  -Reconfigure           Change the settings of an existing installation; without
+                         -Yes the script offers it itself
   -NoOpen                Do not open the browser
   -Help                  Show this text
 
@@ -167,7 +169,7 @@ function Initialize-Docker([scriptblock]$Ask, [bool]$AssumeYes) {
 		Write-Host 'Waiting for Docker ...'
 		# By the clock: while Docker Desktop is down, one check can take several seconds.
 		$deadline = (Get-Date).AddMinutes(2)
-		for ($i = 0; $i -lt 60 -and (Get-Date) -lt $deadline -and -not (Test-DockerRunning); $i++) { Start-Sleep -Seconds 2 }
+		while ((Get-Date) -lt $deadline -and -not (Test-DockerRunning)) { Start-Sleep -Seconds 2 }
 	}
 	if (-not (Test-DockerRunning)) {
 		throw "Docker is not running. Start Docker Desktop, wait until it is ready, and run this command again.$(Get-WslAdvice)"
@@ -178,6 +180,40 @@ function Initialize-Docker([scriptblock]$Ask, [bool]$AssumeYes) {
 	$null = Invoke-Native { docker compose version 2>$null }
 	if ($LASTEXITCODE -ne 0) { throw 'Docker Compose v2 is missing. Update Docker Desktop.' }
 	$true
+}
+
+# --- Questions ---
+
+# Says why this port cannot be chosen, or nothing.
+function Get-PortProblem([string]$Port) {
+	if ($Port -notmatch '^[1-9]\d{0,4}$' -or [int]$Port -gt 65535) { return 'A port is a number from 1 to 65535.' }
+	if (@('1883', '8883', '7070') -contains $Port) { return "ThingsBoard already uses port $Port. Choose another one." }
+}
+
+function Read-Expose([string]$Current) {
+	$number = '1'
+	if ($Current -eq 'network') { $number = '2' }
+	Write-Host 'Who should be able to reach ThingsBoard?'
+	Write-Host '  1) Only this computer'
+	Write-Host '  2) Other computers and devices in the network'
+	while ($true) {
+		$answer = "$(Read-Host "Choose 1 or 2 [$number]")".Trim()
+		if (-not $answer) { $answer = $number }
+		if ($answer -eq '1') { return 'local' }
+		if ($answer -eq '2') { return 'network' }
+	}
+}
+
+# Returns a port that is not $Other.
+function Read-Port([string]$Question, [string]$Default, [string]$Other) {
+	while ($true) {
+		$port = "$(Read-Host "$Question [$Default]")".Trim()
+		if (-not $port) { $port = $Default }
+		$problem = Get-PortProblem $port
+		if ($port -eq $Other) { $problem = "Port $port is already chosen for ThingsBoard. Choose another one." }
+		if (-not $problem) { return $port }
+		Write-Host $problem
+	}
 }
 
 # --- Checks ---
@@ -245,10 +281,18 @@ function New-RandomPassword {
 
 # .env has the database password: only the current user may read it.
 function Protect-File([string]$Path) {
-	if ($env:OS -ne 'Windows_NT') { return }
 	$user = [Security.Principal.WindowsIdentity]::GetCurrent().User.Value
 	$null = Invoke-Native { icacls $Path /inheritance:r /grant:r "*${user}:F" 2>$null }
 	if ($LASTEXITCODE -ne 0) { Write-Warning "Access to $Path could not be limited to your user." }
+}
+
+# Directory of the installation that the containers belong to, if they are still there.
+function Get-KnownDirectory {
+	$labels = "$(Invoke-Native { docker ps -a --filter label=com.docker.compose.project=tb-installer --format '{{.Labels}}' 2>$null })"
+	if ($labels -match 'com\.docker\.compose\.project\.working_dir=([^,]+)') {
+		$path = $Matches[1]
+		if (Test-Path -LiteralPath (Join-Path $path '.installer')) { $path }
+	}
 }
 
 function Write-InstallFiles([string]$Directory, [Collections.Specialized.OrderedDictionary]$Settings) {
@@ -284,8 +328,8 @@ function Install-ThingsBoard {
 	foreach ($option in @(@('-Port', $Port), @('-IntegrationsPort', $IntegrationsPort))) {
 		$name, $value = $option
 		if (-not $value) { continue }
-		if ($value -notmatch '^[1-9]\d{0,4}$' -or [int]$value -gt 65535) { throw "$name must be a number from 1 to 65535." }
-		if (@('1883', '8883', '7070') -contains $value) { throw "ThingsBoard already uses port $value. Choose another one for $name." }
+		$problem = Get-PortProblem $value
+		if ($problem) { throw "$name ${value}: $problem" }
 	}
 	if ($Port -eq '9090' -and -not $IntegrationsPort) { throw 'Port 9090 is for remote integrations. Choose another one for -Port.' }
 	if ($Port -and $Port -eq $IntegrationsPort) { throw "-Port and -IntegrationsPort must be different; both are $Port." }
@@ -298,9 +342,8 @@ function Install-ThingsBoard {
 	$Dir = $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($Dir)
 
 	# The whole command for another run: a script from a pipe has no file to run again.
-	$commandStart = '& ([scriptblock]::Create((irm https://thingsboard.io/install.ps1)))'
 	$commandEnd = ''
-	if ($Dir -ne $defaultDir) { $commandEnd = " -Dir '$($Dir.Replace("'", "''"))'" }
+	$commandStart = '& ([scriptblock]::Create((irm https://thingsboard.io/install.ps1)))'
 
 	$interactive = [Environment]::UserInteractive -and -not [Console]::IsInputRedirected
 	if (-not $Yes -and -not $interactive) {
@@ -327,18 +370,34 @@ function Install-ThingsBoard {
 
 		# --- What is already there ---
 
-		$envFile = Join-Path $Dir '.env'
-		$stateFile = Join-Path $Dir '.installer'
 		$state = 'new'
 		$installed = ''
 		$hasDatabase = Test-DockerVolume $databaseVolume
-		if (-not (Test-Path -LiteralPath $stateFile)) {
-			if ((Test-Path -LiteralPath $Dir) -and (Get-ChildItem -LiteralPath $Dir -Force)) {
-				throw "$Dir already has files that this installer did not create. Nothing was changed. Choose another directory with -Dir."
-			}
+		# Asks for another directory while this one belongs to something else.
+		while (-not (Test-Path -LiteralPath (Join-Path $Dir '.installer'))) {
 			if ($hasDatabase) {
-				throw "This computer already has a ThingsBoard database from this installer, but not in $Dir. If it is in another directory, name it with -Dir. Only one installation per computer is supported."
+				$problem = "This computer already has a ThingsBoard database from this installer, but not in $Dir. Only one installation per computer is supported."
+				$question = 'Directory of that installation'
+				$suggestion = Get-KnownDirectory
+			} elseif ((Test-Path -LiteralPath $Dir) -and (Get-ChildItem -LiteralPath $Dir -Force)) {
+				$problem = "$Dir already has files that this installer did not create."
+				$question = 'Another directory for ThingsBoard'
+				$suggestion = "$($Dir.TrimEnd('\', '/'))-docker"
+			} else {
+				break
 			}
+			if ($Yes) { throw "$problem Nothing was changed. Name the right directory with -Dir." }
+			Write-Host $problem
+			if ($suggestion) { $question += " [$suggestion]" }
+			$answer = "$(Read-Host $question)".Trim().Trim('"')
+			if (-not $answer) { $answer = $suggestion }
+			if ($answer) { $Dir = $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($answer) }
+		}
+		if ($Dir -ne $defaultDir) { $commandEnd = " -Dir '$($Dir.Replace("'", "''"))'" }
+		$envFile = Join-Path $Dir '.env'
+		$stateFile = Join-Path $Dir '.installer'
+		if (-not (Test-Path -LiteralPath $stateFile)) {
+			# A new installation in an empty directory.
 		} elseif ((Read-KeyValue $stateFile 'FORMAT') -ne '1') {
 			throw "$Dir was created by a newer installer."
 		} elseif (-not (Test-Path -LiteralPath $envFile)) {
@@ -373,22 +432,37 @@ function Install-ThingsBoard {
 		$oldIntegrationsPort = Read-KeyValue $envFile 'TB_INTEGRATIONS_PORT'
 		if (-not $oldIntegrationsPort) { $oldIntegrationsPort = '9090' }
 		if ($state -ne 'new' -and -not $Reconfigure) {
-			if (($Expose -and $Expose -ne $oldExpose) -or ($Port -and $Port -ne $oldPort) -or
-				($IntegrationsPort -and $IntegrationsPort -ne $oldIntegrationsPort)) {
-				throw "ThingsBoard in $Dir has other settings (-Expose $oldExpose -Port $oldPort -IntegrationsPort $oldIntegrationsPort). To change them, add -Reconfigure."
+			$other = ($Expose -and $Expose -ne $oldExpose) -or ($Port -and $Port -ne $oldPort) -or
+				($IntegrationsPort -and $IntegrationsPort -ne $oldIntegrationsPort)
+			if ($Yes) {
+				if ($other) {
+					throw "ThingsBoard in $Dir has other settings (-Expose $oldExpose -Port $oldPort -IntegrationsPort $oldIntegrationsPort). To change them, add -Reconfigure."
+				}
+			} elseif ($state -eq 'installed' -or $other) {
+				$reach = 'only this computer'
+				if ($oldExpose -eq 'network') { $reach = 'other computers and devices in the network' }
+				Write-Host "ThingsBoard is already in ${Dir}:"
+				Write-Host "  Reachable from:      $reach"
+				Write-Host "  Web interface:       port $oldPort"
+				Write-Host "  Remote integrations: port $oldIntegrationsPort"
+				if ((Read-Host 'Change these settings? [y/N]') -match '^y(es)?$') {
+					$Reconfigure = $true
+				} elseif ($other) {
+					throw 'Nothing was changed. The options ask for other settings.'
+				}
 			}
-		} elseif (-not $Expose -and -not $Yes) {
-			$current = '1'
-			if ($oldExpose -eq 'network') { $current = '2' }
-			Write-Host 'Who should be able to reach ThingsBoard?'
-			Write-Host '  1) Only this computer'
-			Write-Host '  2) Other computers and devices in the network'
-			$answer = "$(Read-Host "Choose 1 or 2 [$current]")".Trim()
-			if (-not $answer) { $answer = $current }
-			switch ($answer) {
-				'1' { $Expose = 'local' }
-				'2' { $Expose = 'network' }
-				default { throw 'Choose 1 or 2.' }
+		}
+		if (-not $Yes -and ($state -eq 'new' -or $Reconfigure)) {
+			if (-not $Expose) { $Expose = Read-Expose $oldExpose }
+			if (-not $Port) {
+				$default = $oldPort
+				if (-not $default) { $default = '8080' }
+				$Port = Read-Port 'Port of the web interface' $default $IntegrationsPort
+			}
+			if (-not $IntegrationsPort) {
+				$default = $oldIntegrationsPort
+				if ($default -eq $Port) { $default = Get-NextPort $default @() }
+				$IntegrationsPort = Read-Port 'Port for remote integrations' $default $Port
 			}
 		}
 		if (-not $Expose) { $Expose = $oldExpose }
@@ -433,31 +507,42 @@ function Install-ThingsBoard {
 		# Not "compose ps": it needs valid Compose files, and this run may have to repair them.
 		$labels = 'project=tb-installer', 'service=thingsboard', 'oneoff=False' | ForEach-Object { '--filter', "label=com.docker.compose.$_" }
 		$running = "$(Invoke-Native { docker ps -q @labels })".Trim()
-		$busy = @(Get-BusyPorts $Expose ([int]$Port) ([int]$IntegrationsPort))
-		if ($running) {
-			$busy = @($busy | Where-Object {
-					($Port -ne $oldPort -and $_.StartsWith("$Port/")) -or
-					($IntegrationsPort -ne $oldIntegrationsPort -and $_.StartsWith("$IntegrationsPort/"))
-				})
-		}
-		if ($busy.Count) {
+		while ($true) {
+			$busy = @(Get-BusyPorts $Expose ([int]$Port) ([int]$IntegrationsPort))
+			if ($running) {
+				$busy = @($busy | Where-Object {
+						($Port -ne $oldPort -and $_.StartsWith("$Port/")) -or
+						($IntegrationsPort -ne $oldIntegrationsPort -and $_.StartsWith("$IntegrationsPort/"))
+					})
+			}
+			if (-not $busy.Count) { break }
+			$taken = @($Port, $IntegrationsPort | Where-Object { "$busy" -match "(^| )$_/" })
+			$fixed = @($busy | Where-Object { -not $_.StartsWith("$Port/") -and -not $_.StartsWith("$IntegrationsPort/") })
+			$ui = [int]$Port
+			$integrations = [int]$IntegrationsPort
+			if ($taken -contains $Port) { $ui = Get-NextPort $ui @($ui, $integrations) }
+			if ($taken -contains $IntegrationsPort) { $integrations = Get-NextPort $integrations @([int]$Port, $integrations, $ui) }
+			# The other ports cannot be changed, so with one of them busy there is nothing to ask.
+			if (-not $Yes -and -not $fixed.Count) {
+				Write-Host "Other programs use these ports: $($busy -join ', ')."
+				if ($taken -contains $Port) { $Port = Read-Port 'Another port for the web interface' $ui $IntegrationsPort }
+				if ($taken -contains $IntegrationsPort) {
+					if ("$integrations" -eq $Port) { $integrations = Get-NextPort $integrations @() }
+					$IntegrationsPort = Read-Port 'Another port for remote integrations' $integrations $Port
+				}
+				continue
+			}
 			$advice = 'Stop those programs and run this command again.'
-			$others = @($Port, $IntegrationsPort | Where-Object { "$busy" -match "(^| )$_/" })
-			if ($others.Count) {
-				$ui = [int]$Port
-				$integrations = [int]$IntegrationsPort
-				if ($others -contains $Port) { $ui = Get-NextPort $ui @($ui, $integrations) }
-				if ($others -contains $IntegrationsPort) { $integrations = Get-NextPort $integrations @([int]$Port, $integrations, $ui) }
+			if ($taken.Count -and $Yes) {
+				# Without earlier settings in .env the defaults apply, and the command can stay short.
 				$options = ''
 				if ($state -ne 'new') { $options += ' -Reconfigure' }
-				if ($state -ne 'new' -or $Expose -ne 'local') { $options += " -Expose $Expose" }
-				if ($state -ne 'new' -or $ui -ne 8080) { $options += " -Port $ui" }
-				if ($state -ne 'new' -or $integrations -ne 9090) { $options += " -IntegrationsPort $integrations" }
+				if ($oldPort -or $Expose -ne 'local') { $options += " -Expose $Expose" }
+				if ($oldPort -or $ui -ne 8080) { $options += " -Port $ui" }
+				if ($oldPort -or $integrations -ne 9090) { $options += " -IntegrationsPort $integrations" }
 				if ($Version) { $options += " -Version $Version" }
 				if ($Upgrade) { $options += ' -Upgrade' }
-				$options += $commandEnd
-				if ($Yes) { $options += ' -Yes' }
-				$advice += "`nTo use another port instead of $($others -join ' and '), run`n  $commandStart$options"
+				$advice += "`nTo use another port instead of $($taken -join ' and '), run`n  $commandStart$options$commandEnd -Yes"
 			}
 			throw "These ports are used by other programs: $($busy -join ', '). $advice"
 		}
@@ -581,8 +666,14 @@ function Install-ThingsBoard {
 			$lines += "Open TCP $Port, 1883, 8883, 7070, $IntegrationsPort and UDP 5683-5688 in the Windows firewall and, on a cloud"
 			$lines += "server, in the provider's firewall."
 		} else {
-			$lines += 'Only this computer can reach it. To connect devices, run'
-			$lines += "  $commandStart -Reconfigure -Expose network$commandEnd"
+			$lines += 'Only this computer can reach it. To connect devices, run this and change the settings:'
+			if ($Yes) {
+				$lines += "  $commandStart -Reconfigure -Expose network$commandEnd -Yes"
+			} elseif ($commandEnd) {
+				$lines += "  $commandStart$commandEnd"
+			} else {
+				$lines += '  irm https://thingsboard.io/install.ps1 | iex'
+			}
 		}
 		$lines += '', "Logs:              $prefix logs -f", "Stop:              $prefix stop", "Start:             $prefix up -d"
 		$lines += "Remove containers: $prefix down", 'Remove all data, including the license activation:', "                   $prefix down --volumes"

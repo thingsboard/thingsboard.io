@@ -2,7 +2,7 @@
 # Runs the real installer with real Docker: install, repeat, break, start over, update, remove.
 # Run it by hand before a release, on Linux, with `pnpm dev` running:
 #   curl -fsSo /tmp/install.sh http://localhost:4321/install.sh && scripts/installer/e2e.sh /tmp/install.sh
-# Uses ports 18080, 1883, 8883, 7070, 9090 and 5683-5688. Refuses to run next to a real installation.
+# Uses ports 18080, 18081, 1883, 8883, 7070, 9090, 9091 and 5683-5688. Refuses to run next to a real installation.
 set -u
 
 SCRIPT="$(cd "$(dirname "$1")" && pwd)/$(basename "$1")"
@@ -65,6 +65,14 @@ step "a second run changes nothing"
 before="$(compose ps -q | sort)"
 installer --yes || fail "second run"
 [ "$before" = "$(compose ps -q | sort)" ] || fail "containers were recreated"
+
+step "other settings, chosen in the questions"
+# Change them: yes; reachable from: as before; web interface: 18081; remote integrations: 9091; update: no.
+printf 'y\n\n18081\n9091\n\n' >"$WORK/answers"
+TB_INSTALL_TTY="$WORK/answers" bash -s -- --dir "$DIR" --no-open <"$SCRIPT" || fail "change of settings"
+curl -fsS http://127.0.0.1:18081/api/noauth/setup/state >/dev/null || fail "the new port does not answer"
+docker port "$(compose ps -q thingsboard)" 9090 | grep -q ':9091$' || fail "the integrations port did not change"
+installer --yes --reconfigure --integrations-port 9090 || fail "change of settings with options"
 
 if [ "$previous" != "$current" ]; then
 	step "update from $previous to $current"
