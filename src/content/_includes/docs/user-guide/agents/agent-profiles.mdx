@@ -2,7 +2,7 @@ import DocLink from '@components/DocLink.astro';
 import ImageGallery from '@components/ImageGallery.astro';
 import { Steps, Aside, Code } from '@astrojs/starlight/components';
 import { AGENT_VER } from '@data/versions';
-import { Products } from '~/models/site.models';
+import { Products } from '@models/site.models';
 
 An **agent profile** defines how a fleet of agents is provisioned and what applications those agents run. Instead of creating each agent by hand, you create one profile, copy its provisioning command, and run that same command on every target machine. ThingsBoard registers each machine as a new agent and, depending on the provisioning strategy, installs applications on it automatically.
 
@@ -18,14 +18,14 @@ Agent profiles are also where you run <DocLink product={props.product} path='use
 
 ## Provisioning strategies
 
-Each agent profile has a provisioning strategy that controls what happens when a new agent registers with the profile's credentials:
+Each agent profile has a provisioning strategy. It controls whether agents can register with the profile's provision key and secret, and which assigned application profiles are installed on them. The last two, the auto-install strategies, apply the rules below every time an agent connects, so they also cover profiles you assign later.
 
 | Strategy | Behavior |
 |---|---|
 | **Disabled** | The profile rejects provisioning requests. Agents can only be created manually. |
 | **Provision agents only** | New agents are registered, but no applications are installed. |
-| **One application per type** (default) | New agents are registered, and at most one application of each type (Edge, Gateway) is installed from the assigned application profiles. |
-| **One application per assigned profile** | New agents are registered, and one application is installed for every assigned application profile. |
+| **One application per type** (default) | New agents are registered and get at most one Edge and one Gateway application, plus one application for each Generic profile. Edge or Gateway is skipped if the agent already has an application of that type; of several Edge or several Gateway profiles, the one created first is used. For example, with two Edge and two Generic profiles assigned, the agent gets one Edge and two Generic applications. |
+| **One application per assigned profile** | New agents are registered and get one application for each assigned profile, unless they already have a matching one: for Edge and Gateway, an application on the same template version or from the same profile; for Generic, an application from the same profile. |
 
 ## Create an agent profile
 
@@ -41,7 +41,7 @@ Creating an agent profile is one dialog: enter the name and pick a **setup**. Th
 <Steps>
   <ol>
     <li>
-      Go to **Edge management > Profiles > Agent profiles** and click **Add agent profile**.
+      Go to **Edge management &#8702; Profiles &#8702; Agent profiles** and click **Add agent profile**.
     </li>
     <li>
       Enter the profile name and pick a setup: an **Edge**, **Gateway**, or **Edge + Gateway** preset, or **Advanced**.
@@ -53,7 +53,7 @@ Creating an agent profile is one dialog: enter the name and pick a **setup**. Th
   {
     src: '/src/assets/images/agent/user-guide/agent-profiles/1-agent-profiles-list.webp',
     alt: 'The Agent profiles tab of the Profiles page with the Add agent profile button highlighted',
-    caption: 'Go to <strong>Edge management > Profiles > Agent profiles</strong> and click <strong>Add agent profile</strong>.',
+    caption: 'Go to <strong>Edge management &#8702; Profiles &#8702; Agent profiles</strong> and click <strong>Add agent profile</strong>.',
   },
   {
     src: '/src/assets/images/agent/user-guide/agent-profiles/2-agent-profile-presets.webp',
@@ -64,7 +64,7 @@ Creating an agent profile is one dialog: enter the name and pick a **setup**. Th
 
 ### Presets
 
-The **Edge**, **Gateway**, and **Edge + Gateway** presets need no configuration. Each assigns the latest predefined application profiles for the selected types and sets the **One application per type** provisioning strategy: a new agent provisioned with this profile installs the assigned applications on its host automatically, unless an application with a matching image name already runs there; the name is compared without the tag, like `thingsboard/thingsboard-edge`. The dialog summarizes what the selected preset creates. Click **Add**. ThingsBoard creates the profile right away.
+The **Edge**, **Gateway**, and **Edge + Gateway** presets need no configuration. Each assigns the latest predefined application profiles for the selected types and sets the **One application per type** provisioning strategy: a new agent provisioned with this profile installs the assigned applications on its host automatically, unless the agent already has an application of that type. The dialog summarizes what the selected preset creates. Click **Add**. ThingsBoard creates the profile right away.
 
 ### Advanced setup
 
@@ -96,7 +96,7 @@ The **Edge**, **Gateway**, and **Edge + Gateway** presets need no configuration.
 
 ### Provisioning command and profile details
 
-Both setups end with the **Agent profile created** dialog, which shows the provisioning command for this profile: a `docker run` command with the provision key and secret already filled in.
+Both setups end with the **Agent profile created** dialog, which shows the provisioning command for this profile: a `docker run` command with the provision key and secret already filled in. If you select the **Disabled** strategy in the advanced setup, the dialog doesn't open.
 
 <ImageGallery images={[
   {
@@ -106,7 +106,7 @@ Both setups end with the **Agent profile created** dialog, which shows the provi
   },
 ]} />
 
-The profile details page shows the provisioning strategy, the generated **Docker run command**, and the assigned application profiles. Its **Application profiles & bulk actions** tab is also where you run <DocLink product={props.product} path='user-guide/agents/bulk-actions'>bulk actions</DocLink> on the fleet. You can mark one profile as the default for the tenant.
+The profile details page shows the provisioning strategy, the generated **Docker run command** (for every strategy except **Disabled**), and the assigned application profiles. Its **Application profiles & bulk actions** tab is also where you run <DocLink product={props.product} path='user-guide/agents/bulk-actions'>bulk actions</DocLink> on the fleet. To make a profile the tenant default, click **Make agent profile default** on its details page or in its row: agents created without a profile are assigned to it.
 
 <ImageGallery images={[
   {
@@ -121,10 +121,10 @@ The profile details page shows the provisioning strategy, the generated **Docker
 <Steps>
   <ol>
     <li>
-      Go to **Edge management > Agents** and click **Auto-provision**.
+      Go to **Edge management &#8702; Agents**, click **+ Add agent**, and select **Auto-provision**.
     </li>
     <li>
-      Select an existing agent profile or create a new one, then go to the **Provisioning script** step.
+      Select an agent profile or click **+ Create profile**, then go to the **Provisioning script** step. The list shows only profiles with the **One application per type** or **One application per assigned profile** strategy. For a **Provision agents only** profile, copy the **Docker run command** from the profile details page instead.
     </li>
     <li>
       Copy the generated command and run it on the target machine:
@@ -136,10 +136,10 @@ The profile details page shows the provisioning strategy, the generated **Docker
   -v tb-agent-data:/root/.tb-agent \\
   -v /:/host:ro \\
   -e TB_SERVER_ADDR=<thingsboard-host>:7070 \\
+  -e TB_RPC_SSL_ENABLED=${props.product === Products.PE ? 'false' : 'true'} \\
   -e AUTO_PROVISION=true \\
   -e TB_PROVISION_KEY=<provision-key> \\
   -e TB_PROVISION_SECRET=<provision-secret> \\
-  -e TB_RPC_SSL_ENABLED=false \\
   thingsboard/tb-remote-agent:${AGENT_VER}`} lang="bash" />
     </li>
     <li>
@@ -152,7 +152,7 @@ The profile details page shows the provisioning strategy, the generated **Docker
   {
     src: '/src/assets/images/agent/user-guide/agent-profiles/7-auto-provision-menu.webp',
     alt: 'The Agents page with the Add agent dropdown open and the Auto-provision option highlighted',
-    caption: 'Go to <strong>Edge management > Agents</strong> and click <strong>Auto-provision</strong>.',
+    caption: 'Go to <strong>Edge management &#8702; Agents</strong>, click <strong>+ Add agent</strong>, and select <strong>Auto-provision</strong>.',
   },
   {
     src: '/src/assets/images/agent/user-guide/agent-profiles/8-auto-provision-select-profile.webp',
@@ -188,7 +188,7 @@ The same command works on every machine in the fleet: the provision key and secr
   },
 ]} />
 
-The agent stores the received credentials in its data volume (`credentials.json`, file mode `0600`) and uses them directly on every subsequent start; no provisioning request is repeated. To force re-provisioning, delete the file from the `tb-agent-data` volume or recreate the volume.
+The agent stores the received credentials in its data volume (`credentials.json`, file mode `0600`) and uses them directly on every subsequent start; no provisioning request is repeated. To force re-provisioning, delete the file from the `tb-agent-data` volume or recreate the volume. Re-provisioning registers a new agent; the old agent stays in the Agents list, and you can delete it.
 
 For every Edge or Gateway application installed this way, ThingsBoard also creates the related entity: an Edge named `Edge-<project>`, or a gateway device named `Gateway-<project>`. It generates the entity credentials and wires them into the application configuration, so the new Edge or gateway connects to the platform on first start. If the installation cannot be scheduled, the created entity is removed again.
 
@@ -196,19 +196,19 @@ For every Edge or Gateway application installed this way, ThingsBoard also creat
 
 The **Application profiles & bulk actions** tab of the agent profile lists the assigned <DocLink product={props.product} path='user-guide/agents/application-profiles'>application profiles</DocLink>. For each assignment you can:
 
-- **Relate on Auto-Discovery:** Automatically assigns this application profile to applications that agents discover on their hosts, when the application's Edge or Gateway image matches the profile's template. The toggle applies only to applications discovered after you turn it on; applications that agents have already discovered stay as they are. To bring an existing fleet under profile management, turn it on before the agents connect. See <DocLink product={props.product} path='user-guide/agents/application-profiles'>Application profiles and templates</DocLink> for the matching rules and cautions.
+- **Relate on Auto-Discovery:** Automatically assigns this application profile to applications that agents discover on their hosts, when the version in the application's Edge or Gateway image tag is the profile's template version. The setting applies only to applications discovered after you select it; applications that agents have already discovered stay as they are. To bring an existing fleet under profile management, select it before the agents connect. See <DocLink product={props.product} path='user-guide/agents/adopt-existing-deployments#relate-on-auto-discovery'>Adopt existing deployments</DocLink> for the matching rules and cautions.
 - **Run bulk actions:** Restart, update, upgrade, or delete every matching application across the fleet. See <DocLink product={props.product} path='user-guide/agents/bulk-actions'>Bulk actions</DocLink>.
 
 <ImageGallery images={[
   {
     src: '/src/assets/images/agent/user-guide/agent-profiles/12-relate-on-auto-discovery.webp',
     alt: 'The Application profiles & bulk actions tab with the Assign profile button and the Relate on Auto-Discovery checkbox of an assigned application profile highlighted',
-    caption: 'Assign application profiles and toggle <strong>Relate on Auto-Discovery</strong> per assignment.',
+    caption: 'Assign application profiles and select <strong>Relate on Auto-Discovery</strong> per assignment.',
   },
 ]} />
 
 <Aside type="danger" title="Relate on Auto-Discovery overrides the host configuration">
-With **Relate on Auto-Discovery** enabled, relating happens the moment an agent discovers an application for the first time: if the application's main Edge or Gateway image matches the profile's template version (like a host running `thingsboard-edge:4.3` and a profile whose template version is `thingsboard-edge:4.3`), the profile's Docker Compose configuration **overrides** the Docker Compose project on the host right away. Turning the toggle on changes nothing for applications that are already discovered. Before enabling the toggle, make sure the profile exactly matches the deployments running on the hosts whose agents will connect, including environment variables and volume names.
+With **Relate on Auto-Discovery** selected, ThingsBoard assigns the application profile when an agent reports an application for the first time and the version in its main Edge or Gateway image tag is the profile's template version, like a host running `thingsboard/tb-edge-pe:4.3.0EDGEPE` and a profile on `4.3.0EDGEPE`. The agent then redeploys the application with the profile's Docker Compose configuration, which **overrides** the Docker Compose project on the host. Before selecting the checkbox, make sure the profile exactly matches the deployments running on the hosts whose agents will connect, including environment variables and volume names.
 </Aside>
 
 An application profile can be assigned to several agent profiles. This supports staged rollouts: assign one Edge application profile to a staging and a production agent profile, <DocLink product={props.product} path='user-guide/agents/bulk-actions#bulk-upgrade'>bulk upgrade</DocLink> the staging fleet first, verify the result and adjust the configuration, then bulk upgrade production.
@@ -222,5 +222,5 @@ An application profile can be assigned to several agent profiles. This supports 
 ]} />
 
 <Aside type="tip">
-Assign application profiles before machines come online. With the **One application per assigned profile** strategy, each new host receives its full application set the moment the agent connects.
+With an auto-install strategy, assign application profiles before machines come online: each new host then receives its applications as soon as its agent connects.
 </Aside>
