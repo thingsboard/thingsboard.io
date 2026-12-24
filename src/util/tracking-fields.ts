@@ -3,4 +3,6 @@
 
 export const UTM_KEYS = ['utm_source', 'utm_medium', 'utm_campaign', 'utm_term', 'utm_content'] as const;
 
-export const TRACKING_FIELDS = [...UTM_KEYS, 'client_id', 'fpr'] as const;
+export const SOURCE_KEYS = ['tb_page', 'tb_button'] as const;
+
+export const TRACKING_FIELDS = [...UTM_KEYS, 'client_id', 'fpr', ...SOURCE_KEYS] as const;

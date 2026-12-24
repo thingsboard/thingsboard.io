@@ -23,12 +23,13 @@ GitHub Actions runs `pnpm check`, `pnpm lint:eslint`, `pnpm lint:slugcheck`, `pn
 
 `pnpm lint:linkcheck` runs in a separate pipeline and must also pass before a PR can merge; run it when a change adds, renames or removes pages, changes redirects, or edits internal links. If this session already made a build, `pnpm lint:linkcheck:nobuild` checks that one.
 
-These run in no pipeline, so run them by hand when the change touches what they cover. All three need a build. The defects they catch build, typecheck and lint clean.
+These run in no pipeline, so run them by hand when the change touches what they cover. All four need a build. The defects they catch build, typecheck and lint clean.
 
 | Command | Run it after changing |
 |---|---|
 | `pnpm lint:dualrender` | IoT Hub listing cards, their clone templates, or `iot-hub-listing-card-bind.ts`: checks that the server render and the client-cloned render still agree |
 | `pnpm lint:landmarks` | pages or layouts, links to a Cloud or License Portal sign-up (such a page must load the `UtmTracker.astro` script), marketing comparison tables, the site-wide tags in `starlight/SkipLink.astro`, a `firstFrameAfter` id or its marker. Starlight already emits the page's one `<main>`, so a page never adds its own |
+| `pnpm lint:buttons` | a button that leads to Cloud sign-up or sign-in, the License Portal or Contact us (a link or a popup opener), or a contact form: each needs a fixed ID, see `.claude/rules/tracked-buttons.md` |
 | `pnpm lint:css` | a component with a large `<style>`, or `starlight/Head.astro` |
 
 Run the checks for what you changed once, not again after they pass, unless a later edit could have changed the result.

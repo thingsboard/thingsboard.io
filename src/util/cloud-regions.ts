@@ -32,8 +32,10 @@ export type CloudRegionId = CloudRegion['id'];
 
 export type CloudFlow = 'signup' | 'signin';
 
+export const CLOUD_FLOW_PATH: Record<CloudFlow, string> = { signup: '/signup', signin: '/login' };
+
 export const cloudRegionHref = (region: CloudRegion, flow: CloudFlow) =>
-	`https://${region.host}${flow === 'signin' ? '/login' : '/signup'}`;
+	`https://${region.host}${CLOUD_FLOW_PATH[flow]}`;
 
 /** Sign-up ids must match `/installations/choose-region/`'s, so every sign-up click lands in one funnel. */
 export const cloudRegionGtmId = (region: CloudRegion, flow: CloudFlow) =>
