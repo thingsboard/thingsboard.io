@@ -1,6 +1,6 @@
 // Relative import on purpose: keeps this module loadable from the Astro
 // config chain, which resolves modules before tsconfig path aliases apply.
-import { EDGE_NEUTRAL_NAMES_FROM_VER } from '../data/versions.ts';
+import { EDGE_NEUTRAL_NAMES_FROM_VER, artifactVersion } from '../data/versions.ts';
 import { isCommunityProduct, type Products } from './site.models.ts';
 import { EDGE_RELEASES, EDGE_UPGRADE_GRAPH } from '../data/edge-releases.ts';
 import type { ReleaseFamily } from './releases-table.ts';
@@ -97,8 +97,6 @@ const isLtsFamily = (family: string) => versionAtLeast(family, EDGE_LTS_FROM_FAM
 const groupOf = (version: string) =>
 	UPGRADE_VERSIONS.find((u) => u.version === version)?.baseVersion ??
 	(version.split('.').length > 3 ? version.split('.').slice(0, 3).join('.') : version);
-/** "4.2.0" → "4.2" — release labels and package versions drop the GA ".0". */
-const shortVersion = (version: string) => version.replace(/^(\d+\.\d+)\.0$/, '$1');
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 /** "2026-10-01" → "Oct 1 2026" */
 const displayDate = (iso: string) => {
@@ -152,7 +150,7 @@ function deriveUpgradeVersions(): EdgeUpgradeVersion[] {
 		const patch = group !== version;
 		return {
 			version,
-			displayVersion: shortVersion(version),
+			displayVersion: artifactVersion(version),
 			family,
 			...(patch ? { baseVersion: group } : {}),
 			patch,
@@ -161,7 +159,7 @@ function deriveUpgradeVersions(): EdgeUpgradeVersion[] {
 			...(newestOutside ? { prevVersionAnchor: versionAnchor(newestOfGroup.get(groupOf(newestOutside)) ?? newestOutside) } : {}),
 			upgrade: outside.some((s) => s.db),
 			manualVersionUpgrade: false,
-			linuxPkgSuffix: shortVersion(version),
+			linuxPkgSuffix: artifactVersion(version),
 			anchor: versionAnchor(version),
 			releaseDate: releaseDateOf(version),
 			lts: isLtsFamily(family),
