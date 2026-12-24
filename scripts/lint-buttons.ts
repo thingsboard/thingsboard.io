@@ -1,6 +1,6 @@
 /**
  * Checks, in the built output, that every sign-up and contact button the site tracks has a fixed ID.
- * The rules are in CLAUDE.md under `lint:buttons`.
+ * The rules are in `.claude/rules/tracked-buttons.md`.
  *
  * Usage:
  *   pnpm lint:buttons            (after a build)
