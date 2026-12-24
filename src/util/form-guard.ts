@@ -1,6 +1,7 @@
 // Client-side protection for the Formspree contact forms: field validation with inline hints, an XSS
-// pre-check, a honeypot and a render-to-submit timing check.
+// pre-check, a honeypot, a render-to-submit timing check and a lock against repeat submits.
 
+import { onPageRestore } from '@root/scripts/page-restore';
 import { fillTrackingFields } from '@util/attribution';
 import { onConsentChange } from '@util/consent';
 
@@ -126,11 +127,11 @@ function showFakeThanks(form: HTMLFormElement): void {
 	form.innerHTML = FAKE_THANKS_HTML;
 }
 
-// Locks the submit button from an accepted submit until the page is left, and unlocks it if the visitor comes back
-// or the navigation is stopped. The returned function starts it, and gives false when a send is already on its way.
+// Returns the function that locks the submit button, which gives false when a send is already on its way.
 function bindSendingState(form: HTMLFormElement): () => boolean {
 	const submit = form.querySelector<HTMLButtonElement>('button[type="submit"]');
 	const label = submit ? [...submit.childNodes] : [];
+	const style = submit?.style.cssText ?? '';
 	const status = document.createElement('span');
 	status.className = 'ui-sr';
 	status.setAttribute('role', 'status');
@@ -138,13 +139,19 @@ function bindSendingState(form: HTMLFormElement): () => boolean {
 	// Firefox keeps a button disabled across a reload.
 	if (submit) submit.disabled = false;
 	let sending = false;
+	let posting = false;
+	let hadFocus = false;
 
 	const start = () => {
 		if (sending) return false;
 		sending = true;
+		posting = false;
 		status.textContent = SENDING_LABEL;
 		if (submit) {
-			submit.style.width = `${submit.getBoundingClientRect().width}px`;
+			hadFocus = document.activeElement === submit;
+			const { width } = submit.getBoundingClientRect();
+			// Full opacity: dimmed, the label is too faint to read.
+			Object.assign(submit.style, { minWidth: `min(${width}px, 100%)`, opacity: '1', pointerEvents: 'none' });
 			submit.replaceChildren(SENDING_LABEL);
 			submit.disabled = true;
 		}
@@ -156,25 +163,26 @@ function bindSendingState(form: HTMLFormElement): () => boolean {
 		sending = false;
 		status.textContent = '';
 		if (submit) {
-			submit.style.removeProperty('width');
+			submit.style.cssText = style;
 			submit.replaceChildren(...label);
 			submit.disabled = false;
+			if (hadFocus && document.activeElement === document.body) submit.focus({ preventScroll: true });
 		}
 	};
 
-	// Only a restored page: the first `pageshow` can come after a submit made while the page was still loading.
-	window.addEventListener('pageshow', (e) => {
-		if (e.persisted) stop();
-	});
+	onPageRestore(stop);
+
 	// Missing in older browsers, where a stopped send stays locked until a reload.
 	const { navigation } = window;
 	let unlock = 0;
 	navigation?.addEventListener('navigateerror', () => {
-		unlock = window.setTimeout(stop);
+		// Before the form's own post starts, the error is about an older navigation that the post replaces.
+		if (posting) unlock = window.setTimeout(stop);
 	});
-	// A hash link or `replaceState` also reports an error, just before its own event, but the post goes on.
 	navigation?.addEventListener('navigate', (e) => {
+		// A hash link or `replaceState` also reports an error, just before this event, but the post goes on.
 		if (e.destination.sameDocument) clearTimeout(unlock);
+		else posting = sending;
 	});
 
 	return start;
