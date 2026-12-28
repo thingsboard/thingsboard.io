@@ -175,7 +175,7 @@ function bindSendingState(form: HTMLFormElement): SendingState {
 
 	onPageRestore(stop);
 
-	// Missing in older browsers, where only the timeout unlocks a stopped send.
+	// Missing in older browsers.
 	const { navigation } = window;
 	let unlock = 0;
 	navigation?.addEventListener('navigateerror', () => {
@@ -183,8 +183,8 @@ function bindSendingState(form: HTMLFormElement): SendingState {
 		if (state === 'posting') unlock = window.setTimeout(stop);
 	});
 	navigation?.addEventListener('navigate', (e) => {
-		// A hash link or `replaceState` also reports an error, just before this event, but the post goes on.
-		if (e.destination.sameDocument) clearTimeout(unlock);
+		// A hash link, `replaceState` or a download also reports an error, just before this event, but the post goes on.
+		if (e.destination.sameDocument || e.downloadRequest !== null) clearTimeout(unlock);
 		else if (state === 'sending') state = 'posting';
 	});
 
