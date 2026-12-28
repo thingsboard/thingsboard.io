@@ -779,7 +779,7 @@ export const feedbackEntries: Record<string, FeedbackEntry[]> = {
 	],
 	'warehouse-monitoring': [
 		{
-			author: 'Steven Kruse',
+			author: 'Sven Kruse',
 			position: 'CEO',
 			companyName: 'SenseING GmbH',
 			id: 'senseing',

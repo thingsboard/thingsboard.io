@@ -1,6 +1,9 @@
+import { link, text, type ComparisonGroup } from '@models/product-comparison';
+import { TB, row } from '@data/trust-center/deployment';
+import { PRIVACY_POLICY_HREF } from '@data/trust-center/nav';
 import { SBOM_FROM_VER } from '@data/versions';
 
-/** The four security topic pages' rows, and Commitments' (`Catalog` renders them). */
+/** The security topic pages' control lists and tables, and Commitments' rows (`Catalog` renders the lists). */
 
 /** A line of a row's list, opening on a label: a protocol, or a deployment (which takes its icon). */
 export interface CatalogLine {
@@ -17,130 +20,6 @@ export interface CatalogRow {
 	lines?: CatalogLine[];
 	docs?: string;
 }
-
-const CAT_PRODUCT: CatalogRow[] = [
-	{
-		title: 'Secrets storage',
-		html: "An AES-256 encrypted vault for API tokens, passwords and certificates used in integrations and rule chains, so credentials don't sit in plain configuration.",
-		docs: '/docs/pe/user-guide/security/secrets-storage/',
-	},
-	{
-		title: 'Device authentication',
-		lines: [
-			{ label: 'MQTT', text: 'access token, MQTT Basic credentials or X.509 certificate.' },
-			{ label: 'HTTP', text: 'access token.' },
-			{ label: 'CoAP', text: 'access token or X.509 certificate.' },
-			{ label: 'LwM2M', text: 'pre-shared key, raw public key or X.509 certificate.' },
-			{ label: 'SNMP', text: 'community string (v1/v2c) or USM credentials (v3).' },
-			{
-				label: 'Mutual TLS',
-				text: 'on MQTT, CoAP and LwM2M, both the device and the server authenticate with X.509 certificates. For a device fleet, we recommend X.509 with a certificate chain.',
-			},
-		],
-		docs: '/docs/pe/user-guide/security/overview/',
-	},
-	{
-		title: 'Encrypted device transport',
-		configurable: true,
-		html: 'MQTT over TLS on port 8883, HTTP over TLS on 443, CoAP over DTLS on 5684, LwM2M over DTLS on 5686 and 5688, and SNMPv3 with USM authentication and encryption.',
-		docs: '/docs/pe/reference/mqtt-api/getting-connected/',
-	},
-	{
-		title: 'Custom domains with automatic SSL (ThingsBoard Cloud, web UI)',
-		html: 'Bind your own domain name; the platform provisions the SSL certificate automatically.',
-		docs: '/docs/pe/user-guide/security/domains/',
-	},
-];
-
-const CAT_DATA: CatalogRow[] = [
-	{
-		title: 'Data ownership',
-		html: "Customer data belongs to the customer. We process it on your behalf under the DPA and don't use it to train or improve ThingsBoard's own AI models.",
-	},
-	{
-		title: 'Tenant isolation',
-		lines: [
-			{
-				label: 'ThingsBoard Cloud',
-				text: 'every request is confined to its own tenant; customers and entity groups narrow access further.',
-			},
-			{ label: 'Private Cloud', text: 'a dedicated single-tenant cluster.' },
-			{ label: 'On-premises', text: 'your own installation.' },
-		],
-	},
-	{
-		title: 'Encryption in transit',
-		configurable: true,
-		html: 'Users and devices connect over TLS: HTTPS on 443, MQTTS on 8883, DTLS for CoAP and LwM2M.',
-	},
-	{
-		title: 'Secrets and passwords',
-		html: 'Stored secrets are encrypted with AES-256, and user passwords are stored as BCrypt hashes in every deployment.',
-	},
-	{
-		title: 'Storage region',
-		lines: [
-			{ label: 'ThingsBoard Cloud', text: 'North America or EU; data never moves between regions.' },
-			{ label: 'Private Cloud', text: 'North America, EU or APAC.' },
-			{ label: 'On-premises', text: 'wherever you deploy.' },
-		],
-	},
-	{
-		title: 'Backups',
-		lines: [
-			{ label: 'ThingsBoard Cloud', text: 'daily, with point-in-time recovery.' },
-			{ label: 'Private Cloud', text: 'nightly snapshots in a separate cloud region, kept 7 days by default.' },
-			{ label: 'On-premises', text: 'you run backups.' },
-		],
-	},
-	{
-		title: 'Data retention',
-		configurable: true,
-		lines: [
-			{ label: 'ThingsBoard Cloud', text: '30 to 365 days, depending on plan.' },
-			{ label: 'Private Cloud', text: '365 days by default; you can change it.' },
-			{ label: 'On-premises', text: 'you set it.' },
-		],
-	},
-	{
-		title: 'Export',
-		lines: [
-			{
-				label: 'Every deployment',
-				text: 'telemetry, entities and dashboards are available through the REST API at any time.',
-			},
-			{
-				label: 'Private Cloud',
-				text: 'when you leave, we prepare a full encrypted PostgreSQL/Cassandra dump of your data.',
-			},
-		],
-	},
-	{
-		title: 'Deletion',
-		lines: [
-			{ label: 'ThingsBoard Cloud', text: 'we delete your tenant after cancellation.' },
-			{
-				label: 'Private Cloud',
-				text: 'required data may survive subscription termination for auditing. Within 60 days, we permanently delete backups and cluster data.',
-			},
-			{ label: 'On-premises', text: 'you control deletion.' },
-		],
-	},
-	{
-		title: 'Access by ThingsBoard staff',
-		lines: [
-			{
-				label: 'ThingsBoard Cloud and Private Cloud',
-				text: "only authorized ThingsBoard engineers can access the infrastructure, with regular audits and monitoring. They work with your tenant's data only to handle a request you raised; access is role-based and logged.",
-			},
-			{ label: 'On-premises', text: 'we have no access to your installation.' },
-		],
-	},
-	{
-		title: 'Data center certifications',
-		html: 'ThingsBoard Cloud and Private Cloud run in data centers with ISO 27001, PCI DSS and SOC 2 attestations.',
-	},
-];
 
 const CAT_ACCESS: CatalogRow[] = [
 	{
@@ -230,21 +109,95 @@ const CAT_APPSEC: CatalogRow[] = [
 	},
 ];
 
-/** The four security topic pages (`[topic].astro`): each one's lede, description, list name and rows. */
-export const TOPIC_PAGES: Record<string, { lede: string; description: string; label: string; rows: CatalogRow[] }> = {
+/** A topic page's table: what ThingsBoard handles in each deployment model (`RESPONSIBILITY_COLUMNS`). */
+export interface TopicTable {
+	caption: string;
+	groups: ComparisonGroup[];
+}
+
+const EXPORT_API = 'Telemetry, entities and dashboards through the REST API at any time.';
+
+const TABLE_PRODUCT: TopicTable = {
+	caption: 'Product safety in ThingsBoard Cloud, Private Cloud and on-premises',
+	groups: [
+		{
+			rows: [
+				row('Secrets storage', Array(3).fill('AES-256 encrypted vault.')),
+				row('Certificate-based device authentication', Array(3).fill('Supported.')),
+				row('Data in transit encryption', ['Preconfigured.', 'Preconfigured.', 'Configurable.']),
+				row('TLS versions', [
+					...Array(2).fill('TLS 1.2 and 1.3 only. Post-quantum key exchange is supported.'),
+					'Configured by you.',
+				]),
+				row('Up-to-date dependencies', [TB, TB, `${TB}, installed by you`]),
+			],
+		},
+	],
+};
+
+const TABLE_DATA: TopicTable = {
+	caption: 'Data security in ThingsBoard Cloud, Private Cloud and on-premises',
+	groups: [
+		{
+			rows: [
+				row('Data ownership', [
+					...Array(2).fill(
+						"Your data belongs to you. We process it under the DPA and don't use it to train our own AI models."
+					),
+					'Your data stays in your installation.',
+				]),
+				row('Data isolation per tenant and its downstream hierarchy', Array(3).fill('By design.')),
+				row('Data sovereignty', Array(3).fill('By design.')),
+				row('Encryption in transit', ['Preconfigured.', 'Preconfigured.', 'Configurable.']),
+				row('Encryption at rest', [...Array(2).fill('AES-256 or stronger.'), 'Managed by you.']),
+				row('Secrets and credentials', Array(3).fill('Encrypted with AES-256.')),
+				row('User passwords', Array(3).fill('Salted hash.')),
+				row('Backups', [...Array(2).fill('Daily, weekly and monthly.'), 'Managed by you.']),
+				{
+					label: 'Telemetry data retention',
+					values: [
+						link('As per your plan.', '/docs/paas/reference/subscriptions/#storage-retention'),
+						link('As per your plan.', '/docs/private-cloud/subscription/#api-limits'),
+						text('Managed by you.'),
+					],
+				},
+				row('Export', [
+					EXPORT_API,
+					`${EXPORT_API} When you leave, we prepare a full encrypted PostgreSQL/Cassandra dump.`,
+					EXPORT_API,
+				]),
+				{
+					label: 'Deletion',
+					values: [
+						link('As per our privacy policy.', PRIVACY_POLICY_HREF),
+						link(
+							'Within 60 days of leaving.',
+							'/pricing/?product=thingsboard-private-cloud#tb-private-cloud-if-i-cancel-will-you-return-my-data'
+						),
+						text('Managed by you.'),
+					],
+				},
+			],
+		},
+	],
+};
+
+/** The four security topic pages (`[topic].astro`): each one's lede, description, and its control list or table. */
+export const TOPIC_PAGES: Record<
+	string,
+	{ lede: string; description: string } & ({ label: string; rows: CatalogRow[] } | { table: TopicTable })
+> = {
 	product: {
 		lede: "How the platform protects device connections, credentials and secrets, so you don't have to build this layer yourself.",
 		description:
-			'How ThingsBoard protects device connections, credentials and secrets: secrets storage, device authentication, encrypted transport and custom domains.',
-		label: 'Product security controls',
-		rows: CAT_PRODUCT,
+			'How ThingsBoard protects device connections, credentials and secrets: secrets storage, certificate-based device authentication, encryption in transit, TLS versions and up-to-date dependencies.',
+		table: TABLE_PRODUCT,
 	},
 	data: {
 		lede: 'What happens to the data your devices send to the platform, from the moment it arrives until you delete it.',
 		description:
 			'What happens to the data your devices send to ThingsBoard: ownership, isolation, encryption, storage region, backups, retention, export and deletion.',
-		label: 'Data security controls',
-		rows: CAT_DATA,
+		table: TABLE_DATA,
 	},
 	access: {
 		lede: 'Who can sign in, what each user can see, and a record of what they did. We built these controls into the platform; you decide how strictly to apply them in your tenant.',

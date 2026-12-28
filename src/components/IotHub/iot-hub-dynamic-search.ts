@@ -42,6 +42,9 @@ function updateResultsCount(countEl: HTMLElement, totalResults: number): void {
 //                          list URL when a card is opened, so the detail
 //                          page's parent crumb can name and link back to it
 //                          (see iot-hub-list-origin.ts).
+//   * `data-first-page-title` — `<title>` of page 1; falls back to the current
+//                          title. Set on every fetch, because the "Page N" in
+//                          a numbered page's title no longer fits the results.
 //
 // FilterPanel integration: when the page renders a FilterPanel, this
 // pipeline listens for `iot-hub-filter:change` and adds the selected
@@ -174,6 +177,7 @@ export function setupDynamicSearch(): void {
 	const initialPageSize =
 		Number.parseInt(root.dataset.pageSize ?? '', 10) || SEARCH_PAGE_SIZE;
 	const basePath = root.dataset.basePath ?? location.pathname;
+	const firstPageTitle = root.dataset.firstPageTitle ?? document.title;
 	// Hide the creator row on listing cards when scoped to a single creator
 	// (all cards share that creator — the row would be repetitive).
 	const showCreator = creatorId.length === 0;
@@ -452,6 +456,7 @@ export function setupDynamicSearch(): void {
 		lastRefetchOpts = opts;
 		if (opts.resetPage) currentPage = 1;
 		syncUrl();
+		document.title = firstPageTitle;
 		if (abort) abort.abort();
 		abort = new AbortController();
 		// The error panel is left in place across every refetch — only a

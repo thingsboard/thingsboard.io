@@ -8,6 +8,7 @@ export const data: CaseStudyData = {
 	pageSlug: 'lumen',
 	breadcrumb: 'Industrial IoT in manufacturing — Industry 4.0',
 	categories: ['Industry 4.0'],
+	logoColor: '/images/case-studies/color-logos/lumen.webp',
 
 	hero: {
 		category: 'INDUSTRIAL IOT',
@@ -21,7 +22,7 @@ export const data: CaseStudyData = {
 		logoAlt: 'Lumen logo',
 		logoWidth: 200,
 		logoHeight: 38,
-		backgroundImage: 'https://img.thingsboard.io/case-studies/lumen.webp',
+		backgroundImage: '/images/case-studies/lumen.webp',
 	},
 
 	statistics: [
@@ -102,32 +103,32 @@ export const data: CaseStudyData = {
 				title: 'Rule engine & automated workflows',
 				text: 'ThingsBoard’s rule engine enables automated alerts and anomaly detection for abnormal energy usage, equipment behavior, and environmental deviations. This strengthens preventive and predictive maintenance strategies.',
 				images: [
-					{ src: 'https://img.thingsboard.io/case-studies/alarms-table.webp', alt: 'ThingsBoard alarms table widget', title: 'ThingsBoard alarms table widget' },
-					{ src: 'https://img.thingsboard.io/case-studies/notification-widget.webp', alt: 'ThingsBoard notification widget', title: 'ThingsBoard notification widget' },
+					{ src: 'https://img.thingsboard.io/case-studies/alarms-table.webp', alt: 'ThingsBoard alarms table widget' },
+					{ src: 'https://img.thingsboard.io/case-studies/notification-widget.webp', alt: 'ThingsBoard notification widget' },
 				],
 			},
 			{
 				title: 'Asset hierarchies & multi-site modeling',
 				text: 'The platform’s asset hierarchy structure allows Lumen to model factories, production lines, machines, and utility systems in a structured and scalable way. This is essential for managing multi-site industrial operations efficiently.',
 				images: [
-					{ src: 'https://img.thingsboard.io/case-studies/entities-table.webp', alt: 'ThingsBoard entities table widget', title: 'ThingsBoard entities table widget' },
-					{ src: 'https://img.thingsboard.io/case-studies/maps-widgets.webp', alt: 'ThingsBoard maps widgets card', title: 'ThingsBoard maps widgets card' },
+					{ src: 'https://img.thingsboard.io/case-studies/entities-table.webp', alt: 'ThingsBoard entities table widget' },
+					{ src: 'https://img.thingsboard.io/case-studies/maps-widgets.webp', alt: 'ThingsBoard maps widgets' },
 				],
 			},
 			{
 				title: 'Advanced dashboarding & data visualization',
 				text: 'Highly customized dashboards transform complex telemetry into intuitive visualizations. Executives gain high-level KPI visibility, while technical teams access detailed operational metrics.',
 				images: [
-					{ src: 'https://img.thingsboard.io/case-studies/time-series-chart.webp', alt: 'Thingsboard time series chart widget', title: 'Thingsboard time series chart widget' },
-					{ src: 'https://img.thingsboard.io/case-studies/donut-widget.webp', alt: 'ThingsBoard doughnut chart widget', title: 'ThingsBoard doughnut chart widget' },
+					{ src: 'https://img.thingsboard.io/case-studies/time-series-chart.webp', alt: 'ThingsBoard time series chart widget' },
+					{ src: 'https://img.thingsboard.io/case-studies/donut-widget.webp', alt: 'ThingsBoard donut chart widget' },
 				],
 			},
 			{
 				title: 'Security, scalability & reliability',
 				text: 'ThingsBoard’s secure device authentication, encrypted communication, and role-based access control meet strict industrial IT standards. The platform handles large-scale industrial workloads while maintaining stability and responsiveness.',
 				images: [
-					{ src: 'https://img.thingsboard.io/case-studies/roles-table.webp', alt: 'ThingsBoard roles table widget', title: 'ThingsBoard roles table widget' },
-					{ src: 'https://img.thingsboard.io/case-studies/hierarchy-widget.webp', alt: 'ThingsBoard hierarchy widget', title: 'ThingsBoard hierarchy widget' }
+					{ src: 'https://img.thingsboard.io/case-studies/roles-table.webp', alt: 'ThingsBoard roles table widget' },
+					{ src: 'https://img.thingsboard.io/case-studies/hierarchy-widget.webp', alt: 'ThingsBoard hierarchy widget' }
 				],
 			},
 			{
@@ -143,8 +144,8 @@ export const data: CaseStudyData = {
 				],
 				secondText: 'This case demonstrates how Lumen Energy Solutions leverages ThingsBoard to build secure, scalable, and high-performance industrial IoT applications in demanding manufacturing environments.',
 				images: [
-					{ src: 'https://img.thingsboard.io/case-studies/thingsboard.webp', alt: 'ThingsBoard logo', title: 'ThingsBoard logo' },
-					{ src: 'https://img.thingsboard.io/case-studies/lumen-color.webp', alt: 'Lumen logo', title: 'Lumen logo' },
+					{ src: 'https://img.thingsboard.io/case-studies/thingsboard.webp', alt: 'ThingsBoard logo' },
+					{ src: 'https://img.thingsboard.io/case-studies/lumen-color.webp', alt: 'Lumen logo' },
 				],
 			},
 		],

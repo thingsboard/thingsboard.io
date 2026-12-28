@@ -44,7 +44,7 @@ export const SOURCE_AVAILABLE_ANNOUNCEMENT_DATE = '2026-09-29';
 export const TB_VER = CE_FULL_VER;
 
 /**
- * Drops the GA `.0` from artifact filenames and git tags (`4.4.0` → `4.4`).
+ * Drops the GA `.0` from artifact filenames, git tags and `thingsboard-docker-compose` branches (`4.4.0` → `4.4`).
  * Patches (`X.Y.Z`, Z>0) and GA hotfixes (`X.Y.0.P`) are returned unchanged.
  * NOT for Docker/Maven versions — those keep the full `X.Y.0`.
  */
@@ -70,7 +70,7 @@ export const CE_BRANCH = 'release-4.3';
  * names and plain version tags (no `tb-pe-` prefix, no `PE` suffix). Historical
  * upgrade steps below 4.4 build the old names themselves.
  */
-export const PE_FULL_VER = '4.4.2';
+export const PE_FULL_VER = '4.4.2.1';
 
 /**
  * Package filename and GitHub release-tag version — {@link PE_FULL_VER} with the

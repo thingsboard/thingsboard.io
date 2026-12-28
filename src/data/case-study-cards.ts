@@ -84,13 +84,13 @@ export const caseStudyCards: Record<string, CaseStudyCardData> = {
 	},
 	senseing: {
 		tag: 'Logistics & supply chain',
-		title: 'Transforming food logistics with IoT-powered temperature monitoring',
+		title: 'How SenseING combines temperature monitoring and end-to-end service processes with ThingsBoard',
 		image: '/images/case-studies/senseing.webp',
 		logo: { src: '/images/case-studies/senseing.svg', name: 'SenseING GmbH', width: 240, height: 56, displayHeight: 24 },
 		stats: [
-			{ value: '100%', label: 'Automation', long: ['Automated', 'temperature', 'monitoring'] },
-			{ value: '90%', label: 'Accuracy', long: ['Reduction', 'in human error'] },
-			{ value: '100+', label: 'Units', long: ['Storage and', 'transportation', 'units'] },
+			{ value: '22K', label: 'Devices', long: ['IoT devices'] },
+			{ value: '350+', label: 'Customers' },
+			{ value: '~64%', label: 'Savings', long: ['Cost savings', 'for the average', 'customer'] },
 		],
 	},
 };

@@ -8,6 +8,7 @@ export const data: CaseStudyData = {
 	pageSlug: 'crai',
 	breadcrumb: 'IoT in industrial automation — Industrial Automation',
 	categories: ['Industry 4.0'],
+	logoColor: '/images/case-studies/color-logos/crai.webp',
 
 	hero: {
 		category: 'INDUSTRIAL AUTOMATION',
@@ -19,7 +20,7 @@ export const data: CaseStudyData = {
 		logoAlt: 'CRAI logo',
 		logoWidth: 400,
 		logoHeight: 162,
-		backgroundImage: 'https://img.thingsboard.io/case-studies/crai.webp',
+		backgroundImage: '/images/case-studies/crai.webp',
 	},
 
 	statistics: [
@@ -104,32 +105,32 @@ export const data: CaseStudyData = {
 				title: 'Real-time monitoring of critical operational parameters',
 				text: 'Industrial automation systems require continuous visibility into key parameters such as voltage, current, frequency, pressure, temperature, RPM, and system states. ThingsBoard centralizes telemetry from industrial devices (PLCs, VFDs, generators, sensors, and energy meters) into real-time dashboards and charts, providing operators with instant access to both historical data and current operating conditions. This real-time visibility enables faster detection of abnormal equipment behavior, unexpected state changes, and performance deviations. As a result, organizations can improve uptime, enhance safety, and increase overall system reliability and efficiency.',
 				images: [
-					{ src: 'https://img.thingsboard.io/case-studies/time-series-chart.webp', alt: 'Thingsboard time series chart widget', title: 'Thingsboard time series chart widget' },
-					{ src: 'https://img.thingsboard.io/case-studies/entities-table.webp', alt: 'ThingsBoard entities table widget', title: 'ThingsBoard entities table widget' },
+					{ src: 'https://img.thingsboard.io/case-studies/time-series-chart.webp', alt: 'ThingsBoard time series chart widget' },
+					{ src: 'https://img.thingsboard.io/case-studies/entities-table.webp', alt: 'ThingsBoard entities table widget' },
 				],
 			},
 			{
 				title: 'Automated alerts and event-driven workflows',
 				text: 'Unexpected deviations in operational parameters can lead to equipment damage, production losses, or safety risks. ThingsBoard enables organizations to configure automated alerts and alarms that notify stakeholders when abnormal or critical conditions occur. Notifications can be delivered through dashboards and other communication channels to ensure rapid response. This approach reduces downtime, supports preventive maintenance strategies, and improves overall system reliability.',
 				images: [
-					{ src: 'https://img.thingsboard.io/case-studies/alarms-table.webp', alt: 'ThingsBoard alarms table widget', title: 'ThingsBoard alarms table widget' },
-					{ src: 'https://img.thingsboard.io/case-studies/notification-widget.webp', alt: 'ThingsBoard notification widget', title: 'ThingsBoard notification widget' },
+					{ src: 'https://img.thingsboard.io/case-studies/alarms-table.webp', alt: 'ThingsBoard alarms table widget' },
+					{ src: 'https://img.thingsboard.io/case-studies/notification-widget.webp', alt: 'ThingsBoard notification widget' },
 				],
 			},
 			{
 				title: 'Remote control and device interaction',
 				text: 'Modern industrial environments benefit from the ability to remotely interact with equipment to perform control actions and verify device states. ThingsBoard supports bi-directional communication with industrial assets, enabling operators to issue commands (e.g., start/stop equipment, reset faults, update setpoints) and request real-time device status. This capability reduces the need for on-site presence and enables faster, safer intervention when operational changes are required. Remote interaction improves flexibility and response times in industrial systems. Access to these control functions can be securely managed through ThingsBoard’s role-based access control and multi-tenancy features.',
 				images: [
-					{ src: 'https://img.thingsboard.io/case-studies/single-switch-widget.webp', alt: 'Thingsboard single switch widget', title: 'Thingsboard single switch widget' },
-					{ src: 'https://img.thingsboard.io/case-studies/power_button.webp', alt: 'Thingsboard power button widget', title: 'Thingsboard power button widget' },
+					{ src: 'https://img.thingsboard.io/case-studies/single-switch-widget.webp', alt: 'ThingsBoard single switch widget' },
+					{ src: 'https://img.thingsboard.io/case-studies/power_button.webp', alt: 'ThingsBoard power button widget' },
 				],
 			},
 			{
 				title: 'Historical analytics and performance optimization',
 				text: 'Access to historical operational data is essential for understanding system behavior and optimizing performance over time. ThingsBoard stores time-series telemetry and provides users with built-in visualization and analytical tools to explore trends, peaks, and anomalies. This enables operators and managers to identify inefficiencies, correlate events with operational outcomes, and validate expected behavior (e.g., reduced load outside operating hours). These data-driven insights support continuous improvement, improve system efficiency, and help teams anticipate potential issues before they become critical.',
 				images: [
-					{ src: 'https://img.thingsboard.io/case-studies/tables.webp', alt: 'ThingsBoard tables widget', title: 'ThingsBoard tables widget' },
-					{ src: 'https://img.thingsboard.io/case-studies/bar-chart.webp', alt: 'ThingsBoard bar chart widget', title: 'ThingsBoard bar chart widget' },
+					{ src: 'https://img.thingsboard.io/case-studies/tables.webp', alt: 'ThingsBoard tables widget' },
+					{ src: 'https://img.thingsboard.io/case-studies/bar-chart.webp', alt: 'ThingsBoard bar chart widget' },
 				],
 			},
 		],

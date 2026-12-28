@@ -8,6 +8,7 @@ export const data: CaseStudyData = {
 	pageSlug: 'mdeg',
 	breadcrumb: 'mdeg GmbH — Smart IoT Solutions',
 	categories: ['Smart IoT solution'],
+	logoColor: '/images/case-studies/color-logos/mdeg.webp',
 
 	hero: {
 		category: 'SMART IOT SOLUTIONS',
@@ -20,7 +21,7 @@ export const data: CaseStudyData = {
 		logoAlt: 'mdeg logo',
 		logoWidth: 500,
 		logoHeight: 126,
-		backgroundImage: 'https://img.thingsboard.io/case-studies/mdeg.webp',
+		backgroundImage: '/images/case-studies/mdeg.webp',
 	},
 
 	authoredQuote: {
@@ -84,8 +85,8 @@ export const data: CaseStudyData = {
 					'Scales from small proof-of-concepts to nationwide IoT deployments.',
 				],
 				images: [
-					{ src: 'https://img.thingsboard.io/case-studies/time-series-chart.webp', alt: 'Thingsboard time series chart widget', title: 'Thingsboard time series chart widget' },
-					{ src: 'https://img.thingsboard.io/case-studies/alarms-table.webp', alt: 'Thingsboard alarms table widget', title: 'Thingsboard alarms table widget' },
+					{ src: 'https://img.thingsboard.io/case-studies/time-series-chart.webp', alt: 'ThingsBoard time series chart widget' },
+					{ src: 'https://img.thingsboard.io/case-studies/alarms-table.webp', alt: 'ThingsBoard alarms table widget' },
 				],
 			},
 			{
@@ -97,8 +98,8 @@ export const data: CaseStudyData = {
 					'Interactive dashboards with real-time updates and control elements.',
 				],
 				images: [
-					{ src: 'https://img.thingsboard.io/case-studies/line-chart.webp', alt: 'Thingsboard line chart widget', title: 'Thingsboard line chart widget' },
-					{ src: 'https://img.thingsboard.io/case-studies/maps-widgets.webp', alt: 'Thingsboard maps widgets widget', title: 'Thingsboard maps widgets widget' },
+					{ src: 'https://img.thingsboard.io/case-studies/line-chart.webp', alt: 'ThingsBoard line chart widget' },
+					{ src: 'https://img.thingsboard.io/case-studies/maps-widgets.webp', alt: 'ThingsBoard maps widgets' },
 				],
 			},
 			{
@@ -110,8 +111,8 @@ export const data: CaseStudyData = {
 					'Integrate with external systems via REST API, MQTT, or cloud connectors.',
 				],
 				images: [
-					{ src: 'https://img.thingsboard.io/case-studies/single-switch-widget.webp', alt: 'Thingsboard single switch widget', title: 'Thingsboard single switch widget' },
-					{ src: 'https://img.thingsboard.io/case-studies/notification-widget.webp', alt: 'Thingsboard notification widget', title: 'Thingsboard notification widget' },
+					{ src: 'https://img.thingsboard.io/case-studies/single-switch-widget.webp', alt: 'ThingsBoard single switch widget' },
+					{ src: 'https://img.thingsboard.io/case-studies/notification-widget.webp', alt: 'ThingsBoard notification widget' },
 				],
 			},
 			{
@@ -123,8 +124,8 @@ export const data: CaseStudyData = {
 					'Secure data access via role-based permissions and audit logging.',
 				],
 				images: [
-					{ src: 'https://img.thingsboard.io/case-studies/dashboards-widget.webp', alt: 'Thingsboard dashboards widget', title: 'Thingsboard dashboards widget' },
-					{ src: 'https://img.thingsboard.io/case-studies/entities-table.webp', alt: 'Thingsboard entities table widget', title: 'Thingsboard entities table widget' },
+					{ src: 'https://img.thingsboard.io/case-studies/dashboards-widget.webp', alt: 'ThingsBoard dashboards widget' },
+					{ src: 'https://img.thingsboard.io/case-studies/entities-table.webp', alt: 'ThingsBoard entities table widget' },
 				],
 			},
 		],

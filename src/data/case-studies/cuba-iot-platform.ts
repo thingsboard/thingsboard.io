@@ -63,26 +63,30 @@ export const data: CaseStudyData = {
 			{
 				title: 'Unified asset model and dashboards',
 				text: 'ThingsBoard is configured around generator assets, sites, telemetry streams, alarms, and operator dashboards. Dispatchers can start from a fleet-level table, sort assets by status or alarm count, and drill down to a detailed generator page. The detailed panel consolidates engine state, generator electrical parameters, mains parameters, breaker states, runtime, and control mode.',
-				image: '/images/case-studies/cuba-iot-platform-2.webp',
+				image: '/src/assets/images/case-studies/cuba-iot-platform/cuba-iot-platform-2.webp',
 				imageAlt: 'Generator and mains telemetry charts in a ThingsBoard dashboard',
+				zoom: true,
 			},
 			{
 				title: 'Rule Engine alarms and operational notifications',
 				text: 'Rule chains process controller alarms, fuel level, battery voltage, coolant temperature, oil pressure, operating mode, and generator/mains state. Notifications are routed to responsible users through Telegram, SMS, and email. Each event can include the site, generator, source gateway, parameter, value, and timestamp, reducing the need for manual dashboard checks.',
-				image: '/images/case-studies/cuba-iot-platform-3.webp',
+				image: '/src/assets/images/case-studies/cuba-iot-platform/cuba-iot-platform-3.webp',
 				imageAlt: 'CUBA RePort generator monitoring dashboard with engine, generator, and mains panels',
+				zoom: true,
 			},
 			{
 				title: 'Historical analytics and service workflows',
 				text: 'Time-series widgets show current and historical data for any selected period. Operators can analyze mains outages, generator starts, fuel refills, engine stops, voltage, current, power, oil pressure, coolant temperature, and battery behavior. This supports readiness proof, outage investigation, fuel theft detection, and maintenance planning based on actual runtime.',
-				image: '/images/case-studies/cuba-iot-platform-4.webp',
+				image: '/src/assets/images/case-studies/cuba-iot-platform/cuba-iot-platform-4.webp',
 				imageAlt: 'Historical charts of fuel level, coolant temperature, oil pressure, and power',
+				zoom: true,
 			},
 			{
 				title: 'ThingsBoard implementation',
 				text: 'CUBA deployed ThingsBoard as the central monitoring layer for diesel generator assets. CUBA RePort gateways poll generator controllers over industrial protocols and publish structured telemetry to the platform. ThingsBoard stores telemetry, manages assets and dashboards, processes alarm rules, and sends notifications to responsible users.',
-				image: '/images/case-studies/cuba-iot-platform-5.webp',
+				image: '/src/assets/images/case-studies/cuba-iot-platform/cuba-iot-platform-5.webp',
 				imageAlt: 'Mains and generator current and power charts in ThingsBoard',
+				zoom: true,
 			},
 		],
 	},
@@ -97,12 +101,10 @@ export const data: CaseStudyData = {
 					{
 						src: 'https://img.thingsboard.io/case-studies/sensors-widget.webp',
 						alt: 'ThingsBoard sensors widget',
-						title: 'ThingsBoard sensors widget',
 					},
 					{
 						src: 'https://img.thingsboard.io/case-studies/entities-table.webp',
 						alt: 'ThingsBoard entities table widget',
-						title: 'ThingsBoard entities table widget',
 					},
 				],
 			},
@@ -113,12 +115,10 @@ export const data: CaseStudyData = {
 					{
 						src: 'https://img.thingsboard.io/case-studies/tables.webp',
 						alt: 'ThingsBoard tables widget',
-						title: 'ThingsBoard tables widget',
 					},
 					{
 						src: 'https://img.thingsboard.io/case-studies/bar-chart.webp',
 						alt: 'ThingsBoard bar chart widget',
-						title: 'ThingsBoard bar chart widget',
 					},
 				],
 			},
@@ -129,12 +129,10 @@ export const data: CaseStudyData = {
 					{
 						src: 'https://img.thingsboard.io/case-studies/line-chart.webp',
 						alt: 'ThingsBoard line chart widget',
-						title: 'ThingsBoard line chart widget',
 					},
 					{
 						src: 'https://img.thingsboard.io/case-studies/alarms-table.webp',
 						alt: 'ThingsBoard alarms table widget',
-						title: 'ThingsBoard alarms table widget',
 					},
 				],
 			},
@@ -145,12 +143,10 @@ export const data: CaseStudyData = {
 					{
 						src: 'https://img.thingsboard.io/case-studies/pie-chart.webp',
 						alt: 'ThingsBoard pie chart widget',
-						title: 'ThingsBoard pie chart widget',
 					},
 					{
 						src: 'https://img.thingsboard.io/case-studies/battery-level.webp',
 						alt: 'ThingsBoard battery level widget',
-						title: 'ThingsBoard battery level widget',
 					},
 				],
 			},
@@ -161,12 +157,10 @@ export const data: CaseStudyData = {
 					{
 						src: 'https://img.thingsboard.io/case-studies/alarms-table-2.webp',
 						alt: 'ThingsBoard alarms table widget',
-						title: 'ThingsBoard alarms table widget',
 					},
 					{
 						src: 'https://img.thingsboard.io/case-studies/notification-widget.webp',
 						alt: 'ThingsBoard notification widget',
-						title: 'ThingsBoard notification widget',
 					},
 				],
 			},

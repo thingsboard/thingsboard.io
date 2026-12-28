@@ -8,6 +8,7 @@ export const data: CaseStudyData = {
 	pageSlug: 'oxi',
 	breadcrumb: 'OXI TRADE — Smart Energy',
 	categories: ['Smart energy'],
+	logoColor: '/images/case-studies/color-logos/oxi.svg',
 
 	hero: {
 		category: 'SMART ENERGY',
@@ -20,7 +21,7 @@ export const data: CaseStudyData = {
 		logoAlt: 'OXI Trade logo',
 		logoWidth: 153,
 		logoHeight: 156,
-		backgroundImage: 'https://img.thingsboard.io/case-studies/oxi.webp',
+		backgroundImage: '/images/case-studies/oxi.webp',
 	},
 
 	statistics: [
@@ -98,32 +99,32 @@ export const data: CaseStudyData = {
 				title: 'Real-time energy monitoring',
 				text: 'ThingsBoard allows seamless integration with various energy meters and IoT devices, facilitating real-time data collection on energy consumption and generation. This continuous monitoring provides immediate insights into system performance, aiding in the identification of inefficiencies and areas for improvement',
 				images: [
-					{ src: 'https://img.thingsboard.io/case-studies/line-chart.webp', alt: 'Thingsboard line chart widget', title: 'Thingsboard line chart widget' },
-					{ src: 'https://img.thingsboard.io/case-studies/analogue-gauge.webp', alt: 'Thingsboard analogue gauge widget', title: 'Thingsboard analogue gauge widget' },
+					{ src: 'https://img.thingsboard.io/case-studies/line-chart.webp', alt: 'ThingsBoard line chart widget' },
+					{ src: 'https://img.thingsboard.io/case-studies/analogue-gauge.webp', alt: 'ThingsBoard analogue gauge widget' },
 				],
 			},
 			{
 				title: 'Advanced data visualization',
 				text: "The platform offers customizable dashboards that present complex energy data in an intuitive and user-friendly manner. Users can visualize energy usage patterns, compare performance metrics, and track key indicators over time, supporting informed decision-making and strategic planning.",
 				images: [
-					{ src: 'https://img.thingsboard.io/case-studies/maps-widgets.webp', alt: 'Thingsboard maps widgets widget', title: 'Thingsboard maps widgets widget' },
-					{ src: 'https://img.thingsboard.io/case-studies/donut-widget.webp', alt: 'Thingsboard donut chart widget', title: 'Thingsboard donut chart widget' },
+					{ src: 'https://img.thingsboard.io/case-studies/maps-widgets.webp', alt: 'ThingsBoard maps widgets' },
+					{ src: 'https://img.thingsboard.io/case-studies/donut-widget.webp', alt: 'ThingsBoard donut chart widget' },
 				],
 			},
 			{
 				title: 'Automated alerts and notifications',
 				text: "ThingsBoard's rule engine enables the configuration of automated alerts for specific events or thresholds, such as equipment malfunctions or energy overuse. These timely notifications allow for prompt responses to potential issues, minimizing downtime and enhancing overall system reliability.",
 				images: [
-					{ src: 'https://img.thingsboard.io/case-studies/alarms-table-2.webp', alt: 'Thingsboard alarms table widget', title: 'Thingsboard alarms table widget' },
-					{ src: 'https://img.thingsboard.io/case-studies/notification-widget.webp', alt: 'Thingsboard notification widget', title: 'Thingsboard notification widget' },
+					{ src: 'https://img.thingsboard.io/case-studies/alarms-table-2.webp', alt: 'ThingsBoard alarms table widget' },
+					{ src: 'https://img.thingsboard.io/case-studies/notification-widget.webp', alt: 'ThingsBoard notification widget' },
 				],
 			},
 			{
 				title: 'Flexible deployment options',
 				text: 'Catering to diverse organizational needs, ThingsBoard supports both cloud-based and on-premises deployments. This flexibility ensures that companies can choose the most suitable infrastructure for their energy management solutions, whether prioritizing scalability, security, or control.',
 				images: [
-					{ src: 'https://img.thingsboard.io/case-studies/entities-table-3.webp', alt: 'Thingsboard entities table widget', title: 'Thingsboard entities table widget' },
-					{ src: 'https://img.thingsboard.io/case-studies/single-switch-widget.webp', alt: 'Thingsboard single switch widget', title: 'Thingsboard single switch widget' },
+					{ src: 'https://img.thingsboard.io/case-studies/entities-table-3.webp', alt: 'ThingsBoard entities table widget' },
+					{ src: 'https://img.thingsboard.io/case-studies/single-switch-widget.webp', alt: 'ThingsBoard single switch widget' },
 				],
 			},
 		],

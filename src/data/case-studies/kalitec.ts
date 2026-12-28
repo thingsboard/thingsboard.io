@@ -8,6 +8,7 @@ export const data: CaseStudyData = {
 	pageSlug: 'kalitec',
 	breadcrumb: 'Kalitec — Smart Infrastructure',
 	categories: ['Smart infrastructure'],
+	logoColor: '/images/case-studies/color-logos/kalitec.webp',
 
 	hero: {
 		category: 'SMART INFRASTRUCTURE',
@@ -19,7 +20,7 @@ export const data: CaseStudyData = {
 		logoAlt: 'Kalitec logo',
 		logoWidth: 410,
 		logoHeight: 104,
-		backgroundImage: 'https://img.thingsboard.io/case-studies/kalitec.webp',
+		backgroundImage: '/images/case-studies/kalitec.webp',
 	},
 
 	statistics: [
@@ -100,24 +101,24 @@ export const data: CaseStudyData = {
 				title: 'Effortless multi-tenant management and automation',
 				text: 'ThingsBoard offers a powerful set of features that are ideal for smart signage applications. Its multi-tenant architecture allows to securely manage multiple customer projects from a single platform. The advanced rule engine enables real-time data processing and automation \u2014 a critical capability for managing dynamic traffic signs and alerts.',
 				images: [
-					{ src: 'https://img.thingsboard.io/case-studies/single-switch-widget.webp', alt: 'Thingsboard single switch widget', title: 'Thingsboard single switch widget' },
-					{ src: 'https://img.thingsboard.io/case-studies/entities-table.webp', alt: 'Thingsboard entities table widget', title: 'Thingsboard entities table widget' },
+					{ src: 'https://img.thingsboard.io/case-studies/single-switch-widget.webp', alt: 'ThingsBoard single switch widget' },
+					{ src: 'https://img.thingsboard.io/case-studies/entities-table.webp', alt: 'ThingsBoard entities table widget' },
 				],
 			},
 			{
 				title: 'Easy device connectivity and remote updates',
 				text: 'With support for multiple connectivity protocols like MQTT, CoAP, and HTTP, the platform easily integrates with various IoT devices used in the field. The remote device management tools help monitor device health, push firmware updates, and configure devices without on-site intervention.',
 				images: [
-					{ src: 'https://img.thingsboard.io/case-studies/alarms-table-2.webp', alt: 'Thingsboard alarms table widget', title: 'Thingsboard alarms table widget' },
-					{ src: 'https://img.thingsboard.io/case-studies/notification-widget.webp', alt: 'Thingsboard notification widget', title: 'Thingsboard notification widget' },
+					{ src: 'https://img.thingsboard.io/case-studies/alarms-table-2.webp', alt: 'ThingsBoard alarms table widget' },
+					{ src: 'https://img.thingsboard.io/case-studies/notification-widget.webp', alt: 'ThingsBoard notification widget' },
 				],
 			},
 			{
 				title: 'Live dashboards and unlimited scalability',
 				text: 'A customizable dashboard builder enables real-time data visualisation and remote control for signage status, messages, and diagnostics. Additionally, the platform\'s scalability ensures smooth performance whether you\'re managing tens or thousands of signs.',
 				images: [
-					{ src: 'https://img.thingsboard.io/case-studies/line-chart.webp', alt: 'Thingsboard line chart widget', title: 'Thingsboard line chart widget' },
-					{ src: 'https://img.thingsboard.io/case-studies/maps-widgets.webp', alt: 'Thingsboard maps widgets widget', title: 'Thingsboard maps widgets widget' },
+					{ src: 'https://img.thingsboard.io/case-studies/line-chart.webp', alt: 'ThingsBoard line chart widget' },
+					{ src: 'https://img.thingsboard.io/case-studies/maps-widgets.webp', alt: 'ThingsBoard maps widgets' },
 				],
 			},
 		],

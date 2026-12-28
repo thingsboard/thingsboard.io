@@ -8,6 +8,7 @@ export const data: CaseStudyData = {
 	pageSlug: 'ibt-systems',
 	breadcrumb: 'IBT Systems — Precision Livestock Farming',
 	categories: ['Smart agriculture'],
+	logoColor: '/images/case-studies/color-logos/ibt-systems.webp',
 
 	hero: {
 		category: 'PRECISION LIVESTOCK FARMING',
@@ -52,20 +53,23 @@ export const data: CaseStudyData = {
 			{
 				title: 'ThingsBoard allowed very fast prototyping',
 				text: 'Thanks to its intuitive and well-documented structure, ThingsBoard allowed a small team of young engineers to design and implement an eye-catching prototype of a complete dashboard in a short time, while maintaining a clear control on the service costs.',
-				image: '/images/case-studies/ibt-systems-1.webp',
+				image: '/src/assets/images/case-studies/ibt-systems/ibt-systems-1.webp',
 				imageAlt: 'ThingsBoard barn monitoring dashboard built by IBT Systems',
+				zoom: true,
 			},
 			{
 				title: 'Fast integration with IoT devices',
 				text: 'The prototype was right away used to start the integration of several different types of IoT data sources. The flexibility of input gateways and the variety of supported protocols allowed us to easily adapt to the peculiar data structures needed by the in-field system.',
-				image: '/images/case-studies/ibt-systems-2.webp',
+				image: '/src/assets/images/case-studies/ibt-systems/ibt-systems-2.webp',
 				imageAlt: 'Oscilloscope used during the integration of IoT devices',
+				zoom: true,
 			},
 			{
 				title: 'Involving the end user to simplify system evolution',
 				text: 'Thanks to the user-friendly interface for creating new dashboards, we were able to directly involve end users in the design process by collaborating closely with them. This allowed us to streamline and accelerate the development process and improve the satisfaction levels of the researchers involved.',
-				image: '/images/case-studies/ibt-systems-3.webp',
+				image: '/src/assets/images/case-studies/ibt-systems/ibt-systems-3.webp',
 				imageAlt: 'IBT Systems team collaborating with end users on dashboard design',
+				zoom: true,
 			},
 			{
 				title: 'Comply with regulations',
@@ -86,12 +90,10 @@ export const data: CaseStudyData = {
 					{
 						src: 'https://img.thingsboard.io/case-studies/sensors-widget.webp',
 						alt: 'ThingsBoard sensors widget',
-						title: 'ThingsBoard sensors widget',
 					},
 					{
 						src: 'https://img.thingsboard.io/case-studies/entities-table.webp',
 						alt: 'ThingsBoard entities table widget',
-						title: 'ThingsBoard entities table widget',
 					},
 				],
 			},
@@ -102,12 +104,10 @@ export const data: CaseStudyData = {
 					{
 						src: 'https://img.thingsboard.io/case-studies/tables.webp',
 						alt: 'ThingsBoard tables widget',
-						title: 'ThingsBoard tables widget',
 					},
 					{
 						src: 'https://img.thingsboard.io/case-studies/bar-chart.webp',
 						alt: 'ThingsBoard bar chart widget',
-						title: 'ThingsBoard bar chart widget',
 					},
 				],
 			},
@@ -118,12 +118,10 @@ export const data: CaseStudyData = {
 					{
 						src: 'https://img.thingsboard.io/case-studies/line-chart.webp',
 						alt: 'ThingsBoard line chart widget',
-						title: 'ThingsBoard line chart widget',
 					},
 					{
 						src: 'https://img.thingsboard.io/case-studies/entities-table-3.webp',
 						alt: 'ThingsBoard entities table widget',
-						title: 'ThingsBoard entities table widget',
 					},
 				],
 			},
@@ -134,12 +132,10 @@ export const data: CaseStudyData = {
 					{
 						src: 'https://img.thingsboard.io/case-studies/alarms-table.webp',
 						alt: 'ThingsBoard alarms table widget',
-						title: 'ThingsBoard alarms table widget',
 					},
 					{
 						src: 'https://img.thingsboard.io/case-studies/notification-widget.webp',
 						alt: 'ThingsBoard notification widget',
-						title: 'ThingsBoard notification widget',
 					},
 				],
 			},

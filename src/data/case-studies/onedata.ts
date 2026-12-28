@@ -8,6 +8,7 @@ export const data: CaseStudyData = {
 	pageSlug: 'onedata',
 	breadcrumb: 'Multi-Specialty Hospital — Healthcare',
 	categories: ['Smart IoT solution'],
+	logoColor: '/images/case-studies/color-logos/onedata.webp',
 
 	hero: {
 		category: 'HEALTHCARE',
@@ -20,7 +21,7 @@ export const data: CaseStudyData = {
 		logoAlt: 'OneData logo',
 		logoWidth: 200,
 		logoHeight: 38,
-		backgroundImage: 'https://img.thingsboard.io/case-studies/onedata.webp',
+		backgroundImage: '/images/case-studies/onedata.webp',
 	},
 
 	statistics: [
@@ -91,32 +92,32 @@ export const data: CaseStudyData = {
 				title: 'Rule Engine',
 				text: 'Processes telemetry to trigger actions like alarms for asset misuse, automating workflows that reduced manual checks by 60%. Custom chains filter data for efficiency in high-volume settings.',
 				images: [
-					{ src: 'https://img.thingsboard.io/case-studies/entities-table.webp', alt: 'ThingsBoard entities table widget', title: 'ThingsBoard entities table widget' },
-					{ src: 'https://img.thingsboard.io/case-studies/value-card.webp', alt: 'ThingsBoard value card widget', title: 'ThingsBoard value card widget' },
+					{ src: 'https://img.thingsboard.io/case-studies/entities-table.webp', alt: 'ThingsBoard entities table widget' },
+					{ src: 'https://img.thingsboard.io/case-studies/value-card.webp', alt: 'ThingsBoard value card widget' },
 				],
 			},
 			{
 				title: 'Asset hierarchies',
 				text: 'Organizes devices into logical groups (e.g., by ward), enabling bulk management and inheritance of rules, simplifying oversight for 80-bed facilities.',
 				images: [
-					{ src: 'https://img.thingsboard.io/case-studies/hierarchy-widget.webp', alt: 'ThingsBoard hierarchy widget', title: 'ThingsBoard hierarchy widget' },
-					{ src: 'https://img.thingsboard.io/case-studies/roles-table.webp', alt: 'Thingsboard roles table widget', title: 'Thingsboard roles table widget' },
+					{ src: 'https://img.thingsboard.io/case-studies/hierarchy-widget.webp', alt: 'ThingsBoard hierarchy widget' },
+					{ src: 'https://img.thingsboard.io/case-studies/roles-table.webp', alt: 'ThingsBoard roles table widget' },
 				],
 			},
 			{
 				title: 'Dashboarding',
 				text: 'Interactive visualizations with maps and charts provide role-based views, empowering staff with instant insights and cutting response times by 50%.',
 				images: [
-					{ src: 'https://img.thingsboard.io/case-studies/time-series-chart.webp', alt: 'Thingsboard time series chart widget', title: 'Thingsboard time series chart widget' },
-					{ src: 'https://img.thingsboard.io/case-studies/maps-widgets.webp', alt: 'ThingsBoard maps widget', title: 'ThingsBoard maps widget' },
+					{ src: 'https://img.thingsboard.io/case-studies/time-series-chart.webp', alt: 'ThingsBoard time series chart widget' },
+					{ src: 'https://img.thingsboard.io/case-studies/maps-widgets.webp', alt: 'ThingsBoard maps widgets' },
 				],
 			},
 			{
 				title: 'Alarms and security',
 				text: 'Configurable notifications via SMS/email, plus RBAC and encryption, ensure secure, proactive operations, preventing breaches while scaling seamlessly.',
 				images: [
-					{ src: 'https://img.thingsboard.io/case-studies/alarms-table.webp', alt: 'ThingsBoard alarms table widget', title: 'ThingsBoard alarms table widget' },
-					{ src: 'https://img.thingsboard.io/case-studies/notification-widget.webp', alt: 'ThingsBoard notification widget', title: 'ThingsBoard notification widget' },
+					{ src: 'https://img.thingsboard.io/case-studies/alarms-table.webp', alt: 'ThingsBoard alarms table widget' },
+					{ src: 'https://img.thingsboard.io/case-studies/notification-widget.webp', alt: 'ThingsBoard notification widget' },
 				],
 			},
 		],

@@ -23,6 +23,33 @@ export interface PowerBlock {
 	secondText?: string;
 	image: string;
 	imageAlt: string;
+	/** A product screen or diagram worth a closer look: opens full size on click. Leave off for stock photos. */
+	zoom?: boolean;
+}
+
+export interface PowerModule {
+	title: string;
+	text: string;
+}
+
+export interface PowerShot {
+	src: string;
+	alt: string;
+	caption: string;
+}
+
+/** The first shot spans the section, the rest sit side by side under it. */
+export interface PowerSubsection {
+	title: string;
+	shots?: PowerShot[];
+	paragraphs?: string[];
+}
+
+export interface HelpImage {
+	src: string;
+	alt: string;
+	/** A larger picture to open on click instead of this one, for a card cut from a screenshot. */
+	opens?: string;
 }
 
 export interface HelpBlock {
@@ -30,7 +57,7 @@ export interface HelpBlock {
 	text: string;
 	listItems?: string[];
 	secondText?: string;
-	images: { src: string; alt: string; title?: string }[];
+	images: HelpImage[];
 }
 
 export interface AwardData {
@@ -56,6 +83,8 @@ export interface CaseStudyData {
 	 * white-flatten logos (catalog card, contact CTA) render it as-is instead.
 	 */
 	logoIsLightOnDark?: boolean;
+	/** The logo in the company's own colours. The catalog card and contact CTA show it on a light plate, in place of the white one. */
+	logoColor?: string;
 
 	hero: {
 		category: string;
@@ -84,7 +113,10 @@ export interface CaseStudyData {
 		companyName: string;
 		/** Overrides the default "How ThingsBoard powers {companyName}?" section heading. */
 		heading?: string;
-		blocks: PowerBlock[];
+		intro?: string[];
+		modules?: PowerModule[];
+		blocks?: PowerBlock[];
+		sections?: PowerSubsection[];
 	};
 
 	customerQuote?: QuoteData;
@@ -134,8 +166,9 @@ export interface CaseStudyCard {
 	description: string;
 	logo: string;
 	logoAlt: string;
-	logoHeight?: number;
 	/** See CaseStudyData.logoIsLightOnDark. */
 	logoIsLightOnDark?: boolean;
+	/** See CaseStudyData.logoColor. */
+	logoColor?: string;
 	backgroundImage: string;
 }

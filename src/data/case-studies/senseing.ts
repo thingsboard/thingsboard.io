@@ -1,70 +1,118 @@
 import type { CaseStudyData } from './types';
 
+const LOGO = '/images/case-studies/senseing/senseing-logo-on-dark.webp';
+const IMG = '/src/assets/images/case-studies/senseing/';
+
 export const data: CaseStudyData = {
-	title: 'How SenseING GmbH Optimized Cold Chain Monitoring with ThingsBoard',
-	pageTitle: 'How SenseING GmbH Optimized Cold Chain Monitoring',
+	title: 'How SenseING combines temperature monitoring and end-to-end service processes with ThingsBoard',
+	pageTitle: 'How SenseING Automates Cold Chain Temperature Monitoring',
 	description:
-		"Discover how SenseING GmbH enhanced food logistics by integrating ThingsBoard's IoT platform\u2014achieving real-time temperature monitoring, reducing human error, and ensuring regulatory compliance across 100+ storage and transportation units.",
+		'Cold chain monitoring with 22,000 IoT devices: see how SenseING documents temperatures automatically and runs its own service processes on ThingsBoard.',
 	pageSlug: 'senseing',
 	breadcrumb: 'SenseING GmbH — Cold Chain Monitoring',
 	categories: ['Cold chain monitoring'],
+	logoIsLightOnDark: true,
 
 	hero: {
 		category: 'COLD CHAIN MONITORING',
-		heading: 'Transforming food logistics with IoT-powered temperature monitoring',
+		heading: 'How SenseING combines temperature monitoring and end-to-end service processes with ThingsBoard',
 		paragraphs: [
-			'Our client specializes in food logistics, where maintaining optimal storage and transportation conditions is critical. To ensure food safety and compliance, they needed a reliable, scalable, and easy-to-implement IoT solution for automated temperature monitoring and documentation.',
+			'SenseING is a service provider for sensor-based monitoring and documentation of storage and ambient temperatures. Its focus is on food retail, logistics and healthcare.',
+			'SenseING offers a complete service covering sensors, cloud and ongoing support, including annual recalibration. It also takes on the tasks required to keep the solution running over the long term.',
 		],
-		logo: 'https://img.thingsboard.io/case-studies/senseing.svg',
+		logo: LOGO,
 		logoAlt: 'SenseING GmbH logo',
-		logoWidth: 240,
-		logoHeight: 56,
-		backgroundImage: 'https://img.thingsboard.io/case-studies/senseing.webp',
+		logoWidth: 600,
+		logoHeight: 156,
+		backgroundImage: '/images/case-studies/senseing.webp',
 	},
 
 	statistics: [
-		{ value: 100, suffix: '%', label: 'automated temperature monitoring' },
-		{ value: 90, suffix: '%', label: 'reduction in human error' },
-		{ value: 100, suffix: '+', label: 'storage and transportation units' },
+		{ value: 22000, label: 'IoT devices' },
+		{ value: 350, suffix: '+', label: 'customers' },
+		{ value: 64, prefix: '~', suffix: '%', label: 'cost savings for the average customer' },
 	],
 
+	quote: {
+		text: '\u201CWe see the cloud as the central tool for our complete service. That\u2019s why we also map our own processes there. We think in modules and pass information along from the order through production, calibration and shipping to customer care. This creates the foundation for working efficiently and supporting our customers reliably over the long term.\u201D',
+		author: 'Sven Kruse',
+		role: 'CEO',
+		company: 'SenseING GmbH',
+		photo: 'https://img.thingsboard.io/case-studies/Steven_Kruse.webp',
+	},
+
 	problem: {
-		description:
-			'Food logistics require precise monitoring of temperature and storage conditions to prevent spoilage and ensure regulatory compliance. The client sought an IoT platform that could.',
 		challenges: [
-			'Integrate with various sensor solutions.',
-			'Provide real-time data visualization and alerts.',
-			'Require minimal development effort for customization.',
-			'Scale efficiently to accommodate expanding operations.',
+			'Manual checks and paper logs create ongoing effort for customers in food retail, logistics and healthcare.',
+			'Order information must be complete and traceable across multiple departments.',
+			'Customer-specific orders, production planning and regular recalibration require coordinating many recurring work steps.',
+			'Varying order configurations make assembling, packing and preparing shipping documents time-consuming.',
+			'Customer Care needs an overview of ongoing operations and of how customers work with the dashboards.',
 		],
 		results: [
-			'Continuous tracking of temperature and storage conditions.',
-			'Seamless multi-sensor integration across locations.',
-			'Tailored visualizations for better data insights.',
-			'Instant notifications in case of temperature deviations.',
+			'Automatic recording and centralized documentation of temperatures.',
+			'End-to-end flow of information from order management through production and calibration to shipping and customer care, enabled by interconnected cloud modules.',
+			'Service processes run centrally with task-specific dashboards as the foundation for standardized workflows and further growth.',
+			'Guided shipping process with packing instructions and API-based generation of delivery notes and shipping labels.',
+			'Monitoring and automatic usage summaries provide a better information basis for targeted support and the further development of the dashboards.',
 		],
 	},
 
 	power: {
 		companyName: 'SenseING GmbH',
-		blocks: [
+		intro: [
+			'SenseING sees the cloud as a tool for its own day-to-day work and that of its customers. In addition to capturing, visualizing and analyzing temperature data, SenseING uses it to run key internal processes, from the customer order through production and calibration to shipping and customer care.',
+			'SenseING thinks in modules: each department works with an interface tailored to its tasks. Data and processing status are handed over to the next area along the process, creating a seamless flow of information.',
+		],
+		modules: [
 			{
-				title: 'Enhanced compliance & efficiency',
-				text: 'With ThingsBoard, the client improved compliance with food safety regulations by automating temperature documentation. Manual monitoring was reduced, decreasing the risk of human error.',
-				image: 'https://img.thingsboard.io/case-studies/enhanced_compliance_efficiency.webp',
-				imageAlt: 'Man at facility',
+				title: 'Order Management',
+				text: 'Creation of customer-specific orders and integration of other systems via APIs. Order information forms the basis for all subsequent work steps.',
 			},
 			{
-				title: 'Scalability for future growth',
-				text: "Beyond customer-facing applications, the company integrated ThingsBoard into its own production monitoring, showcasing the platform's versatility. This internal use case reinforced the system's reliability and robustness.",
-				image: 'https://img.thingsboard.io/case-studies/scalability_future_growth.webp',
-				imageAlt: 'Abstract chart rising',
+				title: 'Production Planning and Monitoring',
+				text: 'Planning and monitoring of the production line within the cloud.',
 			},
 			{
-				title: 'Internal process optimization',
-				text: 'As the company expands its logistics network, the flexibility of ThingsBoard ensures seamless integration of new sensor solutions without development overhead.',
-				image: 'https://img.thingsboard.io/case-studies/internal_process_optimization.webp',
-				imageAlt: 'Pallets elevating',
+				title: 'Calibration',
+				text: 'Device calibration runs as part of the end-to-end process.',
+			},
+			{
+				title: 'Shipping',
+				text: 'A shipping dashboard guides staff through assembling each shipment and provides packing instructions. Delivery notes and shipping labels are generated via the corresponding API integrations.',
+			},
+			{
+				title: 'Customer Care',
+				text: 'Monitoring and automatic summaries of how the dashboards are being used. This information supports customer care and helps identify where support is needed.',
+			},
+		],
+		sections: [
+			{
+				title: 'Automated documentation and monitoring of warehouse temperatures',
+				shots: [
+					{
+						src: IMG + 'senseing-zone-overview-alarms.webp',
+						alt: 'SenseING dashboard for a demo customer: zone overview on a floor plan and the list of current alarms',
+						caption: 'Zone overview and current alarms (demo customer)',
+					},
+					{
+						src: IMG + 'senseing-temperature-history.webp',
+						alt: 'SenseING device view: current temperature and relative humidity of a refrigerator, its temperature over the last 7 days, and PDF export',
+						caption: 'Temperature history of a single unit, with PDF export',
+					},
+					{
+						src: IMG + 'senseing-alarm-thresholds.webp',
+						alt: 'SenseING temperature alarm settings: warning and critical thresholds for a device',
+						caption: 'Temperature alarm thresholds for a device',
+					},
+				],
+			},
+			{
+				title: 'What makes this approach special',
+				paragraphs: [
+					'Temperature monitoring at the customer\u2019s site and the internal processes for delivering and supporting the solution are closely interlinked. The cloud thus supports the entire service process.',
+					'The modular structure enables SenseING to develop individual processes in a targeted way and make information usable across departments. The goal is to reduce manual handovers and repeated data entry, guide employees through their tasks and work efficiently as the customer base grows.',
+				],
 			},
 		],
 	},
@@ -81,8 +129,8 @@ export const data: CaseStudyData = {
 					'Automated alerts notify operators when temperature thresholds are exceeded.',
 				],
 				images: [
-					{ src: 'https://img.thingsboard.io/case-studies/entities-table.webp', alt: 'Thingsboard entities table widget', title: 'Thingsboard entities table widget' },
-					{ src: 'https://img.thingsboard.io/case-studies/time-series-chart.webp', alt: 'Thingsboard time series chart widget', title: 'Thingsboard time series chart widget' },
+					{ src: 'https://img.thingsboard.io/case-studies/entities-table.webp', alt: 'ThingsBoard entities table widget' },
+					{ src: 'https://img.thingsboard.io/case-studies/time-series-chart.webp', alt: 'ThingsBoard time series chart widget' },
 				],
 			},
 			{
@@ -94,8 +142,8 @@ export const data: CaseStudyData = {
 					'Operators can respond in real-time, preventing costly product spoilage.',
 				],
 				images: [
-					{ src: 'https://img.thingsboard.io/case-studies/value-stepper-widget.webp', alt: 'Thingsboard value stepper widget', title: 'Thingsboard value stepper widget' },
-					{ src: 'https://img.thingsboard.io/case-studies/notification-widget.webp', alt: 'Thingsboard notification widget', title: 'Thingsboard notification widget' },
+					{ src: 'https://img.thingsboard.io/case-studies/value-stepper-widget.webp', alt: 'ThingsBoard value stepper widget' },
+					{ src: 'https://img.thingsboard.io/case-studies/notification-widget.webp', alt: 'ThingsBoard notification widget' },
 				],
 			},
 			{
@@ -107,8 +155,8 @@ export const data: CaseStudyData = {
 					'Maintenance teams receive alerts before critical failures occur, allowing timely servicing.',
 				],
 				images: [
-					{ src: 'https://img.thingsboard.io/case-studies/alarms-table.webp', alt: 'Thingsboard alarms table widget', title: 'Thingsboard alarms table widget' },
-					{ src: 'https://img.thingsboard.io/case-studies/line-chart.webp', alt: 'Thingsboard line chart widget', title: 'Thingsboard line chart widget' },
+					{ src: 'https://img.thingsboard.io/case-studies/alarms-table.webp', alt: 'ThingsBoard alarms table widget' },
+					{ src: 'https://img.thingsboard.io/case-studies/line-chart.webp', alt: 'ThingsBoard line chart widget' },
 				],
 			},
 			{
@@ -120,8 +168,8 @@ export const data: CaseStudyData = {
 					'Custom dashboards help visualize adherence to SOPs (Standard Operating Procedures).',
 				],
 				images: [
-					{ src: 'https://img.thingsboard.io/case-studies/sensors-widget.webp', alt: 'Thingsboard sensors widget', title: 'Thingsboard sensors widget' },
-					{ src: 'https://img.thingsboard.io/case-studies/pie-chart.webp', alt: 'Thingsboard pie chart widget', title: 'Thingsboard pie chart widget' },
+					{ src: 'https://img.thingsboard.io/case-studies/sensors-widget.webp', alt: 'ThingsBoard sensors widget' },
+					{ src: 'https://img.thingsboard.io/case-studies/pie-chart.webp', alt: 'ThingsBoard pie chart widget' },
 				],
 			},
 			{
@@ -133,8 +181,8 @@ export const data: CaseStudyData = {
 					'AI-driven analytics predict potential risks and suggest alternative solutions.',
 				],
 				images: [
-					{ src: 'https://img.thingsboard.io/case-studies/label-value-widget.webp', alt: 'Thingsboard label and value widget', title: 'Thingsboard label and value widget' },
-					{ src: 'https://img.thingsboard.io/case-studies/sensor-map-widget.webp', alt: 'Thingsboard sensor map widget', title: 'Thingsboard sensor map widget' },
+					{ src: 'https://img.thingsboard.io/case-studies/label-value-widget.webp', alt: 'ThingsBoard label and value widget' },
+					{ src: 'https://img.thingsboard.io/case-studies/sensor-map-widget.webp', alt: 'ThingsBoard sensor map widget' },
 				],
 			},
 			{
@@ -146,25 +194,17 @@ export const data: CaseStudyData = {
 					'Automated controls dynamically optimize refrigeration power usage based on demand.',
 				],
 				images: [
-					{ src: 'https://img.thingsboard.io/case-studies/donut-widget.webp', alt: 'Thingsboard donut chart widget', title: 'Thingsboard donut chart widget' },
-					{ src: 'https://img.thingsboard.io/case-studies/control-widgets.webp', alt: 'Thingsboard control widgets', title: 'Thingsboard control widgets' },
+					{ src: 'https://img.thingsboard.io/case-studies/donut-widget.webp', alt: 'ThingsBoard donut chart widget' },
+					{ src: 'https://img.thingsboard.io/case-studies/control-widgets.webp', alt: 'ThingsBoard control widgets' },
 				],
 			},
 		],
 	},
 
-	authoredQuote: {
-		text: '"With ThingsBoard, we can offer our customers a customised IoT platform that has been specially developed for monitoring temperature and storage conditions in food logistics. One of the platform\'s greatest strengths is its low-code approach, which allows us to implement complex solutions with minimal development effort. Tha..."',
-		author: 'Steven Kruse',
-		role: 'CEO',
-		company: 'SenseING GmbH',
-		photo: 'https://img.thingsboard.io/case-studies/Steven_Kruse.webp',
-	},
-
 	contact: {
-		companyLogo: 'https://img.thingsboard.io/case-studies/senseing.svg',
+		companyLogo: LOGO,
 		companyLogoAlt: 'SenseING GmbH logo',
-		companyLogoWidth: 240,
-		companyLogoHeight: 56,
+		companyLogoWidth: 595,
+		companyLogoHeight: 155,
 	},
 };

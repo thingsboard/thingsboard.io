@@ -8,6 +8,7 @@ export const data: CaseStudyData = {
 	pageSlug: 'super-bock',
 	breadcrumb: 'Super Bock Group — Industry 4.0',
 	categories: ['Industry 4.0'],
+	logoColor: '/images/case-studies/color-logos/super-bock.webp',
 
 	hero: {
 		category: 'INDUSTRY 4.0',
@@ -19,7 +20,7 @@ export const data: CaseStudyData = {
 		logoAlt: 'Super Bock Group logo',
 		logoWidth: 126,
 		logoHeight: 56,
-		backgroundImage: 'https://img.thingsboard.io/case-studies/super-bock-group.webp',
+		backgroundImage: '/images/case-studies/super-bock-group.webp',
 	},
 
 	statistics: [
@@ -91,18 +92,16 @@ export const data: CaseStudyData = {
 					'Predictive rule nodes to estimate when beer levels would fall below acceptable thresholds, streamlining replenishment schedules.',
 				],
 				images: [
-					{ src: 'https://img.thingsboard.io/case-studies/range-chart.webp', alt: 'Thingsboard range chart widget', title: 'Thingsboard range chart widget' },
-					{ src: 'https://img.thingsboard.io/case-studies/alarms-table.webp', alt: 'Thingsboard alarms table widget', title: 'Thingsboard alarms table widget' },
-					{ src: 'https://img.thingsboard.io/case-studies/route-map.webp', alt: 'Thingsboard route map widget', title: 'Thingsboard route map widget' },
+					{ src: 'https://img.thingsboard.io/case-studies/range-chart.webp', alt: 'ThingsBoard range chart widget' },
+					{ src: 'https://img.thingsboard.io/case-studies/route-map.webp', alt: 'ThingsBoard route map widget' },
 				],
 			},
 			{
 				title: 'A reliable and forward-thinking IoT partner',
 				text: "Super Bock Group expressed their confidence in ThingsBoard after witnessing such professionalism, expertise, and commitment. Before engaging with ThingsBoard, the group had relied on other systems which no longer met the efficiency and modern capabilities required for their operations.<br/><br/>ThingsBoard delivered an exceptional beer tank tracking solution on time and within budget. This solution brought real-time visibility into assets, enhanced operational efficiency, and offered actionable insights. The platform's flexibility, user-friendly interface, and advanced IoT integration helped Super Bock Group modernize their operations and gain a competitive edge.<br/><br/><span class=\"quote-text\">They are pleased to recommend ThingsBoard as a reliable and forward-thinking IoT partner for businesses seeking quality, innovation, and excellence in operational solutions.</span><br/><br/>Beyond implementation, ThingsBoard's continuous support ensured that the system was optimized and issues were promptly addressed. The collaboration has significantly improved productivity and enhanced customer service. Super Bock Group views this partnership as a step toward embracing IoT as a cornerstone of their business strategy and looks forward to a long-lasting relationship with ThingsBoard.",
 				images: [
-					{ src: 'https://img.thingsboard.io/case-studies/value-card.webp', alt: 'Thingsboard value card widget', title: 'Thingsboard value card widget' },
-					{ src: 'https://img.thingsboard.io/case-studies/entities-table-2.webp', alt: 'Thingsboard entities table widget', title: 'Thingsboard entities table widget' },
-					{ src: 'https://img.thingsboard.io/case-studies/time-series-chart.webp', alt: 'Thingsboard time series chart widget', title: 'Thingsboard time series chart widget' },
+					{ src: 'https://img.thingsboard.io/case-studies/value-card.webp', alt: 'ThingsBoard value card widget' },
+					{ src: 'https://img.thingsboard.io/case-studies/time-series-chart.webp', alt: 'ThingsBoard time series chart widget' },
 				],
 			},
 		],

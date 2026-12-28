@@ -5,8 +5,8 @@
  */
 
 export type ComparisonCell =
-	/** Plain text value, rendered as-is. */
-	| { kind: 'text'; value: string }
+	/** Plain text value, rendered as-is; with `href`, as a link. */
+	| { kind: 'text'; value: string; href?: string }
 	/** Not included — rendered as a dash with screen-reader text, never an empty cell. */
 	| { kind: 'no' };
 
@@ -31,4 +31,5 @@ export interface ComparisonGroup {
 }
 
 export const text = (value: string): ComparisonCell => ({ kind: 'text', value });
+export const link = (value: string, href: string): ComparisonCell => ({ kind: 'text', value, href });
 export const no = (): ComparisonCell => ({ kind: 'no' });

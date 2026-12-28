@@ -9,6 +9,7 @@ export const data: CaseStudyData = {
 	pageSlug: 'seymour-ag-instruments',
 	breadcrumb: 'Seymour Ag Instruments — Smart Agriculture',
 	categories: ['Smart agriculture'],
+	logoColor: '/images/case-studies/color-logos/seymour-ag-instruments.webp',
 
 	hero: {
 		category: 'SMART AGRICULTURE',
@@ -55,26 +56,30 @@ export const data: CaseStudyData = {
 			{
 				title: 'One data model for every farm',
 				text: 'Seymour has run on ThingsBoard since 2022. Each customer’s operation is modelled as assets — Farm, Plot, Unit — with devices at the unit level, and each customer sees only its own hierarchy. Device profiles cover the whole hardware line, from climate sensors and soil probes to runoff stations and controllers. Everything the grower touches is a Seymour widget: seven screens in the ThingsBoard widget library, in four languages, including a right-to-left layout.',
-				image: '/images/case-studies/seymour-ag-instruments-1.webp',
+				image: '/src/assets/images/case-studies/seymour-ag-instruments/seymour-ag-instruments-1.webp',
 				imageAlt: 'Seymour overview dashboard on ThingsBoard comparing greenhouse and vineyard plots',
+				zoom: true,
 			},
 			{
 				title: 'Holding 70% humidity on a 30-second cycle',
 				text: 'In a Mediterranean greenhouse, a Seymour controller drives a high-pressure fogging line to a 70% humidity setpoint. The loop runs on the controller as a continuous duty cycle on a 30-second period. A leaf-wetness sensor in the canopy cuts the fog back whatever the humidity says. ThingsBoard is the SCADA layer: setpoints live as attributes; telemetry and device-side alarms in the dashboards. Over a seven-day trial the house held a mean of 70.3% across the 65.7 hours the fog line ran, with the leaves dry throughout those hours.',
-				image: '/images/case-studies/seymour-ag-instruments-2.webp',
+				image: '/src/assets/images/case-studies/seymour-ag-instruments/seymour-ag-instruments-2.webp',
 				imageAlt: 'Seven-day chart of relative humidity, fog duty cycle and leaf wetness against a 70 ±2% target band',
+				zoom: true,
 			},
 			{
 				title: 'Irrigation on demand, 20–40% less water',
 				text: 'Soil-moisture probes report volumetric water content to ThingsBoard. When a reading crosses the crop’s threshold, the Seymour irrigation controller runs an irrigation event. The platform keeps the thresholds, the telemetry and the record for every plot. On a national forestry organisation’s managed-forest sites this cut water use by 40% against the conventional schedule, and other deployments see similar savings.',
-				image: '/images/case-studies/seymour-ag-instruments-3.webp',
+				image: '/src/assets/images/case-studies/seymour-ag-instruments/seymour-ag-instruments-3.webp',
 				imageAlt: 'Soil-moisture graph comparison across greenhouse zones in the Seymour application',
+				zoom: true,
 			},
 			{
 				title: 'Plant-factory control with a GACP audit trail',
 				text: 'For a licensed medical-cannabis producer with about 1,000 m² indoors, a Seymour controller drives lighting, dehumidification, CO₂ and air conditioning per growth phase. The crop-cycle manager creates each cycle as an asset with a frozen snapshot of the cultivar recipe. At every phase change it pushes the thresholds to the devices’ alarm rules and logs the dispatch. With the calendar, fertigation records, alarm history, PDF reports and ThingsBoard’s audit logs, that is the per-cycle evidence a GACP inspection asks for. Ninety-two cycles so far.',
-				image: '/images/case-studies/seymour-ag-instruments-4.webp',
+				image: '/src/assets/images/case-studies/seymour-ag-instruments/seymour-ag-instruments-4.webp',
 				imageAlt: 'Crop-cycle analysis screen with an air-temperature heatmap and phase thresholds',
+				zoom: true,
 			},
 			{
 				title: 'An AI coding assistant as a native ThingsBoard developer',
@@ -94,13 +99,11 @@ export const data: CaseStudyData = {
 				images: [
 					{
 						src: 'https://img.thingsboard.io/case-studies/line-chart.webp',
-						alt: 'Thingsboard line chart widget',
-						title: 'Thingsboard line chart widget',
+						alt: 'ThingsBoard line chart widget',
 					},
 					{
 						src: 'https://img.thingsboard.io/case-studies/maps-widgets.webp',
-						alt: 'Thingsboard maps widgets widget',
-						title: 'Thingsboard maps widgets widget',
+						alt: 'ThingsBoard maps widgets',
 					},
 				],
 			},
@@ -110,13 +113,11 @@ export const data: CaseStudyData = {
 				images: [
 					{
 						src: 'https://img.thingsboard.io/case-studies/value-card.webp',
-						alt: 'Thingsboard value card widget',
-						title: 'Thingsboard value card widget',
+						alt: 'ThingsBoard value card widget',
 					},
 					{
 						src: 'https://img.thingsboard.io/case-studies/entities-table-3.webp',
-						alt: 'Thingsboard entities table widget',
-						title: 'Thingsboard entities table widget',
+						alt: 'ThingsBoard entities table widget',
 					},
 				],
 			},
@@ -126,13 +127,11 @@ export const data: CaseStudyData = {
 				images: [
 					{
 						src: 'https://img.thingsboard.io/case-studies/notification-widget.webp',
-						alt: 'Thingsboard notification widget',
-						title: 'Thingsboard notification widget',
+						alt: 'ThingsBoard notification widget',
 					},
 					{
 						src: 'https://img.thingsboard.io/case-studies/power_button.webp',
-						alt: 'Thingsboard power button widget',
-						title: 'Thingsboard power button widget',
+						alt: 'ThingsBoard power button widget',
 					},
 				],
 			},
@@ -142,13 +141,11 @@ export const data: CaseStudyData = {
 				images: [
 					{
 						src: 'https://img.thingsboard.io/case-studies/status-widget-1.webp',
-						alt: 'Thingsboard status widget',
-						title: 'Thingsboard status widget',
+						alt: 'ThingsBoard status widget',
 					},
 					{
 						src: 'https://img.thingsboard.io/case-studies/outdoor-environment.webp',
-						alt: 'Thingsboard outdoor environment widgets',
-						title: 'Thingsboard outdoor environment widgets',
+						alt: 'ThingsBoard outdoor environment widgets',
 					},
 				],
 			},
@@ -158,13 +155,11 @@ export const data: CaseStudyData = {
 				images: [
 					{
 						src: 'https://img.thingsboard.io/case-studies/alarms-table-2.webp',
-						alt: 'Thingsboard alarms table widget',
-						title: 'Thingsboard alarms table widget',
+						alt: 'ThingsBoard alarms table widget',
 					},
 					{
 						src: 'https://img.thingsboard.io/case-studies/digital_gauges.webp',
-						alt: 'Thingsboard digital gauges widgets',
-						title: 'Thingsboard digital gauges widgets',
+						alt: 'ThingsBoard digital gauges widgets',
 					},
 				],
 			},

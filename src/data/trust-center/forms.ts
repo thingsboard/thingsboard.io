@@ -51,21 +51,26 @@ export const THANKS_BY_TOPIC: Record<string, { lede: [string, string]; identity?
 
 export const NDA_NOTE = `We send you our mutual NDA first. Once it's signed, you get the documents within ${NDA_TURNAROUND}.`;
 
-export const REPORT_SUBJECT = 'Vulnerability report: <short summary>';
+export const REPORT_SUBJECT = 'Vulnerability report: [short summary]';
 export const REPORT_TEMPLATE = [
-	`Product and version: <for example ThingsBoard Cloud, or ThingsBoard ${PE_FULL_VER} self-hosted>`,
-	'Vulnerability type: <for example access control, injection, XSS, or other>',
-	'What an attacker can do: <and what access they need first: none, a customer user, a tenant administrator or device credentials>',
-	'Steps to reproduce:',
+	'Summary: [One-line description of the issue]',
+	`Product & Version: [e.g., ThingsBoard Cloud, or ThingsBoard PE ${PE_FULL_VER} self-hosted]`,
+	'Affected Component / Endpoint: [URL, API endpoint, or module]',
+	'Vulnerability Type: [e.g., Broken Access Control, SQLi, XSS, ReDoS. If you struggle to categorize it, leave this field empty]',
+	'Severity / CVSS: [Critical / High / Medium / Low — include CVSS vector if available. If you struggle to categorize it, leave this field empty]',
+	'',
+	'Impact:',
+	'[Describe what an attacker can achieve by exploiting this vulnerability.]',
+	'',
+	'Steps to Reproduce:',
 	'1.',
 	'2.',
 	'3.',
 	'',
-	'Where, if you know: <the URL, API endpoint or component>',
-	'Severity, in your view: <critical, high, medium, low or not sure; a CVSS vector if you have one>',
-	'Already public or seen exploited? <no, or yes and where>',
-	'Planning to publish? <the date, if so>',
-	'Credit: <your name or handle, or anonymous>',
+	'Proof of Concept (PoC):',
+	'[Paste relevant HTTP requests, payloads, scripts, or attach screenshots/videos.]',
+	'',
+	'Reporter: [Name, handle, or Anonymous]',
 ].join('\n');
 
 /** sessionStorage hand-offs from the two forms to their thank-you pages; ignored once older than an hour. */
@@ -93,14 +98,7 @@ export const NDA_STEPS: { title: string; line?: string }[] = [
 ];
 
 export const REPORT_NEXT = [
-	`We reply within ${REPORT_REPLY_TIME} with a plan to investigate.`,
+	`We reply within ${REPORT_REPLY_TIME}. We may ask you to add more evidence or adjust your report.`,
 	'We keep you updated until the fix is released.',
 	'Fixed CVE IDs are listed in the release notes.',
-];
-
-export const REPORT_RULES = [
-	'Use your own installation or your own Cloud account.',
-	"Don't access, change or delete other people's data.",
-	"Don't run denial-of-service or load tests against ThingsBoard Cloud.",
-	'Keep the details private until the fix is out.',
 ];

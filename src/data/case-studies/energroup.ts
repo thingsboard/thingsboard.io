@@ -8,6 +8,7 @@ export const data: CaseStudyData = {
 	pageSlug: 'energroup',
 	breadcrumb: 'Smart building energy management — Smart energy',
 	categories: ['Smart energy'],
+	logoColor: '/images/case-studies/color-logos/energroup.webp',
 
 	hero: {
 		category: 'SMART ENERGY',
@@ -21,7 +22,7 @@ export const data: CaseStudyData = {
 		logoAlt: 'EnerGroup logo',
 		logoWidth: 200,
 		logoHeight: 38,
-		backgroundImage: 'https://img.thingsboard.io/case-studies/energroup.webp',
+		backgroundImage: '/images/case-studies/energroup.webp',
 	},
 
 	statistics: [
@@ -90,32 +91,32 @@ export const data: CaseStudyData = {
 				title: 'Custom dashboards',
 				text: 'ThingsBoard dashboards provide intuitive visualizations for both tenants and operators, including room temperatures, setpoints, heating status, and system overview screens.',
 				images: [
-					{ src: 'https://img.thingsboard.io/case-studies/time-series-chart.webp', alt: 'Thingsboard time series chart widget', title: 'Thingsboard time series chart widget' },
-					{ src: 'https://img.thingsboard.io/case-studies/alarms-table.webp', alt: 'ThingsBoard alarms table widget', title: 'ThingsBoard alarms table widget' },
+					{ src: 'https://img.thingsboard.io/case-studies/time-series-chart.webp', alt: 'ThingsBoard time series chart widget' },
+					{ src: 'https://img.thingsboard.io/case-studies/alarms-table.webp', alt: 'ThingsBoard alarms table widget' },
 				],
 			},
 			{
 				title: 'Asset and device hierarchies',
 				text: 'The platform models the building structure using assets (building → floors → apartments → rooms), allowing Energroup to organize data logically and scale the solution easily to larger portfolios.',
 				images: [
-					{ src: 'https://img.thingsboard.io/case-studies/entities-table.webp', alt: 'ThingsBoard entities table widget', title: 'ThingsBoard entities table widget' },
-					{ src: 'https://img.thingsboard.io/case-studies/maps-widgets.webp', alt: 'ThingsBoard maps widgets card', title: 'ThingsBoard maps widgets card' }
+					{ src: 'https://img.thingsboard.io/case-studies/entities-table.webp', alt: 'ThingsBoard entities table widget' },
+					{ src: 'https://img.thingsboard.io/case-studies/maps-widgets.webp', alt: 'ThingsBoard maps widgets' }
 				],
 			},
 			{
 				title: 'Rule engine and automation',
 				text: 'ThingsBoard’s rule engine enables automated data processing, condition-based actions, and integration with external systems, forming the basis for advanced regulation and optimization strategies.',
 				images: [
-					{ src: 'https://img.thingsboard.io/case-studies/hp-curcuit-breaker.webp', alt: 'Thingsboard hp circuit breaker widget', title: 'Thingsboard hp circuit breaker widget' },
-					{ src: 'https://img.thingsboard.io/case-studies/markdown-html-widget.webp', alt: 'ThingsBoard markdown html widget', title: 'ThingsBoard markdown html widget' },
+					{ src: 'https://img.thingsboard.io/case-studies/hp-curcuit-breaker.webp', alt: 'ThingsBoard HP circuit breaker widget' },
+					{ src: 'https://img.thingsboard.io/case-studies/markdown-html-widget.webp', alt: 'ThingsBoard Markdown/HTML widget' },
 				],
 			},
 			{
 				title: 'Role-based access control',
 				text: 'Different user roles ensure that tenants can only access their own apartment data, while operators have full visibility and control over the entire installation.',
 				images: [
-					{ src: 'https://img.thingsboard.io/case-studies/roles-table.webp', alt: 'ThingsBoard roles table widget', title: 'ThingsBoard roles table widget' },
-					{ src: 'https://img.thingsboard.io/case-studies/hierarchy-widget.webp', alt: 'ThingsBoard hierarchy widget', title: 'ThingsBoard hierarchy widget' },
+					{ src: 'https://img.thingsboard.io/case-studies/roles-table.webp', alt: 'ThingsBoard roles table widget' },
+					{ src: 'https://img.thingsboard.io/case-studies/hierarchy-widget.webp', alt: 'ThingsBoard hierarchy widget' },
 				],
 			},
 		],

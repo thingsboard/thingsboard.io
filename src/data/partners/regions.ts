@@ -37,7 +37,6 @@ export const REGION_MEMBERSHIP: Record<Region, string[]> = {
 		"Egypt",
 		"Libya",
 		"Mauritius",
-		"Morocco",
 		"Nigeria",
 		"Senegal",
 		"South Africa",

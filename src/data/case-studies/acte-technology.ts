@@ -8,6 +8,7 @@ export const data: CaseStudyData = {
 	pageSlug: 'acte-technology',
 	breadcrumb: 'ACTE Technology — Industrial Control System',
 	categories: ['Industry 4.0'],
+	logoColor: '/images/case-studies/color-logos/acte-technology.svg',
 
 	hero: {
 		category: 'INDUSTRIAL CONTROL SYSTEM',
@@ -16,7 +17,7 @@ export const data: CaseStudyData = {
 			'ACTE Technology, headquartered across Vietnam and Singapore, specializes in Industrial Control, Building Automation, SCADA, IIoT, and Electronics, delivering end-to-end solutions that help clients control, monitor, automate, and optimize operations while meeting compliance requirements. With flexible usability of most hardware devices (e.g. Schneider), ACTE works across a broad range of devices and platforms.',
 			'With over 10 years of experience, the company has served 30+ clients and delivered 100+ projects within the datacenter, electronics, oil & gas, and industrial industries, backed by strategic partnerships with ThingsBoard and Proxmox.',
 		],
-		logo: '/images/case-studies/acte-technology-logo.png',
+		logo: '/images/case-studies/acte-technology-logo.svg',
 		logoAlt: 'ACTE Technology logo',
 		logoWidth: 85,
 		logoHeight: 79,
@@ -58,14 +59,16 @@ export const data: CaseStudyData = {
 			{
 				title: 'Comprehensive Reporting & Analytics',
 				text: 'Generate daily & monthly reports, showcasing operational and energy management insights. Moreover, the reports show important information such as the temperature of devices throughout the day and any alarms that were triggered.',
-				image: '/images/case-studies/acte-technology-1.webp',
+				image: '/src/assets/images/case-studies/acte-technology/acte-technology-1.webp',
 				imageAlt: 'Daily and monthly operational and energy management reports',
+				zoom: true,
 			},
 			{
 				title: 'Centralized Monitoring & Real-Time Automation',
 				text: 'For Chaktomuk, ThingsBoard was deployed as the central platform for monitoring and automating environmental control systems such as server room cooling and rack ventilation. Incoming telemetry was processed through configured Rule Chains, enabling real-time decisions based on operational conditions.',
-				image: '/images/case-studies/acte-technology-2.webp',
+				image: '/src/assets/images/case-studies/acte-technology/acte-technology-2.webp',
 				imageAlt: 'Centralized monitoring and real-time automation of environmental control systems',
+				zoom: true,
 			},
 			{
 				title: 'Low-Latency Processing & Mission-Critical Reliability',
@@ -82,8 +85,9 @@ export const data: CaseStudyData = {
 			{
 				title: 'Instant Alarms & Proactive Issue Resolution',
 				text: 'Alarms instantly flag anomalies the moment they occur, enabling teams to resolve issues before they escalate into operational disruptions.',
-				image: '/images/case-studies/acte-technology-5.webp',
+				image: '/src/assets/images/case-studies/acte-technology/acte-technology-5.webp',
 				imageAlt: 'Instant alarms flagging anomalies for proactive issue resolution',
+				zoom: true,
 			},
 		],
 	},
@@ -98,12 +102,10 @@ export const data: CaseStudyData = {
 					{
 						src: 'https://img.thingsboard.io/case-studies/sensors-widget.webp',
 						alt: 'ThingsBoard sensors widget',
-						title: 'ThingsBoard sensors widget',
 					},
 					{
 						src: 'https://img.thingsboard.io/case-studies/entities-table.webp',
 						alt: 'ThingsBoard entities table widget',
-						title: 'ThingsBoard entities table widget',
 					},
 				],
 			},
@@ -114,12 +116,10 @@ export const data: CaseStudyData = {
 					{
 						src: 'https://img.thingsboard.io/case-studies/tables.webp',
 						alt: 'ThingsBoard tables widget',
-						title: 'ThingsBoard tables widget',
 					},
 					{
 						src: 'https://img.thingsboard.io/case-studies/bar-chart.webp',
 						alt: 'ThingsBoard bar chart widget',
-						title: 'ThingsBoard bar chart widget',
 					},
 				],
 			},
@@ -130,12 +130,10 @@ export const data: CaseStudyData = {
 					{
 						src: 'https://img.thingsboard.io/case-studies/alarms-table.webp',
 						alt: 'ThingsBoard alarms table widget',
-						title: 'ThingsBoard alarms table widget',
 					},
 					{
 						src: 'https://img.thingsboard.io/case-studies/notification-widget.webp',
 						alt: 'ThingsBoard notification widget',
-						title: 'ThingsBoard notification widget',
 					},
 				],
 			},
@@ -146,12 +144,10 @@ export const data: CaseStudyData = {
 					{
 						src: 'https://img.thingsboard.io/case-studies/hierarchy-widget.webp',
 						alt: 'ThingsBoard entity groups hierarchy widget',
-						title: 'ThingsBoard entity groups hierarchy widget',
 					},
 					{
 						src: 'https://img.thingsboard.io/case-studies/roles-table.webp',
 						alt: 'ThingsBoard roles table widget',
-						title: 'ThingsBoard roles table widget',
 					},
 				],
 			},
@@ -159,7 +155,7 @@ export const data: CaseStudyData = {
 	},
 
 	contact: {
-		companyLogo: '/images/case-studies/acte-technology-logo.png',
+		companyLogo: '/images/case-studies/acte-technology-logo.svg',
 		companyLogoAlt: 'ACTE Technology logo',
 		companyLogoWidth: 85,
 		companyLogoHeight: 79,

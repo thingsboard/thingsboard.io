@@ -1,11 +1,13 @@
 import ImageGallery from '~/components/ImageGallery.astro';
 import { Steps, Aside } from '@astrojs/starlight/components';
+import Tabs from '@components/Tabs.astro';
+import TabItem from '@components/TabItem.astro';
 
 ## Introduction
 
-This guide describes how to register a MOKO SMART LoRaWAN gateway and end devices in ThingsBoard using The Things Stack Community Edition (TTN) as the network server and a ThingsBoard MQTT integration to forward device data.
+This guide describes how to connect a MOKO SMART LoRaWAN gateway and end devices to ThingsBoard using The Things Stack Sandbox (TTN) as the network server. ThingsBoard receives the data through The Things Stack Sandbox integration.
 
-The guide applies to all MOKO SMART LoRaWAN end devices.
+The guide applies to all MOKO SMART LoRaWAN end devices. Each model needs its own payload formatter from the <a href="https://github.com/LoRaWAN-Product-Decoder/MOKOSMART-LoRaWAN-Product-Decoder" target="_blank" rel="noopener noreferrer">MOKO SMART LoRaWAN decoder repository</a>. The ThingsBoard decoder in this guide turns text values with a unit, such as `90%` or `25°C`, into numbers and keeps all other values. It converts only top-level keys, not values inside nested objects, such as `obj` for LW008-MT. Key names depend on the model; the dashboard steps use the LW006 ones.
 
 ## Add gateway
 
@@ -116,7 +118,7 @@ When registering the gateway, make sure the gateway and device frequency bands m
      caption: 'Create application form: entering application ID and name, then clicking Create application',
    }]} />
 
-3. Go to **Integrations** > **MQTT** in the left menu, then click **Generate new API key**.
+3. Go to **Other integrations &#8702; MQTT** in the left menu, then click **Generate new API key**.
 
    <ImageGallery images={[{
      src: '/src/assets/devices-library/moko-smart/moko-smart-create-application-on-ttn-3.png',
@@ -136,120 +138,72 @@ When registering the gateway, make sure the gateway and device frequency bands m
 ### Create integration in ThingsBoard
 
 <Steps>
-1. Go to **Integrations center** > **Integrations** and click **+** to add a new integration. Select **The Things Stack Community** as the type and click **Next**.
+1. Go to **Integrations &#8702; Integrations** and click **Add integration** (**+**). Select **The Things Stack Sandbox** as the type and click **Next**.
 
-   <ImageGallery images={[{
-     src: '/src/assets/devices-library/moko-smart/moko-smart-create-integration-in-thingsboard-1.png',
-     alt: 'Add integration dialog with The Things Stack Community selected',
-     caption: 'ThingsBoard Integrations: selecting The Things Stack Community type',
-   }]} />
+2. On the **Uplink data converter** step, replace the default decoder with the following one and click **Next**. Use the **TBEL / JS** toggle above the editor to switch to JavaScript.
 
-2. Paste the following decoder into the **Uplink data converter** field and click **Next**.
+   <Tabs>
+     <TabItem label="TBEL (Recommended)">
+       ```js
+       // The MOKO SMART payload formatter on The Things Stack returns many values as text with a unit,
+       // for example "90%", "25°C", "50.4500000°" or "-80dBm". Widgets need numbers, so the decoder turns
+       // such text into a number. Other values, for example "V1.0.1" or "Timing Mode", stay as they are.
+       var values = {};
+       if (metadata.payloadFormat == "JSON") {
+           values = decodeToJson(payload);
+           foreach (key : values.keySet()) {
+               var value = values.get(key);
+               if (value instanceof String && value.matches("-?[0-9]+(\\.[0-9]+)?[^0-9]*")) {
+                   var number = value.replaceAll("[^0-9.\\-]", "");
+                   if (number.contains(".")) {
+                       values.put(key, parseDouble(number));
+                   } else {
+                       values.put(key, parseInt(number));
+                   }
+               }
+           }
+       }
+       return {
+           telemetry: {
+               ts: metadata.ts,
+               values: values
+           }
+       };
+       ```
+     </TabItem>
+     <TabItem label="JavaScript">
+       ```js
+       // The MOKO SMART payload formatter on The Things Stack returns many values as text with a unit,
+       // for example "90%", "25°C", "50.4500000°" or "-80dBm". Widgets need numbers, so the decoder turns
+       // such text into a number. Other values, for example "V1.0.1" or "Timing Mode", stay as they are.
+       var values = {};
+       if (metadata.payloadFormat == "JSON") {
+           values = JSON.parse(String.fromCharCode.apply(String, payload));
+           for (var key in values) {
+               var value = values[key];
+               if (typeof value === "string" && /^-?[0-9]+(\.[0-9]+)?[^0-9]*$/.test(value)) {
+                   values[key] = parseFloat(value);
+               }
+           }
+       }
+       return {
+           telemetry: {
+               ts: metadata.ts,
+               values: values
+           }
+       };
+       ```
+     </TabItem>
+   </Tabs>
 
-   ```js collapsible
-   var data = decodeToJson(payload);
-
-   var deviceName = data.end_device_ids.device_id;
-   var deviceType = data.end_device_ids.application_ids.application_id;
-
-   // If you want to parse incoming data somehow, you can add your code to this function.
-   // input: bytes
-   // expected output:
-   //  {
-   //    "attributes": {"attributeKey": "attributeValue"},
-   //    "telemetry": {"telemetryKey": "telemetryValue"}
-   //  }
-   // default functionality - convert bytes to HEX string with telemetry key "HEX_bytes"
-
-   function decodeFrmPayload(input) {
-       var output = { attributes:{}, telemetry: {} };
-       // --- Decoding code --- //
-
-       output.telemetry.HEX_bytes = bytesToHex(input);
-
-       // --- Decoding code --- //
-       return output;
-   }
-
-   // --- attributes and telemetry objects ---
-   var telemetry = {};
-   var attributes = {};
-   // --- attributes and telemetry objects ---
-
-   // --- Timestamp parsing
-   var incomingDateString = data.uplink_message.received_at;
-   var dateString = incomingDateString.substring(0, incomingDateString.lastIndexOf(".")+3) + "Z";
-   var timestamp = new Date(dateString).getTime();
-   // --- Timestamp parsing
-
-   // You can add some keys manually to attributes or telemetry
-   attributes.f_port = data.uplink_message.f_port;
-   attributes.settings = data.uplink_message.settings;
-   // We want to save correlation ids as single object, so we are excluding them from attributes parse and add manually
-   attributes.correlation_ids = data.correlation_ids;
-
-   // You can exclude some keys from the result
-   var excludeFromAttributesList = ["device_id", "application_id", "uplink_message", "correlation_ids"];
-   var excludeFromTelemetryList = ["uplink_token", "gateway_id", "settings"];
-
-   // Message parsing
-   // To avoid paths in the decoded objects we passing false value to function as "pathInKey" argument.
-   // Warning: pathInKey can cause already found fields to be overwritten with the last value found, e.g. receive_at from uplink_message will be written receive_at in the root.
-   var telemetryData = toFlatMap(data.uplink_message, excludeFromTelemetryList, false);
-   var attributesData = toFlatMap(data, excludeFromAttributesList, false);
-
-   // Passing incoming bytes to decodeFrmPayload function, to get custom decoding
-   var customDecoding = {};
-   if (data.uplink_message.get("frm_payload") != null) {
-       customDecoding = decodeFrmPayload(base64ToBytes(data.uplink_message.frm_payload));
-   }
-
-   // Collecting data to result
-   if (customDecoding.?telemetry.size() > 0) {
-       telemetry.putAll(customDecoding.telemetry);
-   }
-
-   if (customDecoding.?attributes.size() > 0) {
-       attributes.putAll(customDecoding.attributes);
-   }
-
-   telemetry.putAll(telemetryData);
-   attributes.putAll(attributesData);
-
-   var result = {
-       deviceName: deviceName,
-       deviceType: deviceType,
-       telemetry: {
-           ts: timestamp,
-           values: telemetry
-       },
-       attributes: attributes
-   };
-
-   return result;
-   ```
-
-   <ImageGallery images={[{
-     src: '/src/assets/devices-library/moko-smart/moko-smart-create-integration-in-thingsboard-2.png',
-     alt: 'Uplink data converter with decoder script',
-     caption: 'Uplink data converter: TTN decoder script pasted and ready',
-   }]} />
+   For example, for LW006 the formatter output `{"batt_level":"90%","temperature":"25°C",…}` becomes the telemetry `batt_level` `90` and `temperature` `25`, and `{"latitude":"50.4500000°","longitude":"30.5234000°"}` becomes `latitude` `50.45` and `longitude` `30.5234`. Until you add the payload formatter (**[Add device](#add-device)**, step 7), the device gets only network keys such as `data`, `fCnt`, `rssi`, and `snr`, and no device values.
 
 3. Leave the **Downlink data converter** field empty and click **Skip**.
 
-   <ImageGallery images={[{
-     src: '/src/assets/devices-library/moko-smart/moko-smart-create-integration-in-thingsboard-3.png',
-     alt: 'Downlink converter step with Skip button',
-     caption: 'Downlink converter step: leaving it empty and clicking Skip',
-   }]} />
-
-4. Fill in the connection fields with your TTN MQTT credentials and click **Add**.
-
-   <ImageGallery images={[{
-     src: '/src/assets/devices-library/moko-smart/moko-smart-create-integration-in-thingsboard-4.png',
-     alt: 'Integration connection settings',
-     caption: 'Connection settings: TTN MQTT host, username (application ID), and API key as password',
-   }]} />
+4. Fill in the connection fields and click **Add**:
+   - **Region** — the cluster you selected on The Things Stack, for example `nam1`.
+   - **Username** — the MQTT username from the **MQTT** page, `{application ID}@ttn`.
+   - **Password** — the API key.
 </Steps>
 
 ## Add device
@@ -263,12 +217,12 @@ When registering the gateway, make sure the gateway and device frequency bands m
      caption: 'TTN application: End devices page with Register end device button',
    }]} />
 
-2. Select **Enter end device specifics manually**, choose the frequency plan matching your gateway, and select **LoRaWAN version v1.0.3**.
+2. Select **Enter end device specifics manually**, choose the frequency plan matching your gateway, and set **LoRaWAN version** to **LoRaWAN Specification 1.0.3**. For **Regional Parameters version**, keep the version the console offers.
 
    <ImageGallery images={[{
      src: '/src/assets/devices-library/moko-smart/moko-smart-add-device-2.png',
      alt: 'Manual device registration form',
-     caption: 'Manual registration: frequency plan and LoRaWAN v1.0.3 selected',
+     caption: 'Manual registration: frequency plan and LoRaWAN Specification 1.0.3 selected',
    }]} />
 
 3. Enter the JoinEUI. The default MOKO SMART JoinEUI is `70 B3 D5 7E D0 02 6B 87`.
@@ -299,7 +253,7 @@ When registering the gateway, make sure the gateway and device frequency bands m
      caption: 'TTN Live data: device uploading payloads to the server',
    }]} />
 
-7. Go to **Payload formatters**, paste the decoder from the <a href="https://github.com/LoRaWAN-Product-Decoder/MOKOSMART-LoRaWAN-Product-Decoder/tree/main/LW006" target="_blank" rel="noopener noreferrer">MOKO SMART LoRaWAN decoder repository</a>, and click **Save changes**.
+7. Go to **Payload formatters**, select **Custom Javascript formatter**, paste the decoder for your model from the <a href="https://github.com/LoRaWAN-Product-Decoder/MOKOSMART-LoRaWAN-Product-Decoder" target="_blank" rel="noopener noreferrer">MOKO SMART LoRaWAN decoder repository</a> (for LW006: <a href="https://github.com/LoRaWAN-Product-Decoder/MOKOSMART-LoRaWAN-Product-Decoder/blob/main/LW006/LW006_Decoder_TTN.js" target="_blank" rel="noopener noreferrer">`LW006_Decoder_TTN.js`</a>), and click **Save changes**.
 
    <ImageGallery images={[{
      src: '/src/assets/devices-library/moko-smart/moko-smart-add-device-6.png',
@@ -307,119 +261,34 @@ When registering the gateway, make sure the gateway and device frequency bands m
      caption: 'TTN Payload formatters: MOKO SMART LW006 decoder pasted and saved',
    }]} />
 
-8. In ThingsBoard, go to **Entities** > **Devices**. Devices registered in TTN appear automatically via the integration. Open a device and go to **Latest telemetry** to confirm data is arriving.
-
-   <ImageGallery images={[{
-     src: '/src/assets/devices-library/moko-smart/moko-smart-add-device-7.png',
-     alt: 'ThingsBoard Devices page with latest telemetry',
-     caption: 'ThingsBoard Devices: device created by the integration with live telemetry visible',
-   }]} />
+8. In ThingsBoard, go to **Devices & assets &#8702; Devices**. The integration creates a device on its first uplink and names it after the end device ID. Open the device and go to **Latest telemetry** to confirm data is arriving. For LW006, the keys include `batt_level`, `temperature`, `charging_status`, `device_mode`, and `firmware_version`, and `latitude` and `longitude` after a position uplink on port 6.
 </Steps>
 
 ## Add dashboard
 
-<Steps>
-1. Go to **Dashboards** in the main menu, click **+** in the upper right corner, and select **Create new dashboard**. Enter a title and click **Add**.
-
-   <ImageGallery images={[{
-     src: '/src/assets/devices-library/moko-smart/moko-smart-add-dashboard-1.png',
-     alt: 'Create new dashboard dialog',
-     caption: 'ThingsBoard Dashboards: entering a dashboard title and clicking Add',
-   }]} />
-</Steps>
+Go to **Monitor &#8702; Dashboards**, click **Add dashboard** (**+**) in the upper right corner, and select **Create new dashboard**. Enter a title and click **Add**.
 
 ### Add battery level widget
 
 <Steps>
 1. Click **+ Add widget** or the **Add new widget** icon in the center of the dashboard.
-
-   <ImageGallery images={[{
-     src: '/src/assets/devices-library/moko-smart/moko-smart-add-widget-1.png',
-     alt: 'Empty dashboard with Add widget button',
-     caption: 'Empty dashboard: clicking Add widget to open the widget picker',
-   }]} />
-
 2. Find the **Status indicators** widget bundle and click on it.
-
-   <ImageGallery images={[{
-     src: '/src/assets/devices-library/moko-smart/moko-smart-add-widget-2.png',
-     alt: 'Widget bundle selection',
-     caption: 'Widget picker: selecting the Status indicators bundle',
-   }]} />
-
 3. Select the **Battery level** widget.
-
-   <ImageGallery images={[{
-     src: '/src/assets/devices-library/moko-smart/moko-smart-add-widget-3.png',
-     alt: 'Battery level widget in Status indicators',
-     caption: 'Status indicators bundle: selecting the Battery level widget',
-   }]} />
-
 4. In the **Add widget** dialog, select your device as the datasource and set `batt_level` as the data key, then click **Add**.
-
-   <ImageGallery images={[{
-     src: '/src/assets/devices-library/moko-smart/moko-smart-add-widget-4.png',
-     alt: 'Add widget dialog with device datasource and batt_level key',
-     caption: 'Add widget: device set as datasource, batt_level as the telemetry key',
-   }]} />
-
-   The battery level widget appears on the dashboard.
-
-   <ImageGallery images={[{
-     src: '/src/assets/devices-library/moko-smart/moko-smart-add-widget-5.png',
-     alt: 'Dashboard with battery level widget',
-     caption: 'Battery level widget added — showing the current charge from the device',
-   }]} />
 </Steps>
+
+The battery level widget appears on the dashboard.
 
 ### Add map widget
 
+LW006 sends `latitude` and `longitude` on port 6. The map does not show positions sent on port 8.
+
 <Steps>
 1. Click **+ Add widget** to add another widget.
-
-   <ImageGallery images={[{
-     src: '/src/assets/devices-library/moko-smart/moko-smart-add-widget-6.png',
-     alt: 'Dashboard with Add widget button',
-     caption: 'Dashboard: clicking Add widget to add the map widget',
-   }]} />
-
 2. Find the **Maps** widget bundle and click on it.
-
-   <ImageGallery images={[{
-     src: '/src/assets/devices-library/moko-smart/moko-smart-add-widget-7.png',
-     alt: 'Widget bundle selection showing Maps',
-     caption: 'Widget picker: selecting the Maps bundle',
-   }]} />
-
-3. Select the **Google map** widget.
-
-   <ImageGallery images={[{
-     src: '/src/assets/devices-library/moko-smart/moko-smart-add-widget-8.png',
-     alt: 'Google map widget in Maps bundle',
-     caption: 'Maps bundle: selecting the Google map widget',
-   }]} />
-
-4. In the **Add widget** dialog, select **Device** as the datasource type, choose your device, and add `latitude` and `longitude` as time series data keys. Click **Add**.
-
-   <ImageGallery images={[{
-     src: '/src/assets/devices-library/moko-smart/moko-smart-add-widget-9.png',
-     alt: 'Add widget dialog with latitude and longitude keys',
-     caption: 'Add widget: latitude and longitude set as time series keys for the map',
-   }]} />
-
+3. Select the **Map** widget.
+4. In the **Add widget** dialog, in **Markers**, set **Source** of the first marker to **Device** and select your device, set **Latitude key** to `latitude` and **Longitude key** to `longitude`, and remove the second marker. Click **Add**.
 5. Click **Save** in the upper right corner to save the dashboard.
-
-   <ImageGallery images={[{
-     src: '/src/assets/devices-library/moko-smart/moko-smart-add-widget-10.png',
-     alt: 'Dashboard with Save button',
-     caption: 'Dashboard with both widgets — clicking Save to finish',
-   }]} />
-
-   The map widget displays the device's location.
-
-   <ImageGallery images={[{
-     src: '/src/assets/devices-library/moko-smart/moko-smart-add-widget-11.png',
-     alt: 'Completed dashboard with map widget',
-     caption: 'Completed dashboard: battery level and device location shown side by side',
-   }]} />
 </Steps>
+
+The map widget displays the device's location.

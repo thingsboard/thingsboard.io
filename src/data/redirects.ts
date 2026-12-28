@@ -1448,8 +1448,8 @@ export const SINGLE_REDIRECTS: SingleRedirect[] = [
  * Add entries here for any non-/docs/ path rename. Do NOT add /docs/ *page*
  * entries here — those belong in CATCH_ALL_REDIRECTS / SINGLE_REDIRECTS /
  * DYNAMIC_REDIRECTS. The one exception is a /docs/ **file asset** (.pdf, .json,
- * …): those arrays append a trailing slash to every oldPath, which a file URL
- * must not have, so a moved file can only be expressed here.
+ * …): CATCH_ALL_REDIRECTS and SINGLE_REDIRECTS append a trailing slash to every
+ * old path, which a file URL must not have, so a moved file goes here.
  *
  * All entries render as static 301 rules in public/_redirects and are spread
  * verbatim into astro.redirects.ts for dev-mode parity. Targets may include

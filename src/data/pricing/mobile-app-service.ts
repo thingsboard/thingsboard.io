@@ -59,14 +59,13 @@ export const MOBILE_APP_SERVICE_NOT_INCLUDED = [
 	'Developer account fees, paid by you: Apple $99 per year, Google $25 once.',
 ];
 
+// A one-off update costs the same as the setup fee: one build for the current versions, published once.
 export const MOBILE_APP_SERVICE_WITHOUT_SUBSCRIPTION =
-	'The app already installed on your users’ phones keeps working, but we stop publishing new builds. ' +
-	'A later ThingsBoard, iOS or Android release can break an old build, and once it falls behind the yearly store ' +
-	'requirements, new users may not be able to install it. ' +
-	// A one-off update costs the same as the setup fee: one build for the current versions, published once.
-	`To bring it up to date, order a one-off update for ${usd(s.setupFeeUsd)}: we update the app for the current ` +
-	'ThingsBoard version and store requirements and publish it once to both stores. ' +
-	'To keep it working after that, add the monthly subscription.';
+	'Your app stays yours: it stays published under your App Store and Google Play accounts and keeps working on ' +
+	'your users’ phones. ' +
+	`When you need an update, order a one-off update for ${usd(s.setupFeeUsd)}: we update the app for the current ` +
+	'ThingsBoard version and publish it to both stores. ' +
+	'To get regular updates again, add the monthly subscription.';
 
 /* Short copy for the /products/mobile/ section. The FAQ keeps the full wording above. */
 
@@ -79,7 +78,7 @@ export const MOBILE_APP_SERVICE_STEPS = [
 	{ title: 'We keep it current', text: 'with every ThingsBoard release, store requirement and security fix' },
 ];
 
-export const MOBILE_APP_SERVICE_WITHOUT_SUBSCRIPTION_SHORT = `The installed app keeps working, but we stop publishing new builds, so a later ThingsBoard, iOS or Android release can break it. A one-off update costs ${usd(s.setupFeeUsd)}.`;
+export const MOBILE_APP_SERVICE_WITHOUT_SUBSCRIPTION_SHORT = `Without the subscription, the app stays yours and keeps working for your users. We just stop releasing updates. Need one later? A one-off update costs ${usd(s.setupFeeUsd)}.`;
 
 const REQUIREMENTS = [
 	{ text: `ThingsBoard ${s.minTbVersion} or later, with the mobile app configured in Mobile Center` },

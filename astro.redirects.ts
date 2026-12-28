@@ -7,7 +7,7 @@ import deviceLibraryRedirects from './scripts/device-library-redirects.json' wit
 import docsRedirects from './public/redirects.json' with { type: 'json' };
 
 // Thin adapter feeding Astro's config `redirects:`. Source of truth lives in
-// src/data/redirects.ts. See CLAUDE.md → ## Redirects for the full workflow.
+// src/data/redirects.ts. See .claude/rules/redirects.md for the full workflow.
 
 // Dev-mode-only fallback. In prod, DYNAMIC_REDIRECTS in src/data/redirects.ts
 // already cover these URL spaces via splat/placeholder rules at the Cloudflare

@@ -1,0 +1,123 @@
+import DocLink from '@components/DocLink.astro';
+import ImageGallery from '@components/ImageGallery.astro';
+import { Steps, Aside } from '@astrojs/starlight/components';
+import { Products } from '~/models/site.models';
+
+Applications that already run in Docker on a host don't need to be reinstalled to be managed by Remote Agent. Start an agent on the host, and it reports every running Docker Compose project to ThingsBoard. The containers keep running, with their data and configuration unchanged.
+
+## How discovery works
+
+When the agent connects, ThingsBoard adds each Docker Compose project on the host to the agent's applications with the **Discovered** origin:
+
+- **Edge and Gateway:** ThingsBoard recognizes the application by its main image and links it to the existing ThingsBoard entity, the Edge or the gateway device. No new entity is created.
+- **Any other project:** Added as a **Generic** application. You can monitor, restart, update, and delete it from ThingsBoard.
+
+### Recognized images
+
+ThingsBoard reads the application type from the image name and the version from its tag. A registry or path prefix before `thingsboard/` is allowed. An image that doesn't match, or whose version has no <DocLink product={props.product} path='user-guide/agents/application-profiles#templates'>template</DocLink>, is added as **Generic**, without the entity link and without managed upgrades.
+
+| Image | Discovered as |
+|---|---|
+| `thingsboard/tb-edge-pe:4.3.0EDGEPE`, `thingsboard/tb-edge:4.4.1EDGE` | Edge |
+| `registry.example.com/thingsboard/tb-edge-pe:4.3.0EDGEPE` | Edge |
+| `thingsboard/tb-gateway:3.7.0`, `registry.example.com/thingsboard/tb-gateway:3.7.0` | Gateway |
+| `thingsboard/tb-edge:4.3.0EDGE` | **Generic**: Community Edge before 4.4 has no template |
+| `custom/tb-edge-pe:4.3.0EDGEPE` | **Generic**: the name must end in `thingsboard/tb-edge`, `thingsboard/tb-edge-pe`, or `thingsboard/tb-gateway` |
+| `thingsboard/tb-edge` without a tag, or pinned by digest only | **Generic**: the version is read from the tag |
+| `thingsboard/tb-edge:latest` | **Generic**: no template exists for `latest` |
+
+## Requirements
+
+- The application runs in Docker. The agent doesn't discover applications installed from `.deb` or `.rpm` packages or as Windows services.
+- The containers carry the Docker Compose project and service labels. `docker compose` sets them. A container started with `docker run` must be recreated with the labels; see <DocLink product={props.product} path='user-guide/agents/applications#discover-existing-applications'>Discover existing applications</DocLink>.
+
+## Adopt applications
+
+<Steps>
+  <ol>
+    <li>
+      Optional: to attach the discovered Edge and Gateway applications to an application profile automatically and enable bulk operations across multiple hosts, set up [Relate on Auto-Discovery](#relate-on-auto-discovery) before the agents connect.
+    </li>
+    <li>
+      Start an agent on every host. Create the agent and run its command on the host (see <DocLink product={props.product} path='user-guide/agents/installation'>Install Remote Agent</DocLink>), or run one <DocLink product={props.product} path='user-guide/agents/agent-profiles#auto-provision-an-agent'>auto-provisioning</DocLink> command on every host.
+    </li>
+    <li>
+      Open the agent's **Applications** tab. Each application shows the **Discovered** origin and, for Edge and Gateway, the related entity. It has an application profile only if Relate on Auto-Discovery assigned one.
+    </li>
+  </ol>
+</Steps>
+
+## Attach applications to a profile
+
+A discovered application starts without an <DocLink product={props.product} path='user-guide/agents/application-profiles'>application profile</DocLink>. That's enough to monitor, restart, update, and <DocLink product={props.product} path='user-guide/agents/application-actions'>upgrade</DocLink> it on its own. <DocLink product={props.product} path='user-guide/agents/bulk-actions'>Bulk actions</DocLink>, however, work through profiles: to upgrade a fleet in one action, every application in it must be attached to the same profile. Attach the profile automatically on discovery, or later by hand.
+
+<ImageGallery images={[
+  {
+    src: '/src/assets/schemas/agent-adopt-relate-on-discovery.svg',
+    alt: 'On the host, the agent discovers an Edge 4.3.0EDGEPE running in Docker Compose and reports it to ThingsBoard. In ThingsBoard, the agent profile holds the Factory Edge application profile on template version 4.3.0EDGEPE and the Relate on Auto-Discovery checkbox, which decides between two outcomes for the reported application. If on: the discovered application gets the application profile, is re-deployed with the profile\'s Compose configuration, and the whole fleet can be bulk upgraded. If off: the discovered application has no profile, is left as it runs, and is upgraded on its own or assigned a profile later.',
+    caption: '<strong>Relate on Auto-Discovery</strong> is set per application profile on the agent profile in ThingsBoard. It decides whether discovered applications join the profile.',
+  },
+]} />
+
+
+### Relate on Auto-Discovery
+
+Set it up before the agents connect:
+
+<Steps>
+  <ol>
+    <li>
+      Create an application profile on the template version the hosts run now, for example `4.3.0EDGEPE` for hosts running `thingsboard/tb-edge-pe:4.3.0EDGEPE`. Make its Docker Compose configuration match the running deployments: environment variables, volume names, and ports.
+    </li>
+    <li>
+      Assign the application profile to the <DocLink product={props.product} path='user-guide/agents/agent-profiles'>agent profile</DocLink> of the agents you are about to connect.
+    </li>
+    <li>
+      On the agent profile's **Application profiles & bulk actions** tab, select the **Relate on Auto-Discovery** checkbox for the application profile.
+    </li>
+  </ol>
+</Steps>
+
+From then on, ThingsBoard attaches the profile to every discovered application whose image version is the same as the profile's template version.
+
+- **Pros:** No manual work per host, which matters for large fleets. Every application is ready for bulk actions as soon as its agent connects.
+- **Cons:** The agent re-deploys each application right away with the profile's Docker Compose configuration. Any difference from the host, such as a missing environment variable or a renamed volume, is applied immediately, without a review.
+
+<Aside type="danger">
+Select **Relate on Auto-Discovery** only when the profile exactly matches the running deployments. Otherwise, assign the profile later, one application at a time.
+</Aside>
+
+### Assign a profile later
+
+Assign a profile to a discovered application at any time, for example to check the result on one host before the rest of the fleet:
+
+<Steps>
+  <ol>
+    <li>
+      Open the application from the agent's **Applications** tab and enter edit mode.
+    </li>
+    <li>
+      Select the profile in the **Application profile** field. In the **Assign Application Profile** dialog, compare the current and the future configuration, and click **Assign profile**.
+    </li>
+    <li>
+      Save the application. Nothing changes on the host yet: the profile's configuration is applied with the next <DocLink product={props.product} path='user-guide/agents/application-actions'>Update or Upgrade</DocLink>.
+    </li>
+  </ol>
+</Steps>
+
+## Edge
+
+ThingsBoard recognizes Edge by its image (see [Recognized images](#recognized-images)) and links it to the Edge entity that has the same routing key as the container's `CLOUD_ROUTING_KEY`.
+
+Step-by-step guide: <DocLink product={Products.EDGE_PE} path='installation/agent#adopt-an-existing-edge-deployment'>Adopt an existing Edge deployment</DocLink>.
+
+## Gateway
+
+ThingsBoard recognizes IoT Gateway by its image (see [Recognized images](#recognized-images)) and links it to the gateway device whose credentials match the ones in the container's environment variables:
+
+- **Access token:** `TB_GW_ACCESS_TOKEN`, or `accessToken` for Gateway versions before 3.6.0.
+- **MQTT basic:** `TB_GW_CLIENT_ID` and `TB_GW_USERNAME`, or `clientId` and `username` for versions before 3.6.0.
+
+A gateway that reads its credentials from a mounted configuration file or uses X.509 certificates is discovered without a device. Select the device later in the application's **Related entity** field.
+
+To adopt gateways, follow [Adopt applications](#adopt-applications); to attach them to a profile, use a Gateway application profile. For the Gateway-specific flows after adoption, see <DocLink product={Products.GW} path='installation/agent-installation'>Install IoT Gateway with Remote Agent</DocLink>.

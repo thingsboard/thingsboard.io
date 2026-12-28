@@ -1,0 +1,219 @@
+---
+title: Moving ThingsBoard to a New Server
+sidebar:
+  label: "Move to a new server"
+description: "Move a ThingsBoard package installation to a new Ubuntu or CentOS/RHEL server, with or without an upgrade."
+---
+
+import { Aside } from '@astrojs/starlight/components';
+import DocLink from '@components/DocLink.astro';
+import Tabs from '@components/Tabs.astro';
+import TabItem from '@components/TabItem.astro';
+import { Products } from '@models/site.models';
+
+This guide explains how to move a ThingsBoard package installation (`.deb` or `.rpm`) to a new server. You may need it to replace the hardware or the operating system, or because the current server can't meet the requirements of the version you're upgrading to. If you're upgrading, you run the upgrade on the new server, and the old server stays unchanged until you're sure the new one works.
+
+The guide covers both database setups: PostgreSQL only, and hybrid (PostgreSQL + Cassandra).
+
+## Before You Begin
+
+1. **Decide on the target version.**
+   To move without an upgrade, you install the same ThingsBoard version on the new server. To upgrade on the way, find the upgrade steps from your current version in the <DocLink product={Products.PE} path="installation/upgrade-instructions/">summary table</DocLink>: you'll go through them on the new server.
+2. **Check the new server.**
+   Make sure it meets the prerequisites of the <DocLink product={Products.PE} path="installation/ubuntu/#prerequisites">Ubuntu</DocLink> or <DocLink product={Products.PE} path="installation/rhel/#prerequisites">CentOS/RHEL</DocLink> installation guide. For example, ThingsBoard 4.4 requires Java 25 and supports only recent operating system releases.
+3. **Check the Cassandra version.**
+   With the hybrid setup and Cassandra installed on the old server, run `nodetool version` there. The installation guide installs Cassandra 5.0, which reads data written by Cassandra 4.0 and 4.1. If the old server runs an older version, upgrade it to 4.1 before Step 1, as described in the <a href="https://cassandra.apache.org/doc/latest/" target="_blank" rel="noopener noreferrer">Cassandra documentation</a>.
+4. **Plan the downtime.**
+   ThingsBoard is unavailable from the moment you stop it on the old server until it starts on the new one.
+5. **Keep the old server.**
+   Don't delete the old server or its data until you have checked the new one. You need them if you decide to [roll back](#roll-back).
+
+## Step 1. Back Up the Old Server
+
+Stop ThingsBoard on the old server and back up its databases as described in <DocLink product={Products.PE} path="installation/upgrade-instructions/ubuntu/#prepare-for-upgrading-thingsboard">Prepare for upgrading ThingsBoard</DocLink>. The backup commands save the backups in the directory you run them from. Copy the backups and the ThingsBoard configuration file to your home directory on the new server. The commands in Step 3 expect the backups there.
+
+<Tabs syncKey="database">
+<TabItem label="PostgreSQL">
+
+Copy the PostgreSQL backup `thingsboard.sql.bak` and the configuration file `/etc/thingsboard/conf/thingsboard.conf`.
+
+</TabItem>
+<TabItem label="Hybrid (PostgreSQL + Cassandra)">
+
+Copy the PostgreSQL backup `thingsboard.sql.bak`, the Cassandra archive `backup/cassandra.tar` and the configuration file `/etc/thingsboard/conf/thingsboard.conf`. On the new server, the archive is `cassandra.tar` in your home directory.
+
+If ThingsBoard uses an external Cassandra cluster, there is no Cassandra data to move: the new server connects to the same cluster.
+
+</TabItem>
+</Tabs>
+
+Leave ThingsBoard stopped on the old server.
+
+## Step 2. Prepare the New Server
+
+**Install Java.** Each ThingsBoard version runs on a specific Java version:
+
+| ThingsBoard version | Java version |
+| ------------------- | ------------ |
+| 3.0 to 3.2.1        | 8            |
+| 3.2.2 to 3.6        | 11           |
+| 3.7 to 4.3          | 17           |
+| 4.4 and later       | 25           |
+
+Install the Java version for the first ThingsBoard version you'll install on the new server. For Java 25, follow Step 1 of the installation guide for <DocLink product={Products.PE} path="installation/ubuntu/#step-1-install-java-openjdk">Ubuntu</DocLink> or <DocLink product={Products.PE} path="installation/rhel/#step-1-install-java-openjdk">CentOS/RHEL</DocLink>. For Java 17, run:
+
+<Tabs syncKey="os">
+<TabItem label="Ubuntu">
+
+```bash
+sudo apt update && sudo apt install -y openjdk-17-jdk-headless
+```
+
+</TabItem>
+<TabItem label="CentOS/RHEL">
+
+```bash
+sudo dnf install -y java-17-openjdk-headless
+```
+
+</TabItem>
+</Tabs>
+
+For Java 11, replace `17` with `11` in the command. For Java 8, install `openjdk-8-jdk-headless` on Ubuntu or `java-1.8.0-openjdk-headless` on CentOS/RHEL.
+
+If your upgrade path reaches a version that needs a newer Java, that version's section in the upgrade instructions tells you to install it before you upgrade.
+
+**Install the databases.**
+
+<Tabs syncKey="database">
+<TabItem label="PostgreSQL">
+
+Install PostgreSQL, set the password for the `postgres` user, and create the ThingsBoard database as described in Step 3 of the installation guide for <DocLink product={Products.PE} path="installation/ubuntu/#step-3-configure-database">Ubuntu</DocLink> or <DocLink product={Products.PE} path="installation/rhel/#step-3-configure-database">CentOS/RHEL</DocLink> (the PostgreSQL tab). Skip the last command of that step, which adds the database configuration to `thingsboard.conf`: the ThingsBoard package isn't installed yet, and you'll add the configuration in Step 5.
+
+</TabItem>
+<TabItem label="Hybrid (PostgreSQL + Cassandra)">
+
+Install PostgreSQL and Cassandra, set the password for the `postgres` user, and create the ThingsBoard database as described in Step 3 of the installation guide for <DocLink product={Products.PE} path="installation/ubuntu/#step-3-configure-database">Ubuntu</DocLink> or <DocLink product={Products.PE} path="installation/rhel/#step-3-configure-database">CentOS/RHEL</DocLink> (the Hybrid tab). Skip the commands that add the database configuration to `thingsboard.conf`: you'll add the configuration in Step 5.
+
+If ThingsBoard uses an external Cassandra cluster, install PostgreSQL only.
+
+</TabItem>
+</Tabs>
+
+<Aside type="caution">
+Don't run the installation script (`install.sh`) on the new server. It's meant for new installations only. Here, your data comes from the backup.
+</Aside>
+
+## Step 3. Restore the Data
+
+<Tabs syncKey="database">
+<TabItem label="PostgreSQL">
+
+If ThingsBoard on the old server connected to PostgreSQL as a user other than `postgres`, create that user on the new server first. Otherwise, the restore stops at the first statement that refers to it.
+
+Restore the PostgreSQL backup into the empty ThingsBoard database:
+
+```bash
+sudo -u postgres psql -v ON_ERROR_STOP=1 -d thingsboard < ~/thingsboard.sql.bak
+```
+
+</TabItem>
+<TabItem label="Hybrid (PostgreSQL + Cassandra)">
+
+If ThingsBoard on the old server connected to PostgreSQL as a user other than `postgres`, create that user on the new server first. Otherwise, the restore stops at the first statement that refers to it.
+
+Restore the PostgreSQL backup into the empty ThingsBoard database:
+
+```bash
+sudo -u postgres psql -v ON_ERROR_STOP=1 -d thingsboard < ~/thingsboard.sql.bak
+```
+
+Next, replace the data of the new Cassandra node with the archive from the old server. Stop Cassandra and make sure no Cassandra process is left running:
+
+```bash
+sudo systemctl stop cassandra
+pgrep -f CassandraDaemon
+```
+
+The second command must print nothing. If it prints a process ID, Cassandra is still running. Stop it with the following command, then run the check again:
+
+```bash
+nodetool stopdaemon
+```
+
+Remove the data that Cassandra created on its first start, extract the archive, and give the files back to the `cassandra` user:
+
+```bash
+sudo find /var/lib/cassandra -mindepth 1 -delete
+sudo tar -xf ~/cassandra.tar -C /
+sudo chown -R cassandra:cassandra /var/lib/cassandra
+```
+
+Set `cluster_name` and `num_tokens` in `cassandra.yaml` on the new server to the values from the old server. Cassandra doesn't start if they differ from the values stored in its data. Since Cassandra 4.0, the default `num_tokens` is 16. A node first installed with an earlier version usually has 256.
+
+Start Cassandra and check its status:
+
+```bash
+sudo systemctl start cassandra
+nodetool status
+```
+
+The status column should show `UN` (Up/Normal). With an external Cassandra cluster, skip this part of the step.
+
+</TabItem>
+</Tabs>
+
+## Step 4. Move the License
+
+When ThingsBoard starts on the new server for the first time, it registers with the License Server as a new instance. Your license covers a fixed number of instances, so release the old server's instance before that first start:
+
+1. Open the <a href="https://license.thingsboard.io/" target="_blank" rel="noopener noreferrer">License Portal</a> and go to the list of instances of your subscription or perpetual license: production instances, or development instances if the old server runs on a development key.
+2. Find the old server's instance and deactivate it. The list doesn't show host names. To recognize the instance, compare its **Created Time** with the date the old server was installed. **Last Activity Time** isn't updated continuously, only on the periodic license checks, so it can be earlier than the moment you stopped the old server.
+
+The new server uses the same license key: the value of `TB_LICENSE_SECRET` in the old `thingsboard.conf`. For more details, see <DocLink product={Products.LICENSE} path="instance/#floating-mode">Managing Instances</DocLink>.
+
+<Aside type="tip">
+Give each instance a label in the License Portal, for example the server's host name. Labels make the right instance easy to find the next time you move or replace a server.
+</Aside>
+
+## Step 5. Install ThingsBoard
+
+- **To upgrade on the way,** go through the steps of your upgrade path one by one, following their sections on the <DocLink product={Products.PE} path="installation/upgrade-instructions/ubuntu/">Ubuntu</DocLink> or <DocLink product={Products.PE} path="installation/upgrade-instructions/centos/">CentOS/RHEL</DocLink> upgrade instructions page.
+- **To move without an upgrade,** download the package of the version the old server runs from its section on the same page, and install it. Don't run the upgrade script: the restored database already has this version.
+
+A freshly installed package comes with a configuration file that holds only default values. After you install the first package and before you run the upgrade script or start ThingsBoard, add your settings from the old `thingsboard.conf` to the new `/etc/thingsboard/conf/thingsboard.conf`:
+
+- the database connection: `DATABASE_TS_TYPE`, `SPRING_DATASOURCE_URL`, `SPRING_DATASOURCE_USERNAME` and `SPRING_DATASOURCE_PASSWORD`, and the connection settings of an external Cassandra cluster, if you use one. Set `SPRING_DATASOURCE_PASSWORD` to the password you set on the new server, not the one from the old file;
+- the license key: `TB_LICENSE_SECRET`;
+- the queue settings. If you use Kafka, set it up on the new server first, as described in Step 4 of the installation guide for <DocLink product={Products.PE} path="installation/ubuntu/#step-4-choose-queue-service">Ubuntu</DocLink> or <DocLink product={Products.PE} path="installation/rhel/#step-4-choose-queue-service">CentOS/RHEL</DocLink>;
+- the memory settings and any other settings you customized.
+
+Use the new file as the base and copy your values into it, rather than replacing it with the old file. If you customized `thingsboard.yml` on the old server, move those settings to `thingsboard.conf` as environment variables.
+
+To move without an upgrade, start ThingsBoard when the configuration is ready:
+
+```bash
+sudo service thingsboard start
+```
+
+<Aside type="note" title="License agreement">
+On a new server, the ThingsBoard PE package of version 4.3 or earlier asks you to accept the license agreement during installation. Packages of ThingsBoard 4.4 and later don't ask.
+</Aside>
+
+<Aside type="note" title="License key in ThingsBoard 4.4">
+Starting with ThingsBoard 4.4, the license key is stored in the database when ThingsBoard 4.4 starts for the first time. After that, ThingsBoard ignores a different `TB_LICENSE_SECRET` value. If you're moving to a new license key at the same time, set it before that first start. See <DocLink product={Products.LICENSE} path="legacy-licenses/#move-to-the-current-license-model">Legacy Licenses</DocLink>.
+</Aside>
+
+## Step 6. Complete the Move
+
+1. **Install the WebReport component.** If the old server ran it, install it on the new server as described in the installation guide for <DocLink product={Products.PE} path="installation/ubuntu/#optional-install-thingsboard-webreport-component">Ubuntu</DocLink> or <DocLink product={Products.PE} path="installation/rhel/#optional-install-thingsboard-webreport-component">CentOS/RHEL</DocLink>.
+2. **Switch the network.** Open the ports listed in Configure Firewall of the installation guide for <DocLink product={Products.PE} path="installation/ubuntu/#configure-firewall">Ubuntu</DocLink> or <DocLink product={Products.PE} path="installation/rhel/#configure-firewall">CentOS/RHEL</DocLink>, then point your DNS record or IP address to the new server. If the old server used HTTPS, set it up on the new server after that, as described in the Configure HTTPS section of the same guide.
+3. **Check the new server.** Make sure you can log in and your devices connect and send data.
+4. **Keep the old server.** Leave it stopped, and don't delete it until you're sure the new server works as expected.
+
+## Roll Back
+
+The databases on the old server haven't changed since the backup, so you can return to it. Data that reached the new server after the move won't be there.
+
+- If you haven't deactivated the old server's instance yet (Step 4), start ThingsBoard on the old server.
+- If you have, stop ThingsBoard on the new server. In the License Portal, deactivate the new server's instance and activate the old server's instance again. Then start ThingsBoard on the old server.

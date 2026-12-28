@@ -8,6 +8,7 @@ export const data: CaseStudyData = {
 	pageSlug: 'kiotera',
 	breadcrumb: 'KIOTERA — Manufacturing',
 	categories: ['Smart city'],
+	logoColor: '/images/case-studies/color-logos/kiotera.svg',
 
 	hero: {
 		category: 'MANUFACTURING',
@@ -22,7 +23,7 @@ export const data: CaseStudyData = {
 		logoAlt: 'KIOTERA logo',
 		logoWidth: 126,
 		logoHeight: 56,
-		backgroundImage: 'https://img.thingsboard.io/case-studies/kiotera.webp',
+		backgroundImage: '/images/case-studies/kiotera.webp',
 	},
 
 	statistics: [
@@ -80,32 +81,32 @@ export const data: CaseStudyData = {
 				title: 'Universal device connectivity',
 				text: "ThingsBoard supports all major IoT communication standards like LoRaWAN, MQTT, NB-IoT, HTTP, and Modbus allowing KIOTERA to integrate sensors and meters from virtually any manufacturer. This vendor independence is essential for real-world deployments, where legacy equipment and modern IoT devices must coexist.",
 				images: [
-					{ src: 'https://img.thingsboard.io/case-studies/entities-table.webp', alt: 'Thingsboard entities table widget', title: 'Thingsboard entities table widget' },
-					{ src: 'https://img.thingsboard.io/case-studies/time-series-chart.webp', alt: 'Thingsboard time series chart widget', title: 'Thingsboard time series chart widget' },
+					{ src: 'https://img.thingsboard.io/case-studies/entities-table.webp', alt: 'ThingsBoard entities table widget' },
+					{ src: 'https://img.thingsboard.io/case-studies/time-series-chart.webp', alt: 'ThingsBoard time series chart widget' },
 				],
 			},
 			{
 				title: 'Reusable assets for faster rollouts',
 				text: "ThingsBoard allows KIOTERA to develop reusable telemetry models, device profiles, rule chains and dashboards, which can be deployed across various sites and use cases.<br/><br/>This standardisation reduces project delivery time while ensuring that every installation follows a proven and scalable architecture. Meanwhile, ThingsBoard remains fully customisable, enabling KIOTERA to extend modules whenever customers require industry-specific logic or visualisations.",
 				images: [
-					{ src: 'https://img.thingsboard.io/case-studies/alarms-table.webp', alt: 'Thingsboard alarms table widget', title: 'Thingsboard alarms table widget' },
-					{ src: 'https://img.thingsboard.io/case-studies/markdown-html-widget.webp', alt: 'Thingsboard markdown html widget', title: 'Thingsboard markdown html widget' },
+					{ src: 'https://img.thingsboard.io/case-studies/alarms-table.webp', alt: 'ThingsBoard alarms table widget' },
+					{ src: 'https://img.thingsboard.io/case-studies/markdown-html-widget.webp', alt: 'ThingsBoard Markdown/HTML widget' },
 				],
 			},
 			{
 				title: 'Multi-tenant scalability',
 				text: "Scalable multi-tenant architecture: Thanks to ThingsBoard's built-in multi-tenancy, KIOTERA can structure large customer environments into separate divisions, locations or operational units, each with their own dashboards, access rights and assets.",
 				images: [
-					{ src: 'https://img.thingsboard.io/case-studies/hierarchy-widget.webp', alt: 'Thingsboard hierarchy widget', title: 'Thingsboard hierarchy widget' },
-					{ src: 'https://img.thingsboard.io/case-studies/roles-table.webp', alt: 'Thingsboard roles table widget', title: 'Thingsboard roles table widget' },
+					{ src: 'https://img.thingsboard.io/case-studies/hierarchy-widget.webp', alt: 'ThingsBoard hierarchy widget' },
+					{ src: 'https://img.thingsboard.io/case-studies/roles-table.webp', alt: 'ThingsBoard roles table widget' },
 				],
 			},
 			{
 				title: 'Deployment flexibility: cloud or on-premises',
 				text: "Many industrial operators require strict data handling rules or prefer on-premises deployment for security reasons. ThingsBoard supports both cloud-based and on-premises deployments, enabling KIOTERA to align with each customer's IT and cybersecurity needs without compromising on functionality or performance.",
 				images: [
-					{ src: 'https://img.thingsboard.io/case-studies/digital_gauges.webp', alt: 'Thingsboard digital gauges widgets', title: 'Thingsboard digital gauges widgets' },
-					{ src: 'https://img.thingsboard.io/case-studies/donut-widget.webp', alt: 'Thingsboard donut chart widget', title: 'Thingsboard donut chart widget' },
+					{ src: 'https://img.thingsboard.io/case-studies/digital_gauges.webp', alt: 'ThingsBoard digital gauges widgets' },
+					{ src: 'https://img.thingsboard.io/case-studies/donut-widget.webp', alt: 'ThingsBoard donut chart widget' },
 				],
 			},
 		],

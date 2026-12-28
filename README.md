@@ -4,7 +4,7 @@ Source for the [thingsboard.io](https://thingsboard.io/) website: the [documenta
 
 ## Quickstart
 
-Prerequisites: Node.js (any recent LTS) and [pnpm](https://pnpm.io/installation).
+Prerequisites: Node.js (a version in the `devEngines.runtime` range of `package.json`) and [pnpm](https://pnpm.io/installation).
 
 ```bash
 pnpm install
@@ -21,7 +21,7 @@ pnpm build:fast   # production build, skips OG image generation
 - `astro.sidebar.ts` — documentation navigation
 - `public/` — static assets
 
-See [`CLAUDE.md`](./CLAUDE.md) for the full content architecture reference.
+See [`CLAUDE.md`](./CLAUDE.md) for a fuller map of the repo, and [`.claude/rules/`](./.claude/rules/) for the rules of each area.
 
 ## Contributing
 

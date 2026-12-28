@@ -8,6 +8,7 @@ export const data: CaseStudyData = {
 	pageSlug: 'dacor',
 	breadcrumb: 'süc//dacor GmbH — Industry 4.0',
 	categories: ['Industry 4.0'],
+	logoColor: '/images/case-studies/color-logos/dacor.svg',
 
 	hero: {
 		category: 'INDUSTRY 4.0',
@@ -20,7 +21,7 @@ export const data: CaseStudyData = {
 		logoAlt: 's\u00FCc//dacor GmbH logo',
 		logoWidth: 126,
 		logoHeight: 56,
-		backgroundImage: 'https://img.thingsboard.io/case-studies/dacor.webp',
+		backgroundImage: '/images/case-studies/dacor.webp',
 	},
 
 	statistics: [
@@ -95,40 +96,40 @@ export const data: CaseStudyData = {
 				title: 'Real-Time telemetry & dashboards',
 				text: 'ThingsBoard enables real-time collection, visualization, and analysis of telemetry data from our LoRaWAN sensors and IoT modules. With fully customizable dashboards, we can monitor live sensor readings such as temperature, humidity, fill levels, or switching states. Deviations or critical values are highlighted immediately, allowing fast responses and situational awareness.',
 				images: [
-					{ src: 'https://img.thingsboard.io/case-studies/analogue-gauge.webp', alt: 'Thingsboard analogue gauge widget', title: 'Thingsboard analogue gauge widget' },
-					{ src: 'https://img.thingsboard.io/case-studies/time-series-chart.webp', alt: 'Thingsboard time series chart widget', title: 'Thingsboard time series chart widget' },
+					{ src: 'https://img.thingsboard.io/case-studies/analogue-gauge.webp', alt: 'ThingsBoard analogue gauge widget' },
+					{ src: 'https://img.thingsboard.io/case-studies/time-series-chart.webp', alt: 'ThingsBoard time series chart widget' },
 				],
 			},
 			{
 				title: 'Device management at scale',
 				text: 'The platform offers powerful tools for registering, provisioning, and managing a wide range of IoT devices. In our case, this applies to diverse and individualized customer installations. ThingsBoard gives us centralized visibility and control of LoRaWAN-connected sensors\u2014whether deployed at a single site or distributed across multiple locations. Features like remote monitoring and customer-specific device assignments help us manage installations efficiently and reliably.',
 				images: [
-					{ src: 'https://img.thingsboard.io/case-studies/entities-table.webp', alt: 'Thingsboard entities table widget', title: 'Thingsboard entities table widget' },
-					{ src: 'https://img.thingsboard.io/case-studies/count-widgets.webp', alt: 'Thingsboard count widgets', title: 'Thingsboard count widgets' },
+					{ src: 'https://img.thingsboard.io/case-studies/entities-table.webp', alt: 'ThingsBoard entities table widget' },
+					{ src: 'https://img.thingsboard.io/case-studies/count-widgets.webp', alt: 'ThingsBoard count widgets' },
 				],
 			},
 			{
 				title: 'Advanced rule engine for automation',
 				text: 'ThingsBoard includes a highly capable rule engine, which we actively use to automate data workflows. We rely on it to aggregate raw sensor data and calculate key performance metrics such as uptime, utilization, or operational KPIs. This allows complex processes\u2014like tracking run-times or generating daily consumption summaries\u2014to be fully automated and displayed in dashboards or reports. Most logic is built using the visual rule chain editor, reducing the need for manual coding.',
 				images: [
-					{ src: 'https://img.thingsboard.io/case-studies/alarms-table.webp', alt: 'Thingsboard alarms table widget', title: 'Thingsboard alarms table widget' },
-					{ src: 'https://img.thingsboard.io/case-studies/notification-widget.webp', alt: 'Thingsboard notification widget', title: 'Thingsboard notification widget' },
+					{ src: 'https://img.thingsboard.io/case-studies/alarms-table.webp', alt: 'ThingsBoard alarms table widget' },
+					{ src: 'https://img.thingsboard.io/case-studies/notification-widget.webp', alt: 'ThingsBoard notification widget' },
 				],
 			},
 			{
 				title: 'Asset & entity management',
 				text: 'Our LoRaWAN sensors are logically organized into device groups in ThingsBoard to maintain a clear and manageable structure. These groups are typically based on location, customer site, or application type. This organization makes it easier to aggregate performance data, analyze trends, and present targeted information. Grouping simplifies dashboarding and reporting while improving overall clarity and data interpretation.',
 				images: [
-					{ src: 'https://img.thingsboard.io/case-studies/asisted-living-widget.webp', alt: 'Thingsboard asisted living widget', title: 'Thingsboard asisted living widget' },
-					{ src: 'https://img.thingsboard.io/case-studies/maps-widgets.webp', alt: 'Thingsboard maps widgets widget', title: 'Thingsboard maps widgets widget' },
+					{ src: 'https://img.thingsboard.io/case-studies/asisted-living-widget.webp', alt: 'ThingsBoard assisted living widget' },
+					{ src: 'https://img.thingsboard.io/case-studies/maps-widgets.webp', alt: 'ThingsBoard maps widgets' },
 				],
 			},
 			{
 				title: 'Role-based access control (RBAC)',
 				text: "Rather than using detailed role-based permissions, we take advantage of ThingsBoard's public dashboard links to provide real-time access to key operational views. For example, a production overview dashboard is displayed on a central control room screen, continuously showing current machine states without requiring login credentials. This approach has proven extremely effective in offering staff a quick, up-to-date overview of production activity at a glance.",
 				images: [
-					{ src: 'https://img.thingsboard.io/case-studies/hierarchy-widget.webp', alt: 'Thingsboard hierarchy widget', title: 'Thingsboard hierarchy widget' },
-					{ src: 'https://img.thingsboard.io/case-studies/roles-table.webp', alt: 'Thingsboard roles table widget', title: 'Thingsboard roles table widget' },
+					{ src: 'https://img.thingsboard.io/case-studies/hierarchy-widget.webp', alt: 'ThingsBoard hierarchy widget' },
+					{ src: 'https://img.thingsboard.io/case-studies/roles-table.webp', alt: 'ThingsBoard roles table widget' },
 				],
 			},
 		],

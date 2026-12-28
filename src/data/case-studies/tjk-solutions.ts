@@ -8,6 +8,7 @@ export const data: CaseStudyData = {
 	pageSlug: 'tjk-solutions',
 	breadcrumb: 'TJK-Solutions — Disaster and Civil Protection',
 	categories: ['Smart city'],
+	logoColor: '/images/case-studies/color-logos/tjk-solutions.webp',
 
 	hero: {
 		category: 'DISASTER AND CIVIL PROTECTION',
@@ -22,7 +23,7 @@ export const data: CaseStudyData = {
 		logoAlt: 'TJK-solutions logo',
 		logoWidth: 126,
 		logoHeight: 56,
-		backgroundImage: 'https://img.thingsboard.io/case-studies/tjk-solutions.webp',
+		backgroundImage: '/images/case-studies/tjk-solutions.webp',
 	},
 
 	statistics: [
@@ -91,8 +92,8 @@ export const data: CaseStudyData = {
 					'Connect external systems through integrations',
 				],
 				images: [
-					{ src: 'https://img.thingsboard.io/case-studies/entities-table.webp', alt: 'Thingsboard entities table widget', title: 'Thingsboard entities table widget' },
-					{ src: 'https://img.thingsboard.io/case-studies/maps-widgets.webp', alt: 'Thingsboard maps widgets widget', title: 'Thingsboard maps widgets widget' },
+					{ src: 'https://img.thingsboard.io/case-studies/entities-table.webp', alt: 'ThingsBoard entities table widget' },
+					{ src: 'https://img.thingsboard.io/case-studies/maps-widgets.webp', alt: 'ThingsBoard maps widgets' },
 				],
 			},
 			{
@@ -103,8 +104,8 @@ export const data: CaseStudyData = {
 					'Use Timeseries charts for historical analysis of critical signals (battery voltage, sensor triggers).',
 				],
 				images: [
-					{ src: 'https://img.thingsboard.io/case-studies/battery-level.webp', alt: 'Thingsboard battery level widget', title: 'Thingsboard battery level widget' },
-					{ src: 'https://img.thingsboard.io/case-studies/time-series-chart.webp', alt: 'Thingsboard time series chart widget', title: 'Thingsboard time series chart widget' },
+					{ src: 'https://img.thingsboard.io/case-studies/battery-level.webp', alt: 'ThingsBoard battery level widget' },
+					{ src: 'https://img.thingsboard.io/case-studies/time-series-chart.webp', alt: 'ThingsBoard time series chart widget' },
 				],
 			},
 			{
@@ -115,8 +116,8 @@ export const data: CaseStudyData = {
 					'Trigger notifications through SMS, email and more.',
 				],
 				images: [
-					{ src: 'https://img.thingsboard.io/case-studies/alarms-table.webp', alt: 'Thingsboard alarms table widget', title: 'Thingsboard alarms table widget' },
-					{ src: 'https://img.thingsboard.io/case-studies/notification-widget.webp', alt: 'Thingsboard notification widget', title: 'Thingsboard notification widget' },
+					{ src: 'https://img.thingsboard.io/case-studies/alarms-table.webp', alt: 'ThingsBoard alarms table widget' },
+					{ src: 'https://img.thingsboard.io/case-studies/notification-widget.webp', alt: 'ThingsBoard notification widget' },
 				],
 			},
 			{
@@ -127,8 +128,8 @@ export const data: CaseStudyData = {
 					'Set up HA clusters, regular backups, and custom firewall rules for disaster readiness.',
 				],
 				images: [
-					{ src: 'https://img.thingsboard.io/case-studies/network-status.webp', alt: 'Thingsboard network status widget', title: 'Thingsboard network status widget' },
-					{ src: 'https://img.thingsboard.io/case-studies/signal-strength-hop-count.webp', alt: 'Thingsboard signal strength widget', title: 'Thingsboard signal strength widget' },
+					{ src: 'https://img.thingsboard.io/case-studies/network-status.webp', alt: 'ThingsBoard network status widget' },
+					{ src: 'https://img.thingsboard.io/case-studies/signal-strength-hop-count.webp', alt: 'ThingsBoard signal strength widget' },
 				],
 			},
 		],

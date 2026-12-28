@@ -1,9 +1,10 @@
 import DocLink from '@components/DocLink.astro';
 import { Aside } from '@astrojs/starlight/components';
-import { Products } from '~/models/site.models';
-import ConditionalHeading from '~/components/ConditionalHeading.astro';
+import { Products } from '@models/site.models';
+import ConditionalHeading from '@components/ConditionalHeading.astro';
+import ShowFor from '@components/ShowFor.astro';
 
-The **Device State service** tracks whether each device is active or inactive, updates a set of server-side attributes (or time-series) with connection timestamps, and emits connectivity events into the <DocLink product={props.product} path='user-guide/rule-engine' target="_blank">Rule Engine</DocLink>. This lets you build automations — notifications, alarms, dashboard indicators — that react to devices going offline or coming back online.
+The **Device State service** tracks whether each device is active or inactive, updates a set of server-side attributes<ShowFor product={props.product} show={[Products.PE]}> (or time-series)</ShowFor> with connection timestamps, and emits connectivity events into the <DocLink product={props.product} path='user-guide/rule-engine' target="_blank">Rule Engine</DocLink>. This lets you build automations — notifications, alarms, dashboard indicators — that react to devices going offline or coming back online.
 
 ## Device State Data
 
@@ -14,13 +15,36 @@ When a device connects, disconnects, or becomes inactive, ThingsBoard updates th
 | `active` | Boolean | `true` if the device is currently active |
 | `lastConnectTime` | ms since epoch | When the device last connected |
 | `lastDisconnectTime` | ms since epoch | When the device last disconnected |
-| `lastActivityTime` | ms since epoch | When the device last sent telemetry, attributes, or an RPC command |
+| `lastActivityTime` | ms since epoch | When the device last sent any message, including MQTT keepalive pings |
 | `inactivityAlarmTime` | ms since epoch | When the last inactivity event was fired |
 
-By default these are stored as **server-side attributes**. Set `PERSIST_STATE_TO_TELEMETRY=true` to store them as **time-series data** instead — useful when you need historical state graphs in dashboards. When stored as time-series, `STATE_TELEMETRY_TTL` controls the retention period (0 = unlimited).
+<ShowFor product={props.product} show={[Products.PE]}>
+By default these are stored as **server-side attributes**. Set `PERSIST_STATE_TO_TELEMETRY=true` to store them as **time-series data** instead — useful when you need historical state graphs in dashboards. `STATE_TELEMETRY_TTL` sets their retention in seconds with Cassandra time-series storage: `0` falls back to `TS_KV_TTL` (unlimited by default), and a set `TS_KV_TTL` also caps larger values. With PostgreSQL or TimescaleDB time-series storage it has no effect.
+
+After changing `PERSIST_STATE_TO_TELEMETRY`, re-create the device info view in the PostgreSQL database so that the **State** column in device lists is right:
+
+- If you switch to time-series (`true`):
+
+  ```sql
+  CREATE OR REPLACE VIEW device_info_view AS SELECT * FROM device_info_active_ts_view;
+  ```
+
+- If you switch back to attributes (`false`):
+
+  ```sql
+  CREATE OR REPLACE VIEW device_info_view AS SELECT * FROM device_info_active_attribute_view;
+  ```
+
+Existing values are not copied between attributes and time-series. After the switch, a device shows as inactive in device lists until its state next changes. Every device that hasn't sent data by the first state check fires an **Inactivity** event, and every device fires an **Activity** event when it next sends data. Rule chains and notifications that react to these events will see a burst.
+
+</ShowFor>
+
+<ShowFor product={props.product} show={[Products.PAAS, Products.PAAS_EU]}>
+These values are stored as **server-side attributes** of the device.
+</ShowFor>
 
 <Aside type="note">
-  The `inactivityTimeout` server-side attribute on an individual device (in milliseconds) overrides `DEFAULT_INACTIVITY_TIMEOUT` for that device only.
+  The `inactivityTimeout` server-side attribute on an individual device (in milliseconds) overrides <ShowFor product={props.product} show={[Products.PE]}>`DEFAULT_INACTIVITY_TIMEOUT`</ShowFor><ShowFor product={props.product} show={[Products.PAAS, Products.PAAS_EU]}>the default inactivity timeout</ShowFor> for that device only.
 </Aside>
 
 ## Connectivity Events
@@ -29,26 +53,28 @@ The Device State service fires four event types into the Rule Engine, each mappe
 
 | Event | When it fires |
 |-------|--------------|
-| **Connect** | Device establishes a session (MQTT) or sends any request (HTTP/CoAP) |
-| **Disconnect** | Session closes (MQTT) or request completes (HTTP/CoAP) |
-| **Activity** | An inactive device sends telemetry, updates attributes, or sends an RPC command |
-| **Inactivity** | No activity received within `DEFAULT_INACTIVITY_TIMEOUT` seconds |
+| **Connect** | The device opens its first session: an MQTT or LwM2M connection, a CoAP observe subscription (attribute updates or RPC), or a gateway connecting it |
+| **Disconnect** | The device's last session closes |
+| **Activity** | An inactive device sends any message again |
+| **Inactivity** | No activity received within the inactivity timeout |
 
 <Aside type="tip">
-  HTTP and CoAP devices fire Connect and Disconnect on every request — use the **Activity** and **Inactivity** events instead for meaningful state tracking with these transports.
+  HTTP and SNMP devices, devices that send data through an integration, and CoAP devices that don't observe attributes or RPC never fire Connect or Disconnect — use the **Activity** and **Inactivity** events to track them, or generate Connect and Disconnect with the <DocLink product={props.product} path='reference/rule-engine/nodes/action/device-state'>device state</DocLink> rule node.
 </Aside>
 
 ## Inactivity Detection
 
-A device is marked **inactive** when no activity is received for `DEFAULT_INACTIVITY_TIMEOUT` seconds (default: 600 s / 10 minutes). ThingsBoard checks all devices on a schedule controlled by `DEFAULT_STATE_CHECK_INTERVAL` (default: 60 s).
+<ShowFor product={props.product} show={[Products.PE]}>
+A device is marked **inactive** when no activity is received for `DEFAULT_INACTIVITY_TIMEOUT` seconds (default: 600 s / 10 minutes). ThingsBoard checks all devices on a schedule controlled by `DEFAULT_STATE_CHECK_INTERVAL` (default: 60 s), so a device is marked inactive at the first check after its timeout expires.
 
 **Transport session vs device inactivity** — these are separate timeouts:
+
 - `DEFAULT_INACTIVITY_TIMEOUT` — when the Device State service marks a device inactive
 - `TB_TRANSPORT_SESSIONS_INACTIVITY_TIMEOUT` — when an idle device transport session (MQTT, CoAP, HTTP, LwM2M, SNMP) is closed server-side
 
-Keep the transport session timeout ≥ the device inactivity timeout to avoid a device being marked inactive while its session is still open.
+Keep the transport session timeout ≥ the device inactivity timeout (note the units: milliseconds vs seconds).
 
-## Activity Reporting Strategy
+<ConditionalHeading level={2} id="activity-reporting-strategy" showFor="pe">Activity Reporting Strategy</ConditionalHeading>
 
 For high-frequency devices, reporting every message to the Device State service can add load. The `TB_TRANSPORT_ACTIVITY_REPORTING_STRATEGY` setting (default: `LAST`) controls how often activity is forwarded.
 
@@ -57,7 +83,7 @@ Time is divided into consecutive **reporting periods** of fixed length (controll
 | Strategy | What is reported |
 |----------|-----------------|
 | `ALL` | Every activity, immediately — most accurate, highest load |
-| `FIRST` | First activity of each period immediately; last activity if no activity in the next period |
+| `FIRST` | First activity of each period only, immediately; the last one again when the session closes |
 | `LAST` | Only the last activity, when the period ends — lowest load, slight delay |
 | `FIRST_AND_LAST` | First activity immediately + last activity at period end |
 
@@ -67,8 +93,8 @@ Time is divided into consecutive **reporting periods** of fixed length (controll
 |----------|----------------------------------------|
 | `ALL` | 10 000 (every message forwarded) |
 | `FIRST_AND_LAST` | ≤ 6 667 (first + last per 3 s period) |
-| `FIRST` | ≤ 3 334 (first per period; last only if quiet in next period) |
-| `LAST` | ≤ 3 334 (one per period, at period end) |
+| `FIRST` | ≤ 3 333 (first per period) |
+| `LAST` | ≤ 3 333 (one per period, at period end) |
 
 `LAST` cuts Device State service load by up to **3×** compared to `ALL`, at the cost of up to one reporting-period delay before `lastActivityTime` is updated.
 
@@ -81,7 +107,15 @@ Time is divided into consecutive **reporting periods** of fixed length (controll
   **Rule of thumb:** set `DEFAULT_INACTIVITY_TIMEOUT` (seconds) to at least `TB_TRANSPORT_SESSIONS_REPORT_TIMEOUT` (ms) ÷ 1000, with enough margin for realistic gaps between messages.
 </Aside>
 
-{![Products.PAAS, Products.PAAS_EU].includes(props.product) && (<>
+</ShowFor>
+
+<ShowFor product={props.product} show={[Products.PAAS, Products.PAAS_EU]}>
+A device is marked **inactive** when no activity is received within the inactivity timeout. ThingsBoard checks device states periodically, so the device is marked inactive at the first check after the timeout expires.
+
+Device activity is reported periodically, so `lastActivityTime` can lag the device's latest message by a few seconds. Don't set `inactivityTimeout` to only a few seconds, or an actively reporting device can be marked inactive.
+</ShowFor>
+
+<ShowFor product={props.product} show={[Products.PE]}>
 <ConditionalHeading level={2} id="configuration-reference" showFor="pe">Configuration Reference</ConditionalHeading>
 
 <table>
@@ -111,7 +145,7 @@ Time is divided into consecutive **reporting periods** of fixed length (controll
   <tr>
     <td><code>STATE_TELEMETRY_TTL</code></td>
     <td><code>0</code></td>
-    <td>TTL (seconds) for state time-series data; <code>0</code> = unlimited</td>
+    <td>TTL (seconds) for state time-series data in Cassandra; <code>0</code> = use <code>TS_KV_TTL</code></td>
   </tr>
   <tr>
     <td><code>TB_TRANSPORT_ACTIVITY_REPORTING_STRATEGY</code></td>
@@ -130,4 +164,4 @@ Time is divided into consecutive **reporting periods** of fixed length (controll
   </tr>
   </tbody>
 </table>
-</>)}
+</ShowFor>
