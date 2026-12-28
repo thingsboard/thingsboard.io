@@ -334,108 +334,27 @@ const jsonLd = {
 <script>
 	import { bindMailerLiteForm } from '@util/mailerlite';
 	import { bindModalDialog } from '@util/modal-dialog';
+	import { currentSection, listedSections, onViewChange } from '@util/scroll-spy';
 
-	// TOC links live in both the sticky desktop sidebar and the mobile <details>,
-	// so the same slug can appear twice — setActive() toggles every matching link.
 	const tocLinks = Array.from(document.querySelectorAll<HTMLAnchorElement>('.toc-link'));
 
 	if (tocLinks.length) {
-		// Unique heading elements in document order (dedupe the desktop/mobile pair).
-		const headings = [
-			...new Set(
-				tocLinks
-					.map((link) => {
-						const id = link.getAttribute('href')?.slice(1);
-						return id ? document.getElementById(id) : null;
-					})
-					.filter((el): el is HTMLElement => el !== null)
-			),
-		];
+		// No marks in the mobile <details>: it is out of view while reading, and an entry that wraps when marked moves the text.
+		const sidebar = document.querySelector('.toc-sidebar')!;
+		const sections = listedSections(sidebar);
+		let active: HTMLAnchorElement | undefined;
 
-		const setActive = (id: string | null) => {
-			for (const link of tocLinks) {
-				const isActive = id !== null && link.getAttribute('href') === `#${id}`;
-				link.classList.toggle('active', isActive);
-				if (isActive) link.setAttribute('aria-current', 'true');
-				else link.removeAttribute('aria-current');
-			}
-		};
+		onViewChange(() => {
+			if (!sidebar.checkVisibility()) return;
 
-		// Live header + promo-banner height (the banner collapses on scroll).
-		const navOffset = () => {
-			const v = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--sl-nav-height'));
-			if (!Number.isNaN(v) && v > 0) return v;
-			return document.querySelector('header')?.getBoundingClientRect().height ?? 80;
-		};
-
-		// IO won't fire once the page can't scroll further, so the last heading
-		// can never reach the trigger band on tall viewports — promote the lowest
-		// visible heading when pinned at the bottom.
-		const isAtBottom = () => window.innerHeight + window.scrollY >= document.documentElement.scrollHeight - 2;
-		const promoteIfAtBottom = () => {
-			if (!isAtBottom()) return;
-			const vh = window.innerHeight;
-			let last: HTMLElement | null = null;
-			for (const h of headings) {
-				if (h.getBoundingClientRect().top <= vh) last = h;
-			}
-			if (last) setActive(last.id);
-		};
-
-		// A thin trigger band just below the header tracks the heading currently
-		// entering the top of the viewport. Rebuilt on resize since both the band
-		// offset and the viewport height change.
-		let observer: IntersectionObserver | undefined;
-		const buildObserver = () => {
-			observer?.disconnect();
-			const top = navOffset() + 32;
-			const bottom = top + 53;
-			const rootMargin = `-${top}px 0px ${bottom - document.documentElement.clientHeight}px`;
-			observer = new IntersectionObserver(
-				(entries) => {
-					// A fast scroll can cross two headings in one batch; pick the topmost
-					// intersecting one so the upper section wins (batch order isn't reliable).
-					let topmost: IntersectionObserverEntry | null = null;
-					for (const entry of entries) {
-						if (!entry.isIntersecting) continue;
-						if (!topmost || entry.boundingClientRect.top < topmost.boundingClientRect.top) {
-							topmost = entry;
-						}
-					}
-					if (topmost) setActive((topmost.target as HTMLElement).id);
-					promoteIfAtBottom();
-				},
-				{ rootMargin }
-			);
-			for (const h of headings) observer.observe(h);
-		};
-
-		buildObserver();
-		promoteIfAtBottom();
-
-		let resizeTimer: ReturnType<typeof setTimeout>;
-		window.addEventListener(
-			'resize',
-			() => {
-				clearTimeout(resizeTimer);
-				resizeTimer = setTimeout(buildObserver, 200);
-			},
-			{ passive: true }
-		);
-
-		// Scroll listener only for the bottom-of-page case IO can't catch. rAF-coalesced.
-		let rafId = 0;
-		window.addEventListener(
-			'scroll',
-			() => {
-				if (rafId) return;
-				rafId = requestAnimationFrame(() => {
-					rafId = 0;
-					promoteIfAtBottom();
-				});
-			},
-			{ passive: true }
-		);
+			const link = currentSection(sections)?.link;
+			if (link === active) return;
+			active?.classList.remove('active');
+			active?.removeAttribute('aria-current');
+			link?.classList.add('active');
+			link?.setAttribute('aria-current', 'true');
+			active = link;
+		});
 
 		// Intercept TOC clicks so each click replaces the URL hash instead of pushing a history entry.
 		// Without this, the browser back button walks through every heading visited before leaving the post.
@@ -446,11 +365,11 @@ const jsonLd = {
 				const target = document.getElementById(href.slice(1));
 				if (!target) return;
 				e.preventDefault();
+				// Collapse the mobile dropdown before the scroll: closing it moves the headings up.
+				link.closest('details')?.removeAttribute('open');
 				// behavior: 'auto' defers to CSS scroll-behavior (which already respects prefers-reduced-motion).
 				target.scrollIntoView({ behavior: 'auto', block: 'start' });
 				history.replaceState(null, '', href);
-				// Collapse the mobile dropdown after picking a heading.
-				link.closest('details')?.removeAttribute('open');
 			});
 		}
 	}
@@ -670,7 +589,6 @@ const jsonLd = {
 			color: var(--color-text);
 			margin: var(--spacing-10) 0 var(--spacing-4);
 			line-height: 1.3;
-			scroll-margin-top: calc(var(--sl-nav-height) + #{$spacing-6});
 		}
 
 		h3 {
@@ -679,7 +597,6 @@ const jsonLd = {
 			color: var(--color-text);
 			margin: var(--spacing-8) 0 var(--spacing-3);
 			line-height: 1.3;
-			scroll-margin-top: calc(var(--sl-nav-height) + #{$spacing-6});
 		}
 
 		h4 {
@@ -687,7 +604,6 @@ const jsonLd = {
 			font-weight: $font-weight-semibold;
 			color: var(--color-text);
 			margin: var(--spacing-6) 0 var(--spacing-3);
-			scroll-margin-top: calc(var(--sl-nav-height) + #{$spacing-6});
 		}
 
 		h5 {
