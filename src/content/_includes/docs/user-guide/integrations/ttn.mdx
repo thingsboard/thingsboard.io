@@ -5,14 +5,35 @@ import { Products } from '@models/site.models';
 import Tabs from '@components/Tabs.astro';
 import TabItem from '@components/TabItem.astro';
 
-The Things Stack Sandbox Integration connects ThingsBoard to <a href="https://www.thethingsnetwork.org/" target="_blank" rel="noopener noreferrer nofollow"><strong>The Things Network (TTN)</strong></a>, the public community LoRaWAN network that runs on The Things Stack. ThingsBoard connects to the MQTT server of your The Things Stack application as an MQTT client, subscribes to the uplinks of its devices, and passes each one to an **uplink data converter**, which turns it into telemetry and attributes. For downlink, ThingsBoard publishes messages to the downlink topic of the device on the same connection.
+The Things Stack Sandbox Integration connects ThingsBoard to <a href="https://www.thethingsnetwork.org/" target="_blank" rel="noopener noreferrer nofollow"><strong>The Things Network (TTN)</strong></a>, the public community LoRaWAN network that runs on The Things Stack. The data of your LoRaWAN devices appears in ThingsBoard, and you can change device settings from ThingsBoard.
 
-Use The Things Stack Sandbox Integration when:
-- Your LoRaWAN devices are registered in an application on The Things Network, for example on the `eu1`, `nam1`, or `au1` cluster.
-- You want ThingsBoard to create a device for every end device of the application, with no extra setup per device.
-- You need to send downlinks from ThingsBoard to those devices, for example when a shared attribute changes.
+**One integration serves every device model in your The Things Stack application.** Its default converters need no code:
+- **Each device appears by itself** on its first uplink, named by its end device ID, with the profile of its model, for example `milesight-iot-am308`. The model comes from the LoRaWAN Device Repository. A device outside the Repository can name its model in its payload formatter.
+- **The values that The Things Stack decodes become telemetry.** The device needs an uplink payload formatter in The Things Stack. A device registered from the Repository has one.
+- **Settings you change in ThingsBoard reach the device**, for example how often it reports. This needs a downlink payload formatter for the device in The Things Stack and two nodes in the rule chain. To send the settings of a model on its own port, add a port entry for the model in the integration.
+
+Add a device of a new model to the same application, and it gets the profile of its model too.
 
 For a private The Things Industries deployment, use the <DocLink product={props.product} path="user-guide/integrations/tti" target="_blank">The Things Stack Cloud & Enterprise integration</DocLink> instead.
+
+## Install a Device from IoT Hub
+
+The fastest way to connect a device is to install its package from IoT Hub, if there is one for your model. In a few clicks, the package creates the integration with the default uplink converter, the device profile of the model, and a dashboard. Its install wizard also shows how to register the device in The Things Stack.
+
+<Steps>
+1. In ThingsBoard, go to **IoT Hub** and search for your device model, for example `AM308`.
+2. On the device card, click **Connect**.
+3. **Connection method** — select **The Things Stack Sandbox**.
+4. **Prerequisites** — follow the steps: register the device in The Things Stack and create an API key.
+5. **Configuration** — select the **Region** of your cluster and enter the **Application ID**. For the **Password**, store the API key as a secret: click the **key** icon (**Use Secret**), select **Create new**, enter a name for the secret, paste the API key as its value, and save it. Keep the **Integration name** and the **Profile name**.
+6. Go through **Provisioning**, where ThingsBoard creates the integration, the profile, and the dashboard, and **Verify**, which shows how to check that the data arrives.
+</Steps>
+
+To add a device of another model to the same application, install its package with the same **Application ID**. The wizard finds the integration and the uplink converter of the first package by their names and asks what to do with each: select **Use existing** for both. The integration then serves both models. Do not create a copy: two integrations on one application receive every uplink twice.
+
+To send settings to the device, add a downlink, as in **[Configure Downlink](#configure-downlink)**.
+
+No package for your device? Connect it as the rest of this guide describes.
 
 ## Architecture
 
@@ -25,24 +46,24 @@ For a private The Things Industries deployment, use the <DocLink product={props.
 ]} />
 
 1. **Connect and subscribe.** The integration connects to the MQTT server of your cluster, for example `eu1.cloud.thethings.network:8883`, with the application ID and an API key, and subscribes to `v3/+/devices/+/up`.
-2. **Receive data.** A device sends an uplink through a gateway. The Things Stack publishes it as a JSON message to the uplink topic of the device.
-3. **Decode the payload.** The uplink converter takes the device payload and the network details out of the message, such as the DevEUI, the frame port, and the signal quality. The decoder turns the payload into telemetry and attributes. If **Allow create devices or assets** is on, ThingsBoard creates the device on its first uplink.
-4. **Send a downlink (optional).** The Rule Engine passes a message to the integration. The downlink converter encodes it, and ThingsBoard publishes it right away to `v3/{application ID}@ttn/devices/{device ID}/down/push`. The Things Stack queues it and sends it to the device.
+2. **Receive data.** A device sends an uplink through a gateway. The Things Stack decodes it with the uplink payload formatter of the device and publishes it as a JSON message to the uplink topic of the device.
+3. **Store the data.** The uplink converter turns the decoded values into telemetry and adds network details, such as the DevEUI, the frame port, and the signal quality. If **Allow create devices or assets** is on, ThingsBoard creates the device on its first uplink.
+4. **Send a downlink (optional).** The Rule Engine passes a changed device setting to the integration. The downlink converter wraps it as `decoded_payload`, and ThingsBoard publishes it right away to `v3/{application ID}@ttn/devices/{end device ID}/down/push`. The Things Stack encodes it with the downlink payload formatter of the device, queues it, and sends it to the device.
 
 ## Prerequisites
 
 - Access to {props.product !== Products.PAAS && props.product !== Products.PAAS_EU && <><DocLink product={Products.PE} path="installation/" target="_blank">ThingsBoard</DocLink> or </>}<a href="/installations/#cloud" target="_blank"><strong>ThingsBoard Cloud</strong></a> with integrations enabled for your tenant. ThingsBoard must be able to open an outbound connection to the MQTT server of The Things Stack, on port `8883`.
 - Permission to create integrations and data converters, and to edit rule chains for downlink.
 - A <a href="https://www.thethingsnetwork.org/" target="_blank" rel="noopener noreferrer nofollow"><strong>The Things Network</strong></a> account with access to <a href="https://console.cloud.thethings.network/" target="_blank" rel="noopener noreferrer nofollow"><strong>The Things Stack Console</strong></a>.
-- A LoRaWAN device and gateway are optional: this guide simulates uplinks in the console.
+- A LoRaWAN device and a gateway connected to The Things Network within its range. The guide uses a Milesight AM308. Until the device joins, you can simulate uplinks in the console: see **[Send a Test Uplink](#send-a-test-uplink)**.
 
 ## Prepare The Things Stack
 
 In The Things Stack, devices belong to an **application**. The integration reads the uplinks of every device in one application, and authenticates with an API key of that application.
 
-Here you create the application, its API key, and a test end device. Open the console of the cluster you use, for example **Europe 1** (`eu1`), and keep the cluster ID: you need it for the integration.
+Open the console of the cluster you use, for example **Europe 1** (`eu1`), and keep the cluster ID: you need it for the integration.
 
-### Register an Application
+### Create an Application
 
 <Steps>
 1. Sign in to <a href="https://console.cloud.thethings.network/" target="_blank" rel="noopener noreferrer nofollow"><strong>The Things Stack Console</strong></a> and select your cluster.
@@ -97,22 +118,39 @@ ThingsBoard uses the API key as the MQTT password.
 ]} />
 
 <Aside type="caution">
-  Treat the API key as a password. Grant only the two rights above: with broader rights, a leaked key can change your application. Delete the key when you no longer need it.
+  Treat the API key as a password. Grant only the two rights above: with broader rights, a leaked key can change your application. Delete the key when you no longer need it. In ThingsBoard, keep the key in <DocLink product={props.product} path="user-guide/security/secrets-storage" target="_blank" bold={false}>Secrets storage</DocLink>: the integration then keeps a reference to the secret, so the key does not appear in the integration settings, exports, or audit logs, and a new key reaches every integration that uses the secret.
 </Aside>
 
 ### Register an End Device
 
-The guide registers a test device with ABP (Activation by Personalization), so you can simulate uplinks right away, without a join. For real devices, use OTAA (Over-the-Air Activation): see the <a href="https://www.thethingsindustries.com/docs/devices/adding-devices/" target="_blank" rel="noopener noreferrer nofollow"><strong>The Things Stack device registration guide</strong></a>.
+Register the device from the LoRaWAN Device Repository if it is there. The Repository gives the device its payload formatters, so The Things Stack decodes its uplinks and encodes its downlinks. The Things Stack also adds `version_ids` with the brand and the model to every real uplink of the device. The default converters use them: the uplink converter for the device profile, and the downlink converter for the port.
 
-<Steps>
-1. In the application, go to **End devices** and click **+ Register end device**.
-2. Under **Input method**, select **Enter end device specifics manually**.
-3. Select the **Frequency plan**, for example `Europe 863-870 MHz (SF9 for RX2 - recommended)`, the **LoRaWAN version**, for example `LoRaWAN Specification 1.0.0`, and the **Regional Parameters version**, for example `TS001 Technical Specification 1.0.0`.
-4. Click **Show advanced activation, LoRaWAN class and cluster settings** and set **Activation mode** to **Activation by personalization (ABP)**.
-5. Under **Provisioning information**, click **Generate** for **DevEUI**, **Device address**, **AppSKey**, and **NwkSKey**. **DevEUI** is optional for ABP. Generate it anyway: ThingsBoard stores it as the `eui` attribute of the device.
-6. Enter the **End device ID**, for example `thermostat-a`. ThingsBoard uses it as the device name and label, and the downlink in this guide reads the label to address the device.
-7. Click **Register end device**.
-</Steps>
+<Tabs>
+  <TabItem label="In the LoRaWAN Device Repository (Recommended)">
+    <Steps>
+    1. In the application, go to **End devices** and click **+ Register end device**.
+    2. Under **Input method**, select **Select the end device in the LoRaWAN Device Repository**.
+    3. Select the **End device brand**, for example `Milesight`, the **Model**, for example `AM308`, the **Hardware Ver.**, the **Firmware Ver.**, and the **Profile (Region)**, for example `EU_863_870`.
+    4. Select the **Frequency plan**, for example `Europe 863-870 MHz (SF9 for RX2 - recommended)`.
+    5. Enter the **JoinEUI** and click **Confirm**, then enter the **DevEUI** and the **AppKey**. Take them from the label or the box of the device, or from the vendor's configuration tool.
+    6. Keep the **End device ID** that the console suggests, `eui-<DevEUI>`, or enter your own. ThingsBoard uses it as the device name. The examples in this guide use the ID `am308-lab`.
+    7. Click **Register end device**.
+    8. Turn on the device. It joins the network over OTAA (Over-the-Air Activation) and starts to send uplinks.
+    </Steps>
+  </TabItem>
+  <TabItem label="Not in the Repository">
+    <Steps>
+    1. In the application, go to **End devices** and click **+ Register end device**.
+    2. Under **Input method**, select **Enter end device specifics manually**.
+    3. Select the **Frequency plan**, the **LoRaWAN version**, and the **Regional Parameters version** of the device. Take the versions from its datasheet.
+    4. Enter the **JoinEUI** and click **Confirm**, then enter the **DevEUI** and the **AppKey**. Take them from the label or the box of the device, or from the vendor's configuration tool.
+    5. Keep the **End device ID** that the console suggests, `eui-<DevEUI>`, or enter your own. ThingsBoard uses it as the device name.
+    6. Click **Register end device**.
+    7. Add the payload formatters of the device vendor, as in **[Add a Payload Formatter](#add-a-payload-formatter)** below.
+    8. Turn on the device. It joins the network over OTAA and starts to send uplinks.
+    </Steps>
+  </TabItem>
+</Tabs>
 
 <ImageGallery images={[
   {
@@ -121,264 +159,301 @@ The guide registers a test device with ABP (Activation by Personalization), so y
     caption: 'Open <strong>End devices</strong> in the application and click <strong>+ Register end device</strong>.',
   },
   {
-    src: '/src/assets/images/user-guide/integrations/ttn/ttn-sandbox-register-end-device-1.png',
-    alt: 'Register end device page with Enter end device specifics manually selected, the Europe 863-870 MHz frequency plan, LoRaWAN Specification 1.0.0, and TS001 Technical Specification 1.0.0',
-    caption: 'Select <strong>Enter end device specifics manually</strong>, then the <strong>Frequency plan</strong>, <strong>LoRaWAN version</strong>, and <strong>Regional Parameters version</strong>.',
-  },
-  {
-    src: '/src/assets/images/user-guide/integrations/ttn/ttn-sandbox-register-end-device-2.png',
-    alt: 'Advanced settings expanded with Activation by personalization (ABP) selected, Provisioning information with generated DevEUI, Device address, AppSKey, and NwkSKey, and the End device ID thermostat-a',
-    caption: 'Expand the advanced settings and select <strong>Activation by personalization (ABP)</strong>. Under <strong>Provisioning information</strong>, generate <strong>DevEUI</strong>, <strong>Device address</strong>, <strong>AppSKey</strong>, and <strong>NwkSKey</strong>, enter the <strong>End device ID</strong> <code>thermostat-a</code>, and click <strong>Register end device</strong> below the form.',
+    src: '/src/assets/images/user-guide/integrations/ttn/ttn-sandbox-register-from-repository.png',
+    alt: 'Register end device page with Select the end device in the LoRaWAN Device Repository selected, the brand Milesight IoT, the model AM308, hardware and firmware version 1.x, the profile EU_863_870, the AM308 description, and the Europe 863-870 MHz frequency plan',
+    caption: 'Select <strong>Select the end device in the LoRaWAN Device Repository</strong>, then the brand, the model <code>AM308</code>, its versions and region, and the <strong>Frequency plan</strong>. The console shows the device from the Repository. Below, under <strong>Provisioning information</strong>, enter the keys of the device.',
   },
 ]} />
 
+### Add a Payload Formatter
+
+The default uplink converter stores the values that The Things Stack decodes, so the device needs an uplink payload formatter in The Things Stack.
+
+A device registered from the LoRaWAN Device Repository already has the Repository payload formatters: on the **Payload formatters** tab of the device, **Formatter type** is `Use Device Repository formatters`. The Things Stack decodes each uplink with them and adds the result as `decoded_payload`.
+
+If the device is not in the Repository, or the Repository formatter decodes the payload wrongly, add the formatter of the device vendor:
+
+<Steps>
+1. Open the device in the console, go to the **Payload formatters** tab, and select **Uplink**.
+2. **Formatter type** — select `Custom Javascript formatter`.
+3. **Formatter code** — paste the decoder of the device vendor. The package of the device in <a href="https://iot-hub.thingsboard.io" target="_blank" rel="noopener noreferrer nofollow"><strong>IoT Hub</strong></a> links a corrected decoder where the Repository one is wrong.
+4. Click **Save changes**.
+</Steps>
+
+A device outside the Repository has no `version_ids` in its uplinks, so it gets the profile `LoRaWAN Device`. To give it the profile of its model, add `tbVersionIds` with the brand and model you choose to the data that the formatter returns: in the `decodeUplink` function of the vendor decoder, add one line before its `return`. The converter does not store `tbVersionIds` as telemetry: it uses them for the profile and saves them as the attributes `brandId` and `modelId`, which the downlink uses for the port.
+
+```js
+data.tbVersionIds = { brand_id: "my-vendor", model_id: "my-sensor" }; // profile my-vendor-my-sensor
+```
+
+Use the name of the variable that the decoder returns as `data`.
+
+The **Downlink** tab keeps its own formatter: a custom uplink formatter leaves the Repository downlink formatter in place. To send settings to the device, the device needs a downlink formatter, because the default downlink converter sends them as `decoded_payload`, and the formatter turns them into bytes. A device outside the Repository has none, and some devices in the Repository have none either: then add the encoder of the vendor on the **Downlink** tab.
+
+See <a href="https://www.thethingsindustries.com/docs/integrations/payload-formatters/" target="_blank" rel="noopener noreferrer nofollow"><strong>The Things Stack payload formatters</strong></a>.
+
 ## Set Up The Things Stack Sandbox Integration
 
-Create the uplink converter, then the integration with the MQTT credentials of your application.
+Create the integration with the MQTT credentials of your application. The wizard creates its uplink converter with the default script.
 
-### Create the Uplink Data Converter
-
-The Things Stack Sandbox Integration uses the Typed uplink converter. ThingsBoard selects it for this integration type, and you cannot change it later. The converter takes the device payload and the network details out of The Things Stack message, then runs your decoder on the payload only. The device name, profile, and label come from patterns in the converter settings, unless the decoder returns them. The default decoder returns the profile. See <DocLink product={props.product} path="user-guide/integrations/uplink-data-converter/#typed-uplink-converter" target="_blank">Typed uplink converter</DocLink>.
-
-Use the default decoder as below, or take a ready-made one for your device model from the **[Library](#use-the-converters-library)**.
+### Create the Integration
 
 <Steps>
-1. Go to **Integrations &#8702; Data converters** and click **+ Add data converter &#8702; Create new converter**.
-2. **Converter type** — keep **Uplink**.
-3. **Integration type** — select **The Things Stack Sandbox**.
-4. Keep **Create new** selected.
-5. **Name** — enter a name, for example `TTN Uplink Converter`.
-6. To record every uplink, click the debug button next to **Name**, select **All messages**, and click **Apply**.
-7. **Main decoding configuration:**
-   - **Entity type** — keep **Device**.
-   - **Device name** — keep `$deviceId`. `$deviceId` is replaced with the end device ID from the message, so the example device is named `thermostat-a`. You can use any key from **[Decoder Inputs](#decoder-inputs)** as `$key`, for example `$eui`.
-   - The editor holds the default decoder: the body of `function payloadDecoder(payload, metadata)`. Keep it. It stores the values that The Things Stack has decoded. Use the **TBEL / JS** toggle to switch to JavaScript.
-   <Aside type="tip" title="TBEL">
-     Use <DocLink product={props.product} path="user-guide/tbel" target="_blank">TBEL</DocLink> for converter scripts — it runs much faster than JavaScript inside ThingsBoard.
-   </Aside>
-   <Tabs>
-     <TabItem label="TBEL (Recommended)">
-       ```js maxLines=20 collapsible
-       // The Things Stack adds decoded_payload for a device registered from the LoRaWAN Device Repository, and the payload
-       // is then that JSON: its keys become telemetry. A Milesight-style history list keeps each record's time.
-       // Such a device gets the profile <brand_id>-<model_id>, so all devices of one model share it,
-       // or the name the integration metadata gives it under profile.<brand_id>-<model_id>.
-       // A device that is not in the Repository can name its model in decoded_payload: its payload formatter adds
-       // tbVersionIds: { brand_id, model_id }, which is not telemetry; they become the attributes brandId and modelId, as the
-       // integration writes them from version_ids. Any other device gets LoRaWAN Device.
-       // The keys the integration metadata lists under attributes.<brand_id>-<model_id> (comma-separated) are saved as
-       // attributes, not telemetry: device information and settings.
-       var values = {};
-       var attributes = {};
-       var history = [];
-       var versionIds = null;
-       if (metadata.payloadFormat == "JSON") {
-           values = decodeToJson(payload);
-           if (values.history instanceof java.util.List) {
-               foreach (record : values.history) {
-                   if (record.timestamp != null) {
-                       var ts = record.timestamp * 1000;
-                       record.remove("timestamp");
-                       history.add({ ts: ts, values: record });
-                   }
-               }
-               values.remove("history");
-           }
-           if (values.containsKey("tbVersionIds")) {
-               versionIds = values.tbVersionIds;
-               values.remove("tbVersionIds");
-           }
-       }
-       var brandId = metadata.brandId;
-       var modelId = metadata.modelId;
-       if ((brandId == null || modelId == null) && versionIds instanceof java.util.Map) {
-           brandId = versionIds.brand_id;
-           modelId = versionIds.model_id;
-           if (brandId != null && modelId != null) {
-               attributes.put("brandId", brandId);
-               attributes.put("modelId", modelId);
-           }
-       }
-       var profile = "LoRaWAN Device";
-       if (brandId != null && modelId != null) {
-           var model = brandId + "-" + modelId;
-           profile = model;
-           // The profile name chosen at install, kept in the integration metadata
-           var customProfile = metadata["profile." + model];
-           if (customProfile != null && customProfile != "") {
-               profile = customProfile;
-           }
-           var attributeKeys = metadata["attributes." + model];
-           if (attributeKeys != null && attributeKeys != "") {
-               foreach (item : attributeKeys.split(",")) {
-                   var key = item.trim();
-                   if (key != "" && values.containsKey(key)) {
-                       attributes.put(key, values.get(key));
-                       values.remove(key);
-                   }
-               }
-           }
-       }
-       var result = { profile: profile, telemetry: { ts: metadata.ts, values: values } };
-       if (!history.isEmpty()) {
-           history.add({ ts: metadata.ts, values: values });
-           result.telemetry = history;
-       }
-       if (!attributes.isEmpty()) {
-           result.attributes = attributes;
-       }
-       return result;
-       ```
-     </TabItem>
-     <TabItem label="JavaScript">
-       ```js maxLines=20 collapsible
-       // The Things Stack adds decoded_payload for a device registered from the LoRaWAN Device Repository, and the payload
-       // is then that JSON: its keys become telemetry. A Milesight-style history list keeps each record's time.
-       // Such a device gets the profile <brand_id>-<model_id>, so all devices of one model share it,
-       // or the name the integration metadata gives it under profile.<brand_id>-<model_id>.
-       // A device that is not in the Repository can name its model in decoded_payload: its payload formatter adds
-       // tbVersionIds: { brand_id, model_id }, which is not telemetry; they become the attributes brandId and modelId, as the
-       // integration writes them from version_ids. Any other device gets LoRaWAN Device.
-       // The keys the integration metadata lists under attributes.<brand_id>-<model_id> (comma-separated) are saved as
-       // attributes, not telemetry: device information and settings.
-       var values = {};
-       var attributes = {};
-       var history = [];
-       var versionIds = null;
-       if (metadata.payloadFormat == 'JSON') {
-           values = decodeToJson(payload);
-           if (Array.isArray(values.history)) {
-               values.history.forEach(function (record) {
-                   if (record.timestamp != null) {
-                       var ts = record.timestamp * 1000;
-                       delete record.timestamp;
-                       history.push({ ts: ts, values: record });
-                   }
-               });
-               delete values.history;
-           }
-           if (Object.prototype.hasOwnProperty.call(values, 'tbVersionIds')) {
-               versionIds = values.tbVersionIds;
-               delete values.tbVersionIds;
-           }
-       }
-       var brandId = metadata.brandId;
-       var modelId = metadata.modelId;
-       if ((brandId == null || modelId == null) && typeof versionIds === 'object' && versionIds !== null && !Array.isArray(versionIds)) {
-           brandId = versionIds.brand_id;
-           modelId = versionIds.model_id;
-           if (brandId != null && modelId != null) {
-               attributes.brandId = brandId;
-               attributes.modelId = modelId;
-           }
-       }
-       var profile = 'LoRaWAN Device';
-       if (brandId != null && modelId != null) {
-           var model = brandId + '-' + modelId;
-           profile = model;
-           // The profile name chosen at install, kept in the integration metadata
-           var customProfile = metadata['profile.' + model];
-           if (customProfile != null && customProfile != '') {
-               profile = customProfile;
-           }
-           var attributeKeys = metadata['attributes.' + model];
-           if (attributeKeys != null && attributeKeys != '') {
-               attributeKeys.split(',').forEach(function (key) {
-                   key = key.trim();
-                   if (key != '' && values.hasOwnProperty(key)) {
-                       attributes[key] = values[key];
-                       delete values[key];
-                   }
-               });
-           }
-       }
-       var result = { profile: profile, telemetry: { ts: metadata.ts, values: values } };
-       if (history.length > 0) {
-           history.push({ ts: metadata.ts, values: values });
-           result.telemetry = history;
-       }
-       if (Object.keys(attributes).length > 0) {
-           result.attributes = attributes;
-       }
-       return result;
-
-       function decodeToJson(payload) {
-           return JSON.parse(String.fromCharCode.apply(String, payload));
-       }
-       ```
-     </TabItem>
-   </Tabs>
-
-   The default decoder works with the values that The Things Stack has decoded:
-   - If the message has `decoded_payload`, from a payload formatter or from a device registered from the LoRaWAN Device Repository, its keys become telemetry. A `history` list in it keeps the time of each record.
-   - If the message has no `decoded_payload`, the decoder returns no device values.
-   - The device profile is `<brand_id>-<model_id>` from the `version_ids` of the message, for example `milesight-iot-am308`. Otherwise, the decoder sets `LoRaWAN Device`.
-8. **Advanced decoding parameters** — keep the defaults:
-   - **Device profile name** — `LoRaWAN Device`. The default decoder returns its own profile, which replaces this pattern.
-   - **Device label** — `$deviceId`. The device label is the end device ID, for example `thermostat-a`. The downlink in this guide reads it.
-   - **Customer name** — empty.
-   - **Device group name** — `$applicationId`. The device is added to a group named after the application, for example `tb-ttn-test`.
-   - **Telemetry** — `fCnt`, `data`, `latitude`, `longitude`, `altitude`, `rssi`, `snr`, `channel`, and `consumedAirtime`.
-   - **Attributes** — `eui`, `joinEui`, `devAddr`, `deviceId`, `applicationId`, `fPort`, `bandwidth`, `spreadingFactor`, `codeRate`, `frequency`, `brandId`, `modelId`, `hardwareVersion`, `firmwareVersion`, `bandId`, `netId`, `tenantId`, `clusterId`, `clusterAddress`, and `attributes`.
-   - **Update only keys list** — the same keys as **Attributes**. They are stored only when their value changes.
-
-   The **Telemetry** and **Attributes** lists add network keys from **[Decoder Inputs](#decoder-inputs)** to the decoder output. They do not filter it: every key the decoder returns is stored. A key that the message does not carry, or that the decoder already returns, is skipped.
-9. Click **Test payload decoder** and check the result (see **[Test the Decoder](#test-the-decoder)**).
-10. Click **Add**.
+1. Go to **Integrations &#8702; Integrations** and click **+ Add integration**.
+2. **Basic settings:**
+   - **Integration type** — select **The Things Stack Sandbox**.
+   - **Name** — keep the default `The Things Stack Sandbox integration` or enter your own.
+   - **Enable integration** and **Allow create devices or assets** — keep both on, so the device is created on its first uplink.
+   - Click **Next**.
+3. **Uplink data converter:**
+   - Keep **Create new**. ThingsBoard fills in the default converter for The Things Stack: keep its name, **Device name** `$deviceId`, and the script as they are.
+   - Click **Next**.
+4. **Downlink data converter:**
+   - Click **Skip**. You add the downlink converter later, if you need to **[send settings to the device](#configure-downlink)**.
+5. **Connection:**
+   - **Host type** — keep **Region**.
+   - **Region** — the ID of your cluster, for example `eu1`. ThingsBoard adds `.cloud.thethings.network`, shown next to the field.
+   - **Port** — keep `8883`.
+   - **Username** — the application ID followed by `@ttn`, for example `tb-ttn-test@ttn`.
+   - **Password** — the API key, stored as a secret: click the **key** icon (**Use secret**), select **Create new**, enter a name for the secret, paste the API key as its value, and save it. To reuse a secret you already have, select **Use storage**.
+   - Keep **Enable SSL** and **Use API v3** on.
+   - Leave the other parameters at their defaults. See **[Connection Settings](#connection-settings)** for details.
+6. Optionally, click **Check connection** to test the connection to the MQTT server. The **Check connection** step opens and shows **Connected**.
+7. Click **Add**.
 </Steps>
 
-**To adapt:**
-- **Raw payload** — to decode the bytes in ThingsBoard instead of The Things Stack, replace the decoder, as in <DocLink product={props.product} path="user-guide/integrations/uplink-data-converter/#decoder-script" target="_blank">Decoder Script</DocLink>. Without a payload formatter, `metadata.payloadFormat` is `BINARY` and `payload` holds the raw bytes.
-- **Device name** — change the **Device name** pattern, for example to `Device $eui`, or set `result.name` in the decoder.
-- **Network keys** — remove keys from **Telemetry** or **Attributes** that you do not need, for example `data`, which stores the raw payload as a Base64 string.
+The integration connects and subscribes right away.
 
-<h4 id="use-the-converters-library">Use the Converters Library</h4>
+**How the default uplink converter works:**
+- The values in `decoded_payload`, which the uplink payload formatter of the device adds, become telemetry. Without `decoded_payload`, the converter stores no device values, only the network details.
+- The device name is the end device ID, for example `am308-lab`.
+- The device profile is `<brand_id>-<model_id>`, for example `milesight-iot-am308`. The brand and model come from the `version_ids` of a real uplink, or from `tbVersionIds` that the payload formatter adds. ThingsBoard creates the profile on the first uplink of the model. A device without them gets the profile `LoRaWAN Device`.
+- A Milesight-style `history` list in `decoded_payload` is stored record by record, each at its own time.
+- Network details, such as the signal quality and the DevEUI, are added as telemetry and attributes.
 
-The <DocLink product={props.product} path="user-guide/integrations/uplink-data-converter/#converters-library" target="_blank">Converters library</DocLink> holds ready-made decoders for devices of vendors such as Milesight, Elsys, Decentlab, and Bosch.
+For every key and rule, see **[Reference: Default Converters in Detail](#reference-default-converters-in-detail)**.
+
+The wizard also offers ready-made converters from the Library. Each decodes the payload of one device model in ThingsBoard, so one integration then serves one model. See <DocLink product={props.product} path="user-guide/integrations/uplink-data-converter/#converters-library" target="_blank">Converters library</DocLink>.
+
+#### Connection Settings
+
+| Parameter | Default | Description |
+|-----------|---------|-------------|
+| **Host type** | **Region** | **Region** builds the host from the cluster ID. **Custom** takes the full host name in **Custom host**, for example for a self-hosted The Things Stack. |
+| **Region** | — | For **Region**. The cluster ID, for example `eu1`, `nam1`, or `au1`. The host is `{Region}.cloud.thethings.network`. Required. |
+| **Custom host** | — | For **Custom**. The host name of the MQTT server. Required. On ThingsBoard Cloud, it must be a public address. |
+| **Port** | `8883` | Port of the MQTT server, from `1` to `65535`. The Things Stack uses `8883` with TLS and `1883` without it. |
+| **Username** and **Password** | — | In **Credentials**. The only credentials type is **Basic**. Username: `{application ID}@ttn`. Password: an API key of the application. Both are required. |
+| **Enable SSL** | On | Connects over TLS. Keep it on with port `8883`, and turn it off only for port `1883`. |
+| **Use API v3** | On | Uses the topics of The Things Stack v3: uplinks on `v3/+/devices/+/up`, downlinks on `v3/{Username}/devices/${devId}/down/push`. Off switches to the legacy v2 topics `+/devices/+/up` and `{Username}/devices/${devId}/down`. Keep it on: the default converters work only with v3 messages. |
+| **Topic filters** | `v3/+/devices/+/up`, QoS `0` | Read-only. Set by **Use API v3**. The `+` levels match every application and device that the API key can read. |
+| **Execute remotely** | Off | Runs the integration as a separate process outside the ThingsBoard cluster. ThingsBoard generates an **Integration key** and **Integration secret** for it. See <DocLink product={props.product} path="user-guide/integrations/remote" target="_blank">Remote Integration</DocLink>. |
+| **Protocol version** | `MQTT 3.1.1` | In **Advanced settings**. MQTT version of the connection. MQTT 5 is not offered for this integration type. |
+| **Max bytes in message** | `32368` | In **Advanced settings**. Largest MQTT message the client accepts, in bytes. |
+| **Connection timeout (sec)** | `10` | In **Advanced settings**. Time to wait for the server to accept the connection, from `1` to `200` seconds. |
+| **Downlink topic pattern** | `v3/{Username}/devices/${devId}/down/push` | In **Advanced settings**. Read-only. Built from **Username**, for example `v3/tb-ttn-test@ttn/devices/${devId}/down/push`. Each `${key}` is replaced with the `key` value from the `metadata` of the downlink converter result. |
+| **Description** | — | In **Advanced settings**. Free-text description. |
+| **Metadata** | — | In **Advanced settings**. Key–value pairs added to the `metadata` of every message from this integration. The default converters read some of them, for example the downlink port: see **[Set the Downlink Port](#set-the-downlink-port)**. |
+
+The integration always connects with a clean session.
+
+## Test Uplink
+
+Let the device send an uplink, then confirm that ThingsBoard created the device and stored its values.
+
+<Aside type="note">
+  The **Events** tabs show debug events only while debug mode records them. A new integration and its converter record **All messages** for {props.product === Products.PE ? <>the time set in <strong>Maximum debug duration (min)</strong> of the <DocLink product={props.product} path="user-guide/tenant-profiles#debug" target="_blank" bold={false}>tenant profile</DocLink></> : <>15 minutes</>} after they are created. When the time is over, click the debug button and select **All messages** again.
+</Aside>
+
+### Send a Test Uplink
+
+A real device sends uplinks by itself, at its report interval. Wait for the next one, or check the **Live data** tab of the device in the console: each uplink appears as **Forward uplink data message** with the decoded values.
+
+<Aside type="caution" title="A simulated uplink fixes the profile of a Repository device">
+  A simulated uplink has no `version_ids`, so ThingsBoard creates a device registered from the LoRaWAN Device Repository with the profile `LoRaWAN Device`, without `brandId` and `modelId`. ThingsBoard does not change the profile of a device that already exists. After the test, delete the device in ThingsBoard before the real device sends its first uplink, or change its profile by hand.
+</Aside>
+
+To test without a device, simulate an uplink in the console. The port and payload below are an example for the AM308: use the ones of your device.
 
 <Steps>
-1. Go to **Integrations &#8702; Data converters** and click **+ Add data converter &#8702; Create new converter**.
-2. **Converter type** — keep **Uplink**.
-3. **Integration type** — select **The Things Stack Sandbox**.
-4. Click **Library**.
-5. **Vendor** — select the manufacturer of your device.
-6. **Model** — select the device model. ThingsBoard fills in the **Name** from the vendor and model, and loads the decoder.
-7. Review the decoder and the **Advanced decoding parameters**, then click **Add**.
+1. In The Things Stack Console, open the application, go to **End devices**, and click your device, for example `am308-lab`.
+2. Open the **Messaging** tab and select **Simulate uplink**.
+3. **FPort** — enter `85`.
+4. In **Payload**, enter `0367da0004683b05000006cb00077dd601087de3000973f9260b7d13000c7d1500017564`.
+5. Click **Simulate uplink**. A message confirms that the uplink was sent.
 </Steps>
 
-A library decoder is written for one device model and its payload layout. Some library entries, such as Milesight AM308, are Generic converters: they get the whole The Things Stack message as `payload`, parse it themselves, and set the device name and profile, for example `AM308 <end device ID>` with the profile `AM308`. They show only **Update only keys list** in **Advanced decoding parameters**. Their test button is **Test decoder function**. To test such a decoder, paste the full uplink message from **[Decoder Inputs](#decoder-inputs)** as the payload.
+The AM308 Repository formatter decodes it into `temperature` = `21.8`, `humidity` = `29.5`, `co2` = `470`, `battery` = `100`, and other values. You can simulate an uplink even before the device joins the network.
 
-<h4 id="decoder-inputs">Decoder Inputs</h4>
+### Verify the Result
 
-The Things Stack publishes each uplink as a JSON message. This one is a simulated uplink of the example device, with the payload `00 BC 61 4E 5F 09 29 50` and the payload formatter from **[Add a Payload Formatter](#add-a-payload-formatter)**:
+- **Integration events** — go to **Integrations &#8702; Integrations**, open the integration, and click the **Events** tab. The uplink appears as an event of type **Uplink** with status **OK**. Click <code>&#8901;&#8901;&#8901;</code> in the **Message** column to see the MQTT topic, for example `v3/tb-ttn-test@ttn/devices/am308-lab/up`, and the full message.
+- **Converter events** — open the uplink converter of the integration in **Integrations &#8702; Data converters** and click the **Events** tab. **In** shows the message as it came from The Things Stack. **Out** shows the converter result, without the network details.
+- **Device** — go to **Devices & assets &#8702; Devices**. The integration has created the device `am308-lab`, named after the end device ID, with the profile `milesight-iot-am308`. The device is in the groups **All** and `tb-ttn-test`. Open it and check:
+  - **Latest telemetry** — the AM308 values `temperature`, `humidity`, `battery`, `co2`, `light_level`, `pir`, `pm10`, `pm2_5`, `pressure`, and `tvoc`, plus network details such as `rssi`, `snr`, and `fCnt`.
+  - **Attributes** — in **Client attributes**, `deviceId`, `brandId` (`milesight-iot`), `modelId` (`am308`), `fPort` (`85`), and network details such as `eui`, `devAddr`, and `frequency`.
+
+## Configure Downlink
+
+In this section, you change a device setting in ThingsBoard, and ThingsBoard sends it to the device. A setting of this kind is a shared attribute of the device, for example `report_interval`. The default downlink converter passes it to the downlink payload formatter of the device in The Things Stack, which turns it into bytes.
+
+ThingsBoard publishes each downlink right away, with QoS `1`. Nothing is queued in ThingsBoard. The Things Stack adds the downlink to the device queue. A class A device, like most battery devices, gets it in a receive window after its next uplink.
+
+### Create and Assign the Downlink Converter
+
+<Steps>
+1. Open the integration in **Integrations &#8702; Integrations** and click **Toggle edit mode** (pencil icon).
+2. In the **Downlink data converter** field, click **Create new**.
+3. Enter a name, for example `TTN Downlink Converter`.
+4. **Main encoding configuration** opens in TBEL with the default encoder for The Things Stack. Keep it.
+5. To record downlink events, click the debug button next to the name, select **All messages**, and click **Apply**.
+6. Click **Add**.
+7. Click **Apply changes**.
+</Steps>
+
+The default encoder:
+- Sends shared attribute changes, the device settings, as `decoded_payload`. It skips server and client attributes, and attributes the device reported itself. Any other message you connect to the **integration downlink** node is sent the same way, as `decoded_payload`.
+- Takes the end device ID from `metadata.devId`, or else from the client attribute `deviceId`, which the rule chain adds to the metadata.
+- Sets the port from an entry for the model in the integration **Metadata**: see **[Set the Downlink Port](#set-the-downlink-port)**. Without one, the port comes from the downlink payload formatter, and if the formatter sets none, The Things Stack sends the downlink on port `1`.
+- Stops with an error that says what to fix if the end device ID is missing or not valid, or the port entry is wrong: see **[Troubleshooting](#troubleshooting)**.
+
+### Set the Downlink Port
+
+Many devices take settings on one port: Milesight devices, for example, on port `85`. Set the port in the integration when the downlink payload formatter of the device does not set it, as for the AM308. Otherwise The Things Stack sends the downlink on port `1`, and the device ignores it. Skip this step if the formatter sets the port itself.
+
+<Steps>
+1. Open the integration in **Integrations &#8702; Integrations** and click **Toggle edit mode** (pencil icon).
+2. Expand **Advanced settings** and find **Metadata**.
+3. Add an entry with the key `downlinkFPort.<brandId>-<modelId>` and the port as the value, a number from 1 to 223. For the AM308: `downlinkFPort.milesight-iot-am308` = `85`.
+4. Click **Apply changes**.
+</Steps>
+
+The encoder finds the entry by the client attributes `brandId` and `modelId` of the device. The uplink converter saves them from the `version_ids` of real uplinks, or from `tbVersionIds`. Add one entry for each model that needs a port.
+
+### Configure the Root Rule Chain
+
+The encoder needs the end device ID, and, for the port, the brand and model of the device. Add them to the metadata, then pass the message to the integration.
+
+<Steps>
+1. Go to **Data processing &#8702; Rule chains** and open the **Root Rule Chain**.
+2. From the **Enrichment** section, drag an **originator attributes** node onto the canvas:
+   - **Name** — for example `Add device attributes`.
+   - **Client attributes** — `deviceId`, `brandId`, and `modelId`. The node adds them to the metadata as `cs_deviceId`, `cs_brandId`, and `cs_modelId`.
+   - Turn off **Tell failure if any of the attributes are missing**, so that a device without `brandId` and `modelId` still gets the downlink. If you add a port entry later, the device must have `brandId` and `modelId`, or the downlink fails.
+   - **Add originator attributes to** — keep **Metadata**.
+   - Click **Add**.
+3. From the **Action** section, drag an **integration downlink** node onto the canvas:
+   - **Name** — for example `Downlink to TTN`.
+   - **Integration** — select your integration, for example `The Things Stack Sandbox integration`, or the one an IoT Hub package created, `The Things Stack Sandbox – <application ID>`.
+   - Click **Add**.
+4. Connect the **message type switch** node to `Add device attributes` with the **Attributes Updated** relation.
+5. Connect `Add device attributes` to `Downlink to TTN` with the **Success** relation.
+6. Click **Apply changes**.
+</Steps>
+
+Use only **Attributes Updated**: a setting you change in ThingsBoard arrives as an attribute update.
+
+### Test Downlink
+
+<Steps>
+1. Go to **Devices & assets &#8702; Devices** and open the device created in **[Test Uplink](#test-uplink)**. The downlink reaches only a device that has joined the network and sent a real uplink.
+2. On the **Attributes** tab, select **Shared attributes** and click **Add**.
+3. Enter **Key** `report_interval`, select the **Integer** type, enter **Value** `600`, and click **Add**.
+</Steps>
+
+The AM308 Repository downlink formatter takes settings such as `report_interval` (seconds), `reboot`, `query_status`, `time_zone`, and `buzzer_enable`.
+
+### Verify the Downlink
+
+- **Converter events** — open `TTN Downlink Converter` in **Integrations &#8702; Data converters** and click the **Events** tab. **In** shows the message `{"report_interval":600}` with `cs_deviceId`, `cs_brandId`, and `cs_modelId` in its metadata. **Out** shows the `downlinks` data and `devId` = `am308-lab`.
+- **Integration events** — open the integration's **Events** tab. Two events appear: **Downlink: ATTRIBUTES_UPDATED** for the message from the Rule Engine, and **Downlink** with status **OK** for the publish, with the topic, for example `v3/tb-ttn-test@ttn/devices/am308-lab/down/push`, and the payload in its message:
+
+  ```json
+  {"downlinks":[{"decoded_payload":{"report_interval":600},"f_port":85,"priority":"NORMAL"}]}
+  ```
+- **The Things Stack** — open the end device in the console and click **Live data**. After the next uplink of the device, the downlink appears with **FPort** `85` and the payload `FF 03 58 02` (`/wNYAg==` in Base64): the Repository formatter has encoded the report interval of 600 seconds. Select it to see the details.
+
+<ImageGallery images={[
+  {
+    src: '/src/assets/images/user-guide/integrations/ttn/ttn-sandbox-downlink-live-data.png',
+    alt: 'The Things Stack Sandbox Console — Live data tab of am308-lab with the downlink event and its Event details: f_port 85 and the frm_payload /wNYAg==, the bytes FF 03 58 02',
+    caption: 'Open the <strong>Live data</strong> tab of the device and select the downlink event. <strong>Event details</strong> show <code>f_port</code> <code>85</code> and the <code>frm_payload</code> <code>/wNYAg==</code>, the bytes <code>FF 03 58 02</code> that set the report interval to 600 seconds.',
+  },
+]} />
+
+To send other messages, such as RPC calls or telemetry, connect them to the **integration downlink** node and change the encoder. See <DocLink product={props.product} path="user-guide/integrations/downlink-data-converter" target="_blank">Downlink data converter</DocLink>.
+
+## Troubleshooting
+
+| Symptom | Cause | Fix |
+|---------|-------|-----|
+| No events on the integration **Events** tab | Debug mode is off, or the integration is disabled. Debug mode records all events only for a limited time after you turn it on. | Turn on **Enable integration** and debug mode. Click **Toggle edit mode** and **Apply changes** to reconnect. |
+| **Check connection** fails: the credentials are missing | The error `Can't setup TheThingsNetwork integration. Required TheThingsNetwork Application Credentials values are missing!` means that **Username** or **Password** is empty. | Enter the username and the API key. |
+| The integration does not connect: timeout | The error `Failed to connect to MQTT broker at eu1.cloud.thethings.network:8883.` means that the connection timed out: the host is wrong, the port does not match **Enable SSL**, or a firewall blocks the connection. | Check **Region**, for example `eu1`. Use port `8883` with **Enable SSL** on. Allow outbound TCP to the port. |
+| The integration does not connect: not authorized | The error `Failed to connect to MQTT broker at ... Result code is: ...`, for example with `CONNECTION_REFUSED_NOT_AUTHORIZED`, means that the server rejected the credentials. The username is not `{application ID}@ttn`, the API key is wrong, expired, or deleted, or a value starts or ends with a space. | Enter the application ID, not your account name, followed by `@ttn`. Create a new API key and paste it as the **Password**. Remove spaces at the start and end of **Username** and **Password**. |
+| The **Custom host** field shows an error: the host is not public | The error `Host must be in the public network.` means that the custom host is a private or local address, and the platform allows only public hosts. | Use a public address, or run the integration as a <DocLink product={props.product} path="user-guide/integrations/remote" target="_blank">Remote Integration</DocLink>. |
+| Connected, but no uplinks arrive | No uplinks reach the application, **Use API v3** is off, or the API key lacks the **read application traffic (uplink and downlink)** right. | Check **Live data** of the application in the console. Turn on **Use API v3**. Check the rights of the API key. |
+| Every uplink arrives twice | Two integrations read the same application, for example after a second IoT Hub package was installed as a copy. | Keep one integration for the application. When you install another package, select **Use existing**. |
+| Uplink events have the status **ERROR** | A converter you changed failed on the message, for example on a `decoded_payload` it does not expect. | Check the **Error** column in the converter events and fix the script. |
+| The device has no sensor values | Its telemetry has only network data, such as `rssi` and `snr`, because the message has no `decoded_payload`: the device has no uplink payload formatter in The Things Stack. | Register the device from the LoRaWAN Device Repository, or add a formatter, as in **[Add a Payload Formatter](#add-a-payload-formatter)**. |
+| The device has the profile `LoRaWAN Device` | The device is not from the LoRaWAN Device Repository and its formatter adds no `tbVersionIds`, or it has sent only simulated uplinks, which have no `version_ids`. | Register the device from the Repository, or add `tbVersionIds` in its formatter. ThingsBoard does not change the profile of a device that already exists: delete the device in ThingsBoard, so that the next real uplink creates it again, or change its profile by hand. |
+| The device is not created | **Allow create devices or assets** is off. | Turn it on in the integration. |
+| A setting change sends no downlink, and there is no error | No downlink converter is assigned, or the rule chain does not route attribute updates. | Assign the converter and check the **Attributes Updated** relation. |
+| The downlink converter fails: no end device ID | The error `No End device ID for the downlink. Add an Originator attributes node before the integration downlink node with the client attribute deviceId, or set metadata.devId.` means that the message reached the converter without the end device ID: the **originator attributes** node is missing, or does not read the client attribute `deviceId`. | Connect `Add device attributes`, with the **Client attributes** `deviceId`, before the **integration downlink** node. |
+| The downlink converter fails: the end device ID is not valid | The error `End device ID '<id>' is not a valid The Things Stack device ID: use lowercase letters, digits and single dashes, 3-36 characters. Check metadata.devId or the client attribute deviceId.` means that `metadata.devId` or the client attribute `deviceId` holds something other than the end device ID. | Check the client attribute `deviceId` of the device and anything in the rule chain that sets `devId`. |
+| The downlink converter fails: the port entry is wrong | The error `Integration metadata downlinkFPort.<model> must be a number from 1 to 223, got '<value>'.` means that the port entry in the integration **Metadata** is not a number from 1 to 223. | Set the value of the entry to the port of the device, for example `85`. |
+| The downlink converter fails: no brand and model | The error `Integration metadata has downlinkFPort entries, but the message has no client attributes brandId and modelId. Add them to the Originator attributes node.` means that the integration has a port entry, but the **originator attributes** node does not read `brandId` and `modelId`, or the device does not have them, for example after simulated uplinks only. | Add `brandId` and `modelId` to the **Client attributes** of `Add device attributes`. Wait for a real uplink of the device, which carries `version_ids`. |
+| The downlink is sent, but The Things Stack does not show it | The topic does not match the device, or the API key lacks the **write downlink application traffic** right. | Check the topic in the **Downlink** event: it must hold the end device ID. Check the rights of the API key. |
+| The Things Stack shows a failed downlink | The device has no downlink payload formatter in The Things Stack, so `decoded_payload` cannot be encoded. With the error `no device session; check device activation`, the device has not joined the network yet. | Set a downlink formatter on the **Downlink** tab of **Payload formatters**, for example the Repository one. Turn on the device and wait until it joins. |
+| The downlink reaches The Things Stack, but the device does not react | The device listens on another port, or it is a class A device that has not sent an uplink since. | Set the port of the device, as in **[Set the Downlink Port](#set-the-downlink-port)**. Wait for the next uplink of the device. |
+
+To read debug events, open the integration or converter, click **Events**, and select an event: **In** is the received data, **Out** is the converter result, and **Error** holds the error text.
+
+## Reference: Default Converters in Detail
+
+This section is for changing the default converters or checking what they do with a message. The scripts are in the ThingsBoard repository: <a href="https://github.com/thingsboard/thingsboard/tree/master/application/src/main/resources/converters/TTN" target="_blank" rel="noopener noreferrer nofollow"><strong>default converters for The Things Stack Sandbox</strong></a>, in TBEL (`tbel.raw`) and JavaScript (`js.raw`). Use the **TBEL / JS** toggle in the converter editor to switch the language. <DocLink product={props.product} path="user-guide/tbel" target="_blank">TBEL</DocLink> runs much faster than JavaScript inside ThingsBoard.
+
+### Decoder Inputs
+
+The Things Stack publishes each uplink as a JSON message. This one is an uplink of a Milesight AM308 registered from the LoRaWAN Device Repository, shortened. The Repository payload formatter has decoded the payload into `decoded_payload`, and `version_ids` names the device model:
 
 ```json
 {
   "end_device_ids": {
-    "device_id": "thermostat-a",
+    "device_id": "am308-lab",
     "application_ids": {
       "application_id": "tb-ttn-test"
     },
-    "dev_eui": "70B3D57ED80054FE",
+    "dev_eui": "24E124710C123456",
+    "join_eui": "24E124C0002A0001",
     "dev_addr": "260B1234"
   },
-  "received_at": "2026-10-22T09:15:30.512Z",
+  "received_at": "2026-12-28T10:15:30.512Z",
   "uplink_message": {
-    "f_port": 1,
-    "frm_payload": "ALxhTl8JKVA=",
+    "f_port": 85,
+    "f_cnt": 42,
+    "frm_payload": "A2faAARoOwUAAAbLAAd91gEIfeMACXP5Jgt9EwAMfRUAAXVk",
     "decoded_payload": {
-      "battery": 95,
-      "saturation": 80,
-      "temperature": 23.45
+      "battery": 100,
+      "co2": 470,
+      "humidity": 29.5,
+      "light_level": 0,
+      "pir": "idle",
+      "pm10": 21,
+      "pm2_5": 19,
+      "pressure": 997.7,
+      "temperature": 21.8,
+      "tvoc": 2.27
     },
     "rx_metadata": [
       {
         "gateway_ids": {
-          "gateway_id": "test"
+          "gateway_id": "office-gateway"
         },
-        "rssi": 42,
-        "channel_rssi": 42,
-        "snr": 4.2
+        "rssi": -71,
+        "channel_rssi": -71,
+        "snr": 9.5,
+        "channel_index": 2
       }
     ],
     "settings": {
@@ -388,16 +463,24 @@ The Things Stack publishes each uplink as a JSON message. This one is a simulate
           "spreading_factor": 7
         }
       },
-      "frequency": "868000000"
+      "frequency": "868500000"
+    },
+    "received_at": "2026-12-28T10:15:30.304Z",
+    "consumed_airtime": "0.097536s",
+    "version_ids": {
+      "brand_id": "milesight-iot",
+      "model_id": "am308",
+      "hardware_version": "1.x",
+      "firmware_version": "1.x",
+      "band_id": "EU_863_870"
     }
-  },
-  "simulated": true
+  }
 }
 ```
 
-An uplink from a real device also carries fields such as `f_cnt`, `consumed_airtime`, `version_ids`, and `uplink_message.received_at`.
+A real uplink also carries fields such as `correlation_ids` and `network_ids`. A simulated uplink carries `"simulated": true` and has no `version_ids`.
 
-The converter passes the decoder two variables:
+The Things Stack Sandbox Integration uses the Typed uplink converter: it takes the device payload and the network details out of the message, then runs the decoder on the payload only. See <DocLink product={props.product} path="user-guide/integrations/uplink-data-converter/#typed-uplink-converter" target="_blank">Typed uplink converter</DocLink>. The converter passes the decoder two variables:
 
 | Variable | Type | Content |
 |----------|------|---------|
@@ -408,35 +491,59 @@ Network keys that the converter reads from the message. A key is missing if its 
 
 | Key | Source field | Example |
 |-----|--------------|---------|
-| `deviceId` | `end_device_ids.device_id` | `thermostat-a` |
+| `deviceId` | `end_device_ids.device_id` | `am308-lab` |
 | `applicationId` | `end_device_ids.application_ids.application_id` | `tb-ttn-test` |
-| `eui` | `end_device_ids.dev_eui` | `70B3D57ED80054FE` |
-| `joinEui` | `end_device_ids.join_eui` | — |
+| `eui` | `end_device_ids.dev_eui` | `24E124710C123456` |
+| `joinEui` | `end_device_ids.join_eui` | `24E124C0002A0001` |
 | `devAddr` | `end_device_ids.dev_addr` | `260B1234` |
-| `fPort` | `uplink_message.f_port` | `1` |
-| `fCnt` | `uplink_message.f_cnt` | — |
-| `data` | `uplink_message.frm_payload` | `ALxhTl8JKVA=` |
-| `decoded` | `uplink_message.decoded_payload` | `{"battery":95,"saturation":80,"temperature":23.45}` |
-| `rssi`, `snr`, `channel` | The `rx_metadata` entry with the highest `rssi`. `channel` is its `channel_index`. | `42`, `4.2`, — |
+| `fPort` | `uplink_message.f_port` | `85` |
+| `fCnt` | `uplink_message.f_cnt` | `42` |
+| `data` | `uplink_message.frm_payload` | `A2faAARoOwUAAAbLAAd91gEIfeMACXP5Jgt9EwAMfRUAAXVk` |
+| `decoded` | `uplink_message.decoded_payload` | `{"battery":100,"co2":470,"humidity":29.5,…}` |
+| `rssi`, `snr`, `channel` | The `rx_metadata` entry with the highest `rssi`. `channel` is its `channel_index`. | `-71`, `9.5`, `2` |
 | `bandwidth` | `uplink_message.settings.data_rate.lora.bandwidth` | `125000` |
 | `spreadingFactor` | `uplink_message.settings.data_rate.lora.spreading_factor` | `7` |
-| `frequency` | `uplink_message.settings.frequency` | `868000000` |
+| `frequency` | `uplink_message.settings.frequency` | `868500000` |
 | `latitude`, `longitude`, `altitude` | `uplink_message.locations.user` | — |
-| `brandId`, `modelId`, `hardwareVersion`, `firmwareVersion`, `bandId` | `uplink_message.version_ids` | — |
+| `brandId`, `modelId`, `hardwareVersion`, `firmwareVersion`, `bandId` | `uplink_message.version_ids` | `milesight-iot`, `am308`, `1.x`, `1.x`, `EU_863_870` |
 | `tenantId`, `netId`, `clusterId`, `clusterAddress` | `uplink_message.network_ids` | — |
-| `receivedAt`, `uplinkMessageReceivedAt` | `received_at`, `uplink_message.received_at` | `2026-10-22T09:15:30.512Z`, — |
+| `receivedAt`, `uplinkMessageReceivedAt` | `received_at`, `uplink_message.received_at` | `2026-12-28T10:15:30.512Z`, `2026-12-28T10:15:30.304Z` |
 | `simulated` | `simulated` | `true` for console simulations |
 
 The converter also reads `correlationIds`, `rxMetadata`, `sessionKeyId`, `codeRate`, `dataRateIndex`, `consumedAirtime`, `attributes`, and a few more fields, such as `timestamp`, `time`, and `nsId`. To see every key for your message, open **Test payload decoder**, click **Updated RAW payload**, replace **Payload** with the message, and click **Apply**. **Metadata** then shows the full list.
 
 - `payloadFormat` — `BINARY` when `payload` holds the raw bytes, `JSON` when it holds `decoded_payload`.
-- `ts` — the time of `uplink_message.received_at` in milliseconds. If it is missing, as in the simulated uplink, `received_at`, for example `1792660530512`. If that is missing too, the current time.
+- `ts` — the time of `uplink_message.received_at` in milliseconds, for example `1798452930304`. If it is missing, as in a simulated uplink, `received_at`. If that is missing too, the current time.
 
-<h4 id="test-the-decoder">Test the Decoder</h4>
+### Default Decoder Rules
+
+- **Values.** If `payloadFormat` is `JSON`, the keys of `decoded_payload` become telemetry at the time `ts`. If it is `BINARY`, the decoder returns no device values.
+- **History.** A `history` list in `decoded_payload`, as some Milesight devices send, is split only when every record is an object with a numeric `timestamp` in seconds. Each record is then stored at its own time, and the other keys at the time of the uplink. Any other `history` is stored as it is, and an empty list is dropped.
+- **Profile.** `<brandId>-<modelId>` from the metadata, which the converter fills from `version_ids`. Without them, from `tbVersionIds` in `decoded_payload`, which the decoder also returns as the attributes `brandId` and `modelId` and does not store as telemetry. Without both, `LoRaWAN Device`.
+- **Integration metadata.** An entry `profile.<brandId>-<modelId>` replaces the profile name of that model. An entry `attributes.<brandId>-<modelId>` lists keys of `decoded_payload`, comma-separated, that are saved as attributes instead of telemetry, for example device information and settings. IoT Hub packages add both entries.
+
+**Advanced decoding parameters** of the default converter:
+- **Device profile name** — `LoRaWAN Device`. The default decoder returns its own profile, which replaces this pattern.
+- **Device label** — `$deviceId`. The device label is the end device ID, for example `am308-lab`.
+- **Customer name** — empty.
+- **Device group name** — `$applicationId`. The device is added to a group named after the application, for example `tb-ttn-test`.
+- **Telemetry** — `fCnt`, `data`, `latitude`, `longitude`, `altitude`, `rssi`, `snr`, `channel`, and `consumedAirtime`.
+- **Attributes** — `eui`, `joinEui`, `devAddr`, `deviceId`, `applicationId`, `fPort`, `bandwidth`, `spreadingFactor`, `codeRate`, `frequency`, `brandId`, `modelId`, `hardwareVersion`, `firmwareVersion`, `bandId`, `netId`, `tenantId`, `clusterId`, `clusterAddress`, and `attributes`.
+- **Update only keys list** — the same keys as **Attributes**. They are stored only when their value changes.
+
+The **Telemetry** and **Attributes** lists add network keys from **[Decoder Inputs](#decoder-inputs)** to the decoder output. They do not filter it: every key the decoder returns is stored. A key that the message does not carry, or that the decoder already returns, is skipped.
+
+**To adapt:**
+- **Raw payload** — to decode the bytes in ThingsBoard instead of The Things Stack, replace the decoder, as in <DocLink product={props.product} path="user-guide/integrations/uplink-data-converter/#decoder-script" target="_blank">Decoder Script</DocLink>. Without a payload formatter, `metadata.payloadFormat` is `BINARY` and `payload` holds the raw bytes.
+- **Device name** — change the **Device name** pattern, for example to `Device $eui`, or set `result.name` in the decoder. You can use any key from **[Decoder Inputs](#decoder-inputs)** as `$key`.
+- **Network keys** — remove keys from **Telemetry** or **Attributes** that you do not need, for example `data`, which stores the raw payload as a Base64 string.
+
+### Test the Decoder
 
 <Steps>
-1. Click **Test payload decoder** below the editor. The dialog opens with a sample: the `decoded_payload` of a Milesight AM308 sensor as the payload, with **Payload content type** `JSON`, and its network keys in **Metadata**.
-2. Click **Test**.
+1. Open the uplink converter in **Integrations &#8702; Data converters** and click **Toggle edit mode** (pencil icon).
+2. Click **Test payload decoder** below the editor. The dialog opens with a sample: the `decoded_payload` of a Milesight AM308 sensor as the payload, with **Payload content type** `JSON`, and its network keys in **Metadata**.
+3. Click **Test**.
 </Steps>
 
 **Decoder output** shows the object returned by the decoder. The profile comes from the `brandId` and `modelId` keys of the sample:
@@ -461,274 +568,18 @@ The converter also reads `correlationIds`, `rxMetadata`, `sessionKeyId`, `codeRa
 }
 ```
 
-To test with the message from **[Decoder Inputs](#decoder-inputs)**, click **Updated RAW payload**, replace **Payload** with the message, and click **Apply**. ThingsBoard unwraps it: the payload becomes the `decoded_payload` JSON, and **Metadata** fills with the network keys. Click **Test**. **Decoder output** shows the profile `LoRaWAN Device` and the values `battery`, `temperature`, and `saturation`.
+To test with the message from **[Decoder Inputs](#decoder-inputs)**, click **Updated RAW payload**, replace **Payload** with the message, and click **Apply**. ThingsBoard unwraps it: the payload becomes the `decoded_payload` JSON, and **Metadata** fills with the network keys. Click **Test**. **Decoder output** shows the profile `milesight-iot-am308`, from `version_ids`, and the AM308 values, such as `temperature`, `humidity`, and `co2`.
 
-### Create the Integration
+### Downlink Encoder Result
 
-<Steps>
-1. Go to **Integrations &#8702; Integrations** and click **+ Add integration**.
-2. **Basic settings:**
-   - **Integration type** — select **The Things Stack Sandbox**.
-   - **Name** — keep the default `The Things Stack Sandbox integration` or enter your own.
-   - **Enable integration** and **Allow create devices or assets** — keep both on, so the device is created on its first uplink.
-   - Click **Next**.
-3. **Uplink data converter:**
-   - Click **Select existing** and choose `TTN Uplink Converter`.
-   - Alternatively, click **Create new** to write a decoder here, or **Library** to take one from the Converters library.
-   - Click **Next**.
-4. **Downlink data converter:**
-   - Click **Skip**. Add a downlink converter later if you need to **[send downlinks](#configure-downlink)**.
-5. **Connection:**
-   - **Host type** — keep **Region**.
-   - **Region** — the ID of your cluster, for example `eu1`. ThingsBoard adds `.cloud.thethings.network`, shown next to the field.
-   - **Port** — keep `8883`.
-   - **Username** — the application ID followed by `@ttn`, for example `tb-ttn-test@ttn`.
-   - **Password** — the API key.
-   - Keep **Enable SSL** and **Use API v3** on.
-   - Leave the other parameters at their defaults. See **[Connection Settings](#connection-settings)** for details.
-6. Optionally, click **Check connection** to test the connection to the MQTT server. The **Check connection** step opens and shows **Connected**.
-7. Click **Add**.
-</Steps>
-
-The integration connects and subscribes right away.
-
-#### Connection Settings
-
-| Parameter | Default | Description |
-|-----------|---------|-------------|
-| **Host type** | **Region** | **Region** builds the host from the cluster ID. **Custom** takes the full host name in **Custom host**, for example for a self-hosted The Things Stack. |
-| **Region** | — | For **Region**. The cluster ID, for example `eu1`, `nam1`, or `au1`. The host is `{Region}.cloud.thethings.network`. Required. |
-| **Custom host** | — | For **Custom**. The host name of the MQTT server. Required. On ThingsBoard Cloud, it must be a public address. |
-| **Port** | `8883` | Port of the MQTT server, from `1` to `65535`. The Things Stack uses `8883` with TLS and `1883` without it. |
-| **Username** and **Password** | — | In **Credentials**. The only credentials type is **Basic**. Username: `{application ID}@ttn`. Password: an API key of the application. Both are required. |
-| **Enable SSL** | On | Connects over TLS. Keep it on with port `8883`, and turn it off only for port `1883`. |
-| **Use API v3** | On | Uses the topics of The Things Stack v3: uplinks on `v3/+/devices/+/up`, downlinks on `v3/{Username}/devices/${devId}/down/push`. Off switches to the legacy v2 topics `+/devices/+/up` and `{Username}/devices/${devId}/down`. |
-| **Topic filters** | `v3/+/devices/+/up`, QoS `0` | Read-only. Set by **Use API v3**. The `+` levels match every application and device that the API key can read. |
-| **Execute remotely** | Off | Runs the integration as a separate process outside the ThingsBoard cluster. ThingsBoard generates an **Integration key** and **Integration secret** for it. See <DocLink product={props.product} path="user-guide/integrations/remote" target="_blank">Remote Integration</DocLink>. |
-| **Protocol version** | `MQTT 3.1.1` | In **Advanced settings**. MQTT version of the connection. MQTT 5 is not offered for this integration type. |
-| **Max bytes in message** | `32368` | In **Advanced settings**. Largest MQTT message the client accepts, in bytes. |
-| **Connection timeout (sec)** | `10` | In **Advanced settings**. Time to wait for the server to accept the connection, from `1` to `200` seconds. |
-| **Downlink topic pattern** | `v3/{Username}/devices/${devId}/down/push` | In **Advanced settings**. Read-only. Built from **Username**, for example `v3/tb-ttn-test@ttn/devices/${devId}/down/push`. Each `${key}` is replaced with the `key` value from the `metadata` of the downlink converter result. |
-| **Description** | — | In **Advanced settings**. Free-text description. |
-| **Metadata** | — | In **Advanced settings**. Key–value pairs added to the `metadata` of every message from this integration. |
-
-The integration always connects with a clean session.
-
-## Test Uplink
-
-Add a payload formatter in The Things Stack Console, simulate an uplink, then confirm that ThingsBoard stored the decoded values and created the device.
-
-<Aside type="note">
-  The **Events** tabs show debug events only while debug mode records them. A new integration records **All messages** for {props.product === Products.PE ? <>the time set in <strong>Maximum debug duration (min)</strong> of the <DocLink product={props.product} path="user-guide/tenant-profiles#debug" target="_blank" bold={false}>tenant profile</DocLink></> : <>15 minutes</>} after it is created. The uplink converter records them only if you select **All messages** on its debug button. When the time is over, click the debug button and select **All messages** again.
-</Aside>
-
-### Add a Payload Formatter
-
-The formatter decodes the payload in The Things Stack. The Things Stack adds its result to the uplink as `decoded_payload`, and the default uplink converter stores these values as telemetry.
-
-<Steps>
-1. In The Things Stack Console, open the application, go to **End devices**, and click `thermostat-a`.
-2. Open the **Payload formatters** tab and select **Uplink**.
-3. **Formatter type** — select `Custom Javascript formatter`.
-4. **Formatter code** — replace the code with the formatter below.
-5. Click **Save changes**.
-</Steps>
-
-```js
-function decodeUplink(input) {
-  var b = input.bytes;
-  return {
-    data: {
-      battery: b[4],
-      temperature: ((b[5] << 8) | b[6]) / 100,
-      saturation: b[7]
-    }
-  };
-}
-```
-
-The formatter reads the battery level from byte 4, the temperature from bytes 5 and 6 divided by 100, and the saturation from byte 7. For your devices, write a formatter for their payload, or register them from the LoRaWAN Device Repository: The Things Stack then adds `decoded_payload` for them too. See <a href="https://www.thethingsindustries.com/docs/integrations/payload-formatters/" target="_blank" rel="noopener noreferrer nofollow"><strong>The Things Stack payload formatters</strong></a>.
-
-<ImageGallery images={[
-  {
-    src: '/src/assets/images/user-guide/integrations/ttn/ttn-sandbox-payload-formatter-1.png',
-    alt: 'The Things Stack Sandbox Console — Payload formatters tab of the thermostat-a device, Uplink selected, Formatter type Custom Javascript formatter, and the formatter code',
-    caption: 'On the <strong>Payload formatters</strong> tab of <code>thermostat-a</code>, select <strong>Uplink</strong>, set <strong>Formatter type</strong> to <code>Custom Javascript formatter</code>, and paste the formatter into <strong>Formatter code</strong>.',
-  },
-  {
-    src: '/src/assets/images/user-guide/integrations/ttn/ttn-sandbox-payload-formatter-2.png',
-    alt: 'Bottom of the Uplink payload formatter page with the Save changes button and the Payload formatter updated notification',
-    caption: 'Click <strong>Save changes</strong>. The console confirms with <strong>Payload formatter updated</strong>.',
-  },
-]} />
-
-### Send a Test Uplink
-
-<Steps>
-1. In The Things Stack Console, open the application, go to **End devices**, and click `thermostat-a`.
-2. Open the **Messaging** tab and select **Simulate uplink**.
-3. Keep **FPort** at `1`.
-4. In **Payload**, enter `00BC614E5F092950`.
-5. Click **Simulate uplink**. A message confirms that the uplink was sent.
-</Steps>
-
-The payload formatter decodes `battery` = `95`, `temperature` = `23.45`, and `saturation` = `80`. In the console, the **Live data** tab of the device shows the uplink as **Forward uplink data message** with these values.
-
-<ImageGallery images={[
-  {
-    src: '/src/assets/images/user-guide/integrations/ttn/ttn-sandbox-simulate-uplink.png',
-    alt: 'The Things Stack Sandbox Console — Messaging tab of thermostat-a with Simulate uplink selected, FPort 1, the payload 00 BC 61 4E 5F 09 29 50, and the Success: Uplink sent notification',
-    caption: 'On the <strong>Messaging</strong> tab of <code>thermostat-a</code>, select <strong>Simulate uplink</strong>, keep <strong>FPort</strong> at <code>1</code>, enter the payload <code>00 BC 61 4E 5F 09 29 50</code>, and click <strong>Simulate uplink</strong>. The console confirms with <strong>Uplink sent</strong>.',
-  },
-]} />
-
-### Verify the Result
-
-- **Integration events** — go to **Integrations &#8702; Integrations**, open the integration, and click the **Events** tab. The uplink appears as an event of type **Uplink** with status **OK**. Click <code>&#8901;&#8901;&#8901;</code> in the **Message** column to see the MQTT topic, for example `v3/tb-ttn-test@ttn/devices/thermostat-a/up`, and the full message.
-- **Converter events** — open `TTN Uplink Converter` in **Integrations &#8702; Data converters** and click the **Events** tab. **In** shows the message as it came from The Things Stack, before the converter unwrapped it. **Metadata** holds `integrationName` and the MQTT `topic`. **Out** shows the decoder output only, without the network keys.
-- **Device** — go to **Devices & assets &#8702; Devices**. The integration has created the device `thermostat-a`, named after the end device ID, with the profile `LoRaWAN Device` and the label `thermostat-a`. The device is in the groups **All** and `tb-ttn-test`. Open it and check:
-  - **Latest telemetry** — `battery`, `temperature`, and `saturation`, plus the network keys that the message carries: `data`, `rssi`, and `snr`. An uplink from a real device also adds keys such as `fCnt`, `consumedAirtime`, and `channel`.
-  - **Attributes** — `eui`, `devAddr`, `fPort`, `frequency`, `spreadingFactor`, `bandwidth`, `applicationId`, and `deviceId` in **Client attributes**.
-
-## Configure Downlink
-
-ThingsBoard publishes each downlink right away to the downlink topic of the device, with QoS `1`. Nothing is queued in ThingsBoard. The Things Stack adds the downlink to the device queue (`/down/push`). For a class A device, it sends the downlink in a receive window after the next uplink of the device.
-
-The downlink converter turns a Rule Engine message into a The Things Stack downlink message and returns the end device ID for the topic. In this guide, a change of a shared attribute sends the changed attributes to the device as JSON. For the full encoder reference, see <DocLink product={props.product} path="user-guide/integrations/downlink-data-converter" target="_blank">Downlink data converter</DocLink>.
-
-### Create and Assign the Downlink Converter
-
-<Steps>
-1. Open the integration in **Integrations &#8702; Integrations** and click **Toggle edit mode** (pencil icon).
-2. In the **Downlink data converter** field, click **Create new**.
-3. Enter a name, for example `TTN Downlink Converter`.
-4. **Main encoding configuration** opens in TBEL with the default encoder for The Things Stack. It builds the `downlinks` message, but sends only the `powerState` key of the message, or the word `unspecified` if the key is missing. Replace it with the encoder below, which sends the whole message. For JavaScript, use the **TBEL / JS** toggle and the **JavaScript** tab.
-5. To record downlink events, click the debug button next to the name, select **All messages**, and click **Apply**.
-6. Click **Add**.
-7. Click **Apply changes**.
-</Steps>
-
-Encoder used in this guide. It encodes the whole message as JSON text in UTF-8, puts it in Base64 into `frm_payload`, and sends it on the port of the last uplink of the device (`cs_fPort`), or on port `1` if the device has not sent an uplink yet. It stops with an error if `devId` is missing or the port is not a number from 1 to 223. The rule chain adds the end device ID to the metadata as `devId`, and the `fPort` client attribute as `cs_fPort`.
-
-<Tabs>
-<TabItem label="TBEL (Recommended)">
-
-```js
-// Encodes a Rule Engine message as a downlink for The Things Stack (TTN/TTI).
-// The rule chain adds to the metadata:
-//   devId    - the end device ID, from the device label (originator fields node);
-//   cs_fPort - the fPort client attribute of the last uplink (originator attributes node).
-
-/** Encoder **/
-
-// End device ID. It replaces ${devId} in the downlink topic pattern.
-var devId = metadata.devId;
-if (devId == null || ("" + devId).trim() == "") {
-    raiseError("Missing required metadata field: devId");
-}
-
-// LoRaWAN port: from 1 to 223. Port 1 if the device has not sent an uplink yet.
-var fPort = 1;
-if (metadata.cs_fPort != null && ("" + metadata.cs_fPort).trim() != "") {
-    var portText = ("" + metadata.cs_fPort).trim();
-    if (!portText.matches("[0-9]{1,3}")) {
-        raiseError("Invalid LoRaWAN port: " + portText + ". Expected a number from 1 to 223.");
-    }
-    fPort = Integer.parseInt(portText);
-    if (fPort < 1 || fPort > 223) {
-        raiseError("Invalid LoRaWAN port: " + fPort + ". Expected a number from 1 to 223.");
-    }
-}
-
-// The whole message as JSON text, for example {"temperatureUploadFrequency":60},
-// encoded as UTF-8 and then as Base64.
-var frmPayload = bytesToBase64(stringToBytes(JSON.stringify(msg)));
-
-var data = {
-    downlinks: [{
-        f_port: fPort,
-        frm_payload: frmPayload,
-        // true asks the device to acknowledge the downlink.
-        confirmed: false,
-        // LOWEST, LOW, BELOW_NORMAL, NORMAL, ABOVE_NORMAL, HIGH, HIGHEST
-        priority: "NORMAL"
-    }]
-};
-
-return {
-    contentType: "JSON",
-    data: JSON.stringify(data),
-    metadata: {
-        devId: devId
-    }
-};
-```
-
-</TabItem>
-<TabItem label="JavaScript">
-
-```js
-// Encodes a Rule Engine message as a downlink for The Things Stack (TTN/TTI).
-// The rule chain adds to the metadata:
-//   devId    - the end device ID, from the device label (originator fields node);
-//   cs_fPort - the fPort client attribute of the last uplink (originator attributes node).
-
-/** Encoder **/
-
-// End device ID. It replaces ${devId} in the downlink topic pattern.
-var devId = metadata.devId;
-if (devId == null || String(devId).trim() === '') {
-    throw new Error('Missing required metadata field: devId');
-}
-
-// LoRaWAN port: from 1 to 223. Port 1 if the device has not sent an uplink yet.
-var fPort = 1;
-if (metadata.cs_fPort != null && String(metadata.cs_fPort).trim() !== '') {
-    var portText = String(metadata.cs_fPort).trim();
-    if (!/^[0-9]{1,3}$/.test(portText)) {
-        throw new Error('Invalid LoRaWAN port: ' + portText + '. Expected a number from 1 to 223.');
-    }
-    fPort = parseInt(portText, 10);
-    if (fPort < 1 || fPort > 223) {
-        throw new Error('Invalid LoRaWAN port: ' + fPort + '. Expected a number from 1 to 223.');
-    }
-}
-
-// The whole message as JSON text, for example {"temperatureUploadFrequency":60},
-// encoded as UTF-8 and then as Base64.
-var frmPayload = btoa(unescape(encodeURIComponent(JSON.stringify(msg))));
-
-var data = {
-    downlinks: [{
-        f_port: fPort,
-        frm_payload: frmPayload,
-        // true asks the device to acknowledge the downlink.
-        confirmed: false,
-        // LOWEST, LOW, BELOW_NORMAL, NORMAL, ABOVE_NORMAL, HIGH, HIGHEST
-        priority: 'NORMAL'
-    }]
-};
-
-return {
-    contentType: 'JSON',
-    data: JSON.stringify(data),
-    metadata: {
-        devId: devId
-    }
-};
-```
-
-</TabItem>
-</Tabs>
-
-To check the encoder, click **Test encoder function**. Replace the **Message** with `{"temperatureUploadFrequency":60}`, add `devId` = `thermostat-a` and `cs_fPort` = `1` to **Metadata**, and click **Test**. The **Output** panel shows:
+For the setting `report_interval` = `600` of the device `am308-lab`, with the port entry of the AM308, the default encoder returns:
 
 ```json
 {
   "contentType": "JSON",
-  "data": "{\"downlinks\":[{\"f_port\":1,\"frm_payload\":\"eyJ0ZW1wZXJhdHVyZVVwbG9hZEZyZXF1ZW5jeSI6NjB9\",\"confirmed\":false,\"priority\":\"NORMAL\"}]}",
+  "data": "{\"downlinks\":[{\"decoded_payload\":{\"report_interval\":600},\"f_port\":85,\"priority\":\"NORMAL\"}]}",
   "metadata": {
-    "devId": "thermostat-a"
+    "devId": "am308-lab"
   }
 }
 ```
@@ -738,86 +589,8 @@ The integration reads these fields from the encoder result:
 | Field | Description |
 |-------|-------------|
 | `contentType` | `JSON`, `TEXT`, or `BINARY`. `JSON` and `TEXT` publish `data` as UTF-8 text. `BINARY` decodes `data` from Base64 first. |
-| `data` | The MQTT message, published as is. For The Things Stack, a `downlinks` array whose entries hold `f_port`, `frm_payload` (the device payload in Base64), and optionally `confirmed` and `priority`. See the <a href="https://www.thethingsindustries.com/docs/integrations/other-integrations/mqtt/" target="_blank" rel="noopener noreferrer nofollow"><strong>The Things Stack MQTT server</strong></a> docs. An empty `data` sends nothing. |
+| `data` | The MQTT message, published as is. For The Things Stack, a `downlinks` array whose entries hold `decoded_payload` (encoded by the downlink payload formatter of the device) or `frm_payload` (the device payload in Base64), and optionally `f_port`, `confirmed`, and `priority`. See the <a href="https://www.thethingsindustries.com/docs/integrations/other-integrations/mqtt/" target="_blank" rel="noopener noreferrer nofollow"><strong>The Things Stack MQTT server</strong></a> docs. An empty `data` sends nothing. |
 | `metadata.devId` | Replaces `${devId}` in **Downlink topic pattern**. Without it, the topic keeps the text `${devId}`, and the downlink does not reach the device. Every other `metadata` key replaces its own `${key}`. |
-
-To set a fixed port, replace `f_port: fPort` with a number, for example `f_port: 2`. To send only one key, replace `JSON.stringify(msg)` with `JSON.stringify({ temperatureUploadFrequency: msg.temperatureUploadFrequency })`. For a device that expects bytes, build them instead of JSON, and encode them with `bytesToBase64` (TBEL) or `btoa(String.fromCharCode.apply(null, bytes))` (JavaScript).
-
-### Configure the Root Rule Chain
-
-The encoder needs the end device ID and the port. Add them to the metadata, then pass the message to the integration.
-
-<Steps>
-1. Go to **Data processing &#8702; Rule chains** and open the **Root Rule Chain**.
-2. From the **Enrichment** section, drag an **originator attributes** node onto the canvas:
-   - **Name** — for example `Add fPort`.
-   - **Client attributes** — `fPort`. The node adds it to the metadata as `cs_fPort`.
-   - Turn off **Tell failure if any of the attributes are missing**, so that a device without `fPort` gets the downlink on port `1`.
-   - **Add originator attributes to** — keep **Metadata**.
-   - Click **Add**.
-3. From the **Enrichment** section, drag an **originator fields** node onto the canvas:
-   - **Name** — for example `Add Device ID`.
-   - Under **Originator fields mapping**, set **Source field** to `Label` and **Target key** to `devId`.
-   - **Add mapped originator fields to** — keep **Metadata**.
-   - Click **Add**.
-4. From the **Action** section, drag an **integration downlink** node onto the canvas:
-   - **Name** — for example `Downlink to TTN`.
-   - **Integration** — select `The Things Stack Sandbox integration`.
-   - Click **Add**.
-5. Connect the **message type switch** node to `Add fPort` with the **Attributes Updated** relation.
-6. Connect `Add fPort` to `Add Device ID` with the **Success** relation.
-7. Connect `Add Device ID` to `Downlink to TTN` with the **Success** relation.
-8. Click **Apply changes**.
-</Steps>
-
-Use only **Attributes Updated**. The integration stores client attributes with every uplink, so a **Post attributes** relation would send a downlink after every uplink, even if no attribute changed.
-
-### Test Downlink
-
-<Steps>
-1. Go to **Devices & assets &#8702; Devices** and open the device created in **[Test Uplink](#test-uplink)**.
-2. On the **Attributes** tab, select **Shared attributes** and click **Add**.
-3. Enter **Key** `temperatureUploadFrequency`, select the **Integer** type, enter **Value** `60`, and click **Add**.
-</Steps>
-
-### Verify the Downlink
-
-- **Converter events** — open `TTN Downlink Converter` in **Integrations &#8702; Data converters** and click the **Events** tab. **In** shows the message `{"temperatureUploadFrequency":60}` with `devId` and `cs_fPort` in its metadata. **Out** shows the `downlinks` data and `devId`.
-- **Integration events** — open the integration's **Events** tab. Two events appear: **Downlink: ATTRIBUTES_UPDATED** for the message from the Rule Engine, and **Downlink** with status **OK** for the publish, with the topic, for example `v3/tb-ttn-test@ttn/devices/thermostat-a/down/push`, and the payload in its message:
-
-  ```json
-  {"downlinks":[{"f_port":1,"frm_payload":"eyJ0ZW1wZXJhdHVyZVVwbG9hZEZyZXF1ZW5jeSI6NjB9","confirmed":false,"priority":"NORMAL"}]}
-  ```
-- **The Things Stack** — open the end device in the console and click **Live data**. The downlink appears as **Receive downlink data message**, with **FPort** `1` and the bytes of `{"temperatureUploadFrequency":60}` as the payload. Select it to see the details.
-
-<ImageGallery images={[
-  {
-    src: '/src/assets/images/user-guide/integrations/ttn/ttn-sandbox-downlink-live-data.png',
-    alt: 'The Things Stack Sandbox Console — Live data tab of thermostat-a with the Receive downlink data message event and its Event details: f_port 1 and the frm_payload of {"temperatureUploadFrequency":60}',
-    caption: 'Open the <strong>Live data</strong> tab of the device and select the <strong>Receive downlink data message</strong> event. <strong>Event details</strong> show <code>f_port</code> <code>1</code> and the <code>frm_payload</code> of <code>{"temperatureUploadFrequency":60}</code>.',
-  },
-]} />
-
-## Troubleshooting
-
-| Symptom | Cause | Fix |
-|---------|-------|-----|
-| No events on the integration **Events** tab | Debug mode is off, or the integration is disabled. Debug mode records all events only for a limited time after you turn it on. | Turn on **Enable integration** and debug mode. Click **Toggle edit mode** and **Apply changes** to reconnect. |
-| `Can't setup TheThingsNetwork integration. Required TheThingsNetwork Application Credentials values are missing!` | **Username** or **Password** is empty when you click **Check connection**. | Enter the username and the API key. |
-| `Failed to connect to MQTT broker at eu1.cloud.thethings.network:8883.` | The connection timed out: the host does not exist, the port does not match **Enable SSL**, or a firewall blocks the connection. | Check **Region**, for example `eu1`. Use port `8883` with **Enable SSL** on. Allow outbound TCP to the port. |
-| `Failed to connect to MQTT broker at ... Result code is: ...`, for example `CONNECTION_REFUSED_NOT_AUTHORIZED` | The server rejected the credentials. The username is not `{application ID}@ttn`, the API key is wrong, expired, or deleted, or a value starts or ends with a space. | Enter the application ID, not your account name, followed by `@ttn`. Create a new API key and paste it as the **Password**. Remove spaces at the start and end of **Username** and **Password**. |
-| **Host must be in the public network.** | The custom host is a private or local address, and the platform allows only public hosts. | Use a public address, or run the integration as a <DocLink product={props.product} path="user-guide/integrations/remote" target="_blank">Remote Integration</DocLink>. |
-| Connected, but no **Uplink** events | No uplinks reach the application, or the API key lacks the **read application traffic (uplink and downlink)** right. | Check **Live data** of the application in the console. Check the rights of the API key. |
-| Uplink events with status **ERROR** | Your own decoder failed on the message, for example on a `decoded_payload` it does not expect. | Check the **Error** column in the converter events and fix the decoder. |
-| Uplink events **OK**, but the device has no values such as `battery` or `temperature` | The message has no `decoded_payload`: the device has no payload formatter in The Things Stack. | Add a payload formatter, as in **[Add a Payload Formatter](#add-a-payload-formatter)**. |
-| Device not created | **Allow create devices or assets** is off. | Turn it on in the integration. |
-| No downlink and no error | No downlink converter is assigned, or the rule chain does not route attribute updates. | Assign the converter and check the **Attributes Updated** relation. |
-| **Test encoder function**, run with the message and metadata of the failed event, shows `Missing required metadata field: devId` | The device has no label, or the **originator fields** node is missing. | Set **Device label** to `$deviceId` in the uplink converter, or set the label by hand. Connect `Add Device ID` before the **integration downlink** node. |
-| **Test encoder function**, run with the message and metadata of the failed event, shows `Invalid LoRaWAN port: <value>. Expected a number from 1 to 223.` | The `fPort` client attribute of the device is not a number from 1 to 223. | Check the `fPort` attribute of the device, and that `Add fPort` reads the **Client attributes** `fPort`. |
-| **Downlink** event **OK**, but nothing in **Live data** | The topic does not match the device, or the API key lacks the **write downlink application traffic** right. | Check the topic in the **Downlink** event: it must hold the end device ID. Check the rights of the API key. |
-| Downlink in **Live data**, but the device does not react | The device listens on another port, or it is a class A device that has not sent an uplink since. | Set `f_port` to the port your device expects. Wait for the next uplink of the device. |
-
-To read debug events, open the integration or converter, click **Events**, and select an event: **In** is the received data, **Out** is the converter result, and **Error** holds the error text.
 
 ## See Also
 
@@ -827,7 +600,6 @@ To read debug events, open the integration or converter, click **Events**, and s
 - <DocLink product={props.product} path="user-guide/integrations/tti" target="_blank">The Things Stack Cloud & Enterprise integration</DocLink> — connect to a private The Things Industries deployment.
 - <DocLink product={props.product} path="reference/rule-engine/nodes/action/integration-downlink" target="_blank">integration downlink node</DocLink> — route Rule Engine messages to an integration.
 - <DocLink product={props.product} path="reference/rule-engine/nodes/enrichment/originator-attributes" target="_blank">originator attributes node</DocLink> — add attributes of the message originator to the metadata.
-- <DocLink product={props.product} path="reference/rule-engine/nodes/enrichment/originator-fields" target="_blank">originator fields node</DocLink> — add fields of the message originator, such as the label, to the metadata.
 - <DocLink product={props.product} path="reference/rule-engine/nodes/filter/message-type-switch" target="_blank">message type switch node</DocLink> — route messages by type, for example attribute updates.
 - <DocLink product={props.product} path="user-guide/integrations/remote" target="_blank">Remote Integration</DocLink> — run the integration outside the ThingsBoard cluster.
 - <DocLink product={props.product} path="user-guide/tbel" target="_blank">TBEL</DocLink> — built-in functions and syntax for converter scripts.
