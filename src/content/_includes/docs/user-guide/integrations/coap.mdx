@@ -204,7 +204,7 @@ The uplink converter receives the CoAP request body as a byte array, resolves th
    ```
    </TabItem>
    </Tabs>
-   The default template already decodes JSON: it reads `deviceName` and `deviceType`, stores `serialNumber` as an attribute, takes `ts` or `timestamp` as the time, and stores all other fields as telemetry. It rejects a message without `deviceName`, and a payload that is not a JSON object, with a clear error in the debug events. Keep it as is, or use the shorter example above if you want to map only specific fields.
+   The default template already decodes JSON: it reads `deviceName` and `deviceType`, stores `serialNumber` as an attribute, takes `ts` (Unix milliseconds) or, if `ts` is missing, `timestamp` (ISO 8601 or Unix milliseconds) as the time, and stores all other fields as telemetry. In an ISO 8601 string, include a time zone offset, for example `Z` or `+02:00`: TBEL and JavaScript read a time without one differently. It rejects a message without `deviceName`, a `timestamp` it can't parse, and a payload that is not a JSON object, with a clear error in the debug events. Keep it as is, or use the shorter example above if you want to map only specific fields.
 
    The example parses the payload as JSON and maps the fields directly.
 
@@ -290,6 +290,10 @@ The uplink converter receives the CoAP request body as a byte array, resolves th
    - **Fixed name or type** — replace the `substring` calls with string literals.
    </TabItem>
    </Tabs>
+
+   A new CoAP converter has an empty <DocLink product={props.product} path="user-guide/integrations/uplink-data-converter/#update-only-keys-list" target="_blank">Update only keys list</DocLink> (under **Advanced decoding parameters**), so every value is saved, even when it hasn't changed.
+
+   To assign new devices to a customer or an entity group, uncomment `customerName` or `groupName` in both places in the template. For the output format, see <DocLink product={props.product} path="user-guide/integrations/uplink-data-converter/#decoder-output" target="_blank">Decoder output</DocLink>.
 6. Click **Test decoder function** and check the result (see **[Test the Decoder](#test-the-decoder)**).
 7. Click **Add**.
 </Steps>
@@ -363,7 +367,7 @@ For field renaming, nested values, and other patterns, see <DocLink product={pro
 
 <h4 id="test-the-decoder">Test the Decoder</h4>
 
-Click **Test decoder function** below the editor. The dialog opens with pre-filled **Metadata** rows, **Payload content type** set to **JSON**, and a sample payload. To test the JSON template, replace the sample payload with:
+Click **Test decoder function** below the editor. The dialog opens with **Payload content type** set to **JSON**, pre-filled **Metadata** rows (including `Option:content-format` set to `50`, and `Option:uri`), and this sample payload:
 
 ```json
 {
@@ -374,7 +378,7 @@ Click **Test decoder function** below the editor. The dialog opens with pre-fill
 }
 ```
 
-Click **Test**. The **Output** panel shows:
+Click **Test**. With the default template, the **Output** panel shows:
 
 ```json
 {
@@ -384,12 +388,15 @@ Click **Test**. The **Output** panel shows:
     "serialNumber": "SN-12345"
   },
   "telemetry": {
-    "temperature": 25.5
+    "ts": 1798450901222,
+    "values": {
+      "temperature": 25.5
+    }
   }
 }
 ```
 
-Check that `deviceName` is set, `attributes` holds `serialNumber`, and `telemetry` holds `temperature`. The output above comes from the JSON example. The default template also adds the time: `"telemetry": {"ts": <current time>, "values": {"temperature": 25.5}}`. If the output is empty or shows an error, fix the decoder and test again.
+Check that `deviceName` is set, `attributes` holds `serialNumber`, and `telemetry.values` holds `temperature`. With the **JSON payload** example, `telemetry` holds `temperature` directly, without `ts`. If the output is empty or shows an error, fix the decoder and test again.
 
 ### Create the Integration
 
@@ -502,11 +509,12 @@ Then open the integration, click **Toggle edit mode** (pencil icon), set **Secur
 | `4.00 Bad Request` for every request; the converter receives nothing | The request protocol does not match **Security mode**: a DTLS request to a **NO SECURE** integration, or a plain CoAP request to a **DTLS** integration. | Send to the endpoint that matches the mode: `coap://` (port `5683`) for **NO SECURE**, `coaps://` (port `5684`) for **DTLS**. To accept both, set **Security mode** to **MIXED**. |
 | Integration fails to save: `CoAP server doesn't have DTLS Endpoint enabled!` | DTLS or MIXED mode is selected, but the server has DTLS off. | **[Enable DTLS](#enable-dtls)** on the server, or use **NO SECURE**. |
 | DTLS handshake fails | Client and server certificates or cipher suites do not match. | Check the key store and client credentials against the <DocLink product={props.product} path="reference/coap-api/getting-connected/#coap-over-dtls--server-configuration" target="_blank"><strong>DTLS server configuration</strong></DocLink>. |
-| `4.00 Bad Request`; the events show `Device name is missing. Provide deviceName in the payload.` | The converter uses the default template, and the payload has no `deviceName`, or it is empty. | Add `deviceName` to the payload, or adapt the decoder to read the name from another field. |
+| `4.00 Bad Request`; the events show `Device name is missing. Send deviceName in the payload, or change this converter to read the device name from another payload field.` | The converter uses the default template, and the payload has no `deviceName`, or it is empty. | Add `deviceName` to the payload, or adapt the decoder to read the name from another field. |
 | `4.00 Bad Request`; the events show `Payload is not a JSON object` | The device sends text or binary data, and the converter uses the default template, which decodes JSON only. The error also shows the request's Content-Format. | Replace the decoder with the **Text payload** or **Binary payload** example from **[Create the Uplink Data Converter](#create-the-uplink-data-converter)**. |
+| `4.00 Bad Request`; the events show `Cannot parse timestamp '<value>'` | The converter uses the default template, and `timestamp` is neither an ISO 8601 string nor a JSON number, for example `13/10/2026`. | Send `timestamp` as ISO 8601, for example `2026-12-22T10:00:00.123Z`, or send `ts` in Unix milliseconds. |
 | `4.00 Bad Request`; the events show an error about `deviceName` or `assetName`, for example `Either 'deviceName' or 'assetName' should be present in the converter output!` | A custom decoder returned no `deviceName` (for example `{}`) or an empty one. | Check **In** and **Error** in the converter events. Make sure the payload has the field the decoder reads. |
-| Telemetry not saved, no error | The decoder returns `[]` or empty `telemetry`. | Make sure `telemetry` holds at least one key. |
-| Wrong timestamp | The device sends `ts` in seconds. | Convert it: `ts: data.ts * 1000`. |
+| Telemetry not saved, no error | The decoder returns `[]`, an empty `telemetry`, or (default template) an empty `telemetry.values`. | Make sure `telemetry` (or `telemetry.values`) holds at least one value. |
+| Wrong timestamp | The device sends `ts`, or a numeric `timestamp`, in seconds. | Convert it: `ts: data.ts * 1000`. In the default template, replace `timestamp = data.ts;` with `timestamp = data.ts * 1000;`. |
 
 To read debug events, open the integration or converter, click **Events**, and select an event: **In** is the received data, **Out** is the converter result, and **Error** holds the error text.
 
