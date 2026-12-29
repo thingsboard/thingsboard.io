@@ -3,7 +3,7 @@ import './scroll-lock.css';
 // Shared document scroll-lock for modal layers (dialogs, drawers, lightboxes).
 // Hides the page scrollbar while a layer is open and compensates the freed
 // scrollbar width on the document, the fixed promo banner, the fixed site
-// header, and the chat widget so none of them jump wider.
+// header, the chat widget and the cookie card so none of them jump.
 //
 // Locks are per owner; the page unlocks when the last owner releases.
 
@@ -13,14 +13,15 @@ const HTML_COMP_CLASS = 'tb-scroll-compensated';
 // Full-width fixed bars padded from the inside to absorb the freed scrollbar
 // width. The promo banner sits above the site header; both compensate the same.
 const BAR_SELECTORS = ['#promo-banner', 'header.header'];
-// Our launcher (`YourGptWidget.astro`) and, once loaded, the YourGPT window; both position by the same variable.
-const CHAT_SELECTOR = '.ygpt-chatbot, #chat-launcher';
-const CHAT_POSITION_VAR = '--yourgptChatbotPositionX';
+// Pinned to the right edge by the YourGPT window's variable: that window once loaded, our launcher
+// (`YourGptWidget.astro`) and the cookie card (`CookieConsent.astro`).
+const PINNED_SELECTOR = '.ygpt-chatbot, #chat-launcher, #cc-main .cm';
+const PINNED_POSITION_VAR = '--yourgptChatbotPositionX';
 
 const owners = new Set<string>();
 let htmlOriginalPadding = '';
-// The chat elements compensated by the active lock + their pre-lock inline offset. Drained on unlock.
-const compensatedChats: { el: HTMLElement; original: string }[] = [];
+// The pinned elements compensated by the active lock + their pre-lock inline offset. Drained on unlock.
+const compensatedPinned: { el: HTMLElement; original: string }[] = [];
 // Bars compensated by the active lock + their pre-lock inline padding, so
 // unlockScroll restores each exactly. Drained on unlock.
 const compensatedBars: { selector: string; original: string }[] = [];
@@ -84,12 +85,12 @@ export function lockScroll(owner: string): void {
 			if (bar) compensatedBars.push(bar);
 		}
 
-		// The chat pins itself with a CSS-variable offset — shift it too.
-		for (const el of document.querySelectorAll<HTMLElement>(CHAT_SELECTOR)) {
-			const original = el.style.getPropertyValue(CHAT_POSITION_VAR);
-			const cur = parseFloat(getComputedStyle(el).getPropertyValue(CHAT_POSITION_VAR)) || 0;
-			el.style.setProperty(CHAT_POSITION_VAR, `${cur + sw}px`);
-			compensatedChats.push({ el, original });
+		// The pinned ones sit by a CSS-variable offset — shift that too.
+		for (const el of document.querySelectorAll<HTMLElement>(PINNED_SELECTOR)) {
+			const original = el.style.getPropertyValue(PINNED_POSITION_VAR);
+			const cur = parseFloat(getComputedStyle(el).getPropertyValue(PINNED_POSITION_VAR)) || 0;
+			el.style.setProperty(PINNED_POSITION_VAR, `${cur + sw}px`);
+			compensatedPinned.push({ el, original });
 		}
 	}
 }
@@ -112,9 +113,9 @@ export function unlockScroll(owner: string): void {
 		restoreBar(selector, original);
 	}
 
-	for (const { el, original } of compensatedChats.splice(0)) {
-		if (original) el.style.setProperty(CHAT_POSITION_VAR, original);
-		else el.style.removeProperty(CHAT_POSITION_VAR);
+	for (const { el, original } of compensatedPinned.splice(0)) {
+		if (original) el.style.setProperty(PINNED_POSITION_VAR, original);
+		else el.style.removeProperty(PINNED_POSITION_VAR);
 	}
 
 	for (const fn of unlockWaiters.splice(0)) fn();

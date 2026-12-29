@@ -1,4 +1,4 @@
-import { externalLinkAttrs, relForTarget } from '@util/external-links';
+import { externalLinkAttrs, newTabAttrs } from '@util/external-links';
 import type { HastNode } from '@util/site-links';
 
 // IoT Hub readmes and descriptions are written by third-party creators, and the
@@ -75,9 +75,7 @@ export function rehypeIotHubLinkTargets() {
 		const visit = (node: HastNode): void => {
 			if (node.type === 'element' && node.tagName === 'a' && node.properties) {
 				const href = typeof node.properties.href === 'string' ? node.properties.href : undefined;
-				const attrs = stripTargetBlankSuffix(node)
-					? { target: '_blank', ...relForTarget('_blank') }
-					: externalLinkAttrs(href);
+				const attrs = stripTargetBlankSuffix(node) ? newTabAttrs(true) : externalLinkAttrs(href);
 				Object.assign(node.properties, attrs);
 			}
 			node.children?.forEach(visit);

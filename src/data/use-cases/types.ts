@@ -119,8 +119,7 @@ export interface UseCaseData {
 	pageTitle: string;
 	description: string;
 	pageSlug: string;
-	/** Without it the page shows the default "Contact Us" banner. */
-	cta?: UseCaseCta;
+	cta: UseCaseCta;
 	about: UseCaseAbout;
 	overview?: {
 		type: 'comparison' | 'carousel';
@@ -138,10 +137,9 @@ export interface UseCaseData {
 	benefits?: UseCaseBenefits;
 	dashboardStructure?: UseCaseDashboardStructure;
 	applications?: UseCaseApplications;
-	/** Without it the page shows the shared ThingsBoard advantages block. */
-	advantages?: UseCaseAdvantages;
+	advantages: UseCaseAdvantages;
 	/** Answers are HTML. Shown after the advantages block. */
-	faq?: FaqCategory[];
+	faq: FaqCategory[];
 	summary?: UseCaseSummary;
 	// SCADA-specific
 	scadaOverview?: {
@@ -150,8 +148,7 @@ export interface UseCaseData {
 		comparisonRows: ComparisonRow[];
 	};
 	scadaKeyFunctions?: {
-		/** Section heading; defaults to "Key functions of SCADA systems". */
-		title?: string;
+		title: string;
 		highPerformance: ScadaKeyFunction[];
 		traditional: ScadaKeyFunction[];
 	};

@@ -60,7 +60,7 @@ export const CE_PKG_VER = artifactVersion(CE_FULL_VER);
 /**
  * Community Edition release branch (X.Y format) — only for repos branched per
  * minor release: `thingsboard`, `rule-node-examples`. For k8s repos use
- * `k8sCloneCmd` from `~/util/install-commands`.
+ * `k8sCloneCmd` from `@util/install-commands`.
  */
 export const CE_BRANCH = 'release-4.3';
 

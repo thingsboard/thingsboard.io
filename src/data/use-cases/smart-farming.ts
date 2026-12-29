@@ -20,7 +20,7 @@ export const data: UseCaseData = {
 		shortText:
 			'IoT in agriculture means fewer trips to the field and fewer surprises in storage. Sensors in silos, greenhouses, and fields report temperature, humidity, soil moisture, and crop levels to ThingsBoard, which turns them into live dashboards and alarms your team can act on.',
 		longText: [
-			'The live demo shows grain storage: three silos with temperature, humidity, and crop levels, plus a night mode for late shifts. Alarm rules warn your team before grain starts to spoil, and rules can switch on aeration automatically.',
+			'The live demo shows grain storage: three silos with temperature, moisture, and crop levels, plus a night mode for late shifts. Alarm rules warn your team before grain starts to spoil, and rules can switch on aeration automatically.',
 			'The same smart farming IoT platform covers greenhouses, irrigation, livestock, and farm equipment, so you can add new sites and devices as the project grows.',
 		],
 		demoUrl:
@@ -53,15 +53,15 @@ export const data: UseCaseData = {
 	dashboardStructure: {
 		title: 'Smart farming dashboard',
 		subtitle:
-			'One dashboard for every silo and field: a map with locations, live readings, charts, and alarms, with a detailed view for each silo.',
+			'One dashboard for every silo: a map with locations, live readings, charts, and alarms, with a detailed view for each silo.',
 		panels: [
 			{
 				title: 'Overview dashboard state',
 				description:
-					'Displays a geographic map with locations, real-time stats (aeration, crop level, temperature, humidity), charts for crop level and temperature, and an alarm panel. Consolidates multiple data points for instant status tracking and efficient response.',
+					'Displays a geographic map with locations, real-time stats (aeration, crop level, temperature, moisture), charts for crop level and temperature, and an alarm panel. Consolidates multiple data points for instant status tracking and efficient response.',
 				image: '/src/assets/images/usecases/smart-farming/smart-farming-1.webp',
 				imageAlt:
-					'Farm overview dashboard with field conditions and storage status on interactive map',
+					'Silo overview dashboard with a map of three silos, their readings, temperature and crop level charts, and alarms',
 				imageTitle: 'Overview dashboard state',
 			},
 			{
@@ -76,15 +76,15 @@ export const data: UseCaseData = {
 				title: 'Silo A state',
 				description:
 					'Features local map, moisture graph, crop level chart, temperature trends, and aeration control toggle. Focused monitoring supports precise diagnostics and device-level control.',
-				image: '/src/assets/images/usecases/smart-farming/smart-farming-3.webp',
-				imageAlt: 'Silo climate control dashboard with temperature and humidity monitoring',
+				image: '/src/assets/images/usecases/smart-farming/smart-farming-5.webp',
+				imageAlt: 'Silo A dashboard with moisture, crop level, and temperature charts and an aeration switch',
 				imageTitle: 'Silo A state',
 			},
 			{
 				title: 'Silo B state',
 				description:
 					'Similar layout, highlighting real-time moisture, crop level, indoor/outdoor temperature comparison. Enables insights into environmental conditions and ventilation efficiency.',
-				image: '/src/assets/images/usecases/smart-farming/smart-farming-4.webp',
+				image: '/src/assets/images/usecases/smart-farming/smart-farming-3.webp',
 				imageAlt: 'Silo B dashboard with moisture, crop level, and indoor and outdoor temperature',
 				imageTitle: 'Silo B state',
 			},
@@ -92,8 +92,8 @@ export const data: UseCaseData = {
 				title: 'Silo C state',
 				description:
 					'Displays readings from a silo with aeration turned off, helping to assess impact on crop conditions. Supports preventive maintenance and smarter control strategies.',
-				image: '/src/assets/images/usecases/smart-farming/smart-farming-5.webp',
-				imageAlt: 'Silo C dashboard with aeration turned off and its effect on crop conditions',
+				image: '/src/assets/images/usecases/smart-farming/smart-farming-4.webp',
+				imageAlt: 'Silo C dashboard with moisture, crop level, and temperature charts, and aeration turned off',
 				imageTitle: 'Silo C state',
 			},
 		],
@@ -159,7 +159,7 @@ export const data: UseCaseData = {
 				color: 'red',
 				title: 'Grain silo monitoring',
 				description:
-					'Watch grain temperature, humidity, and crop levels in every silo on one dashboard, with a night mode for late shifts.',
+					'Watch grain temperature, moisture, and crop levels in every silo on one dashboard, with a night mode for late shifts.',
 				href: '/iot-hub/solution-templates/?useCases=Smart+Farming',
 				linkText: 'See smart farming templates',
 			},
