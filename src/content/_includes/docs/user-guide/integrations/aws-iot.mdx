@@ -146,7 +146,7 @@ Create the uplink converter, assign it to a new AWS IoT integration, and publish
 
 ### Create the Uplink Data Converter
 
-The uplink converter receives each MQTT message as a byte array plus its topic, resolves the target device, and returns its telemetry and attributes. AWS IoT Integration uses the **Generic** converter: you write the decoder in TBEL or JavaScript. For converter types and the full decoder reference, see <DocLink product={props.product} path="user-guide/integrations/uplink-data-converter/#converter-types" target="_blank">Uplink data converter</DocLink>.
+The uplink converter receives each MQTT message as a byte array plus its topic, resolves the target device, and returns its telemetry and attributes. AWS IoT Integration uses the **Generic** converter: a decoder script in TBEL or JavaScript. For converter types and the full decoder reference, see <DocLink product={props.product} path="user-guide/integrations/uplink-data-converter/#converter-types" target="_blank">Uplink data converter</DocLink>.
 
 This guide uses a thermostat that publishes its readings to `tb/aws/iot/telemetry/thermostat/Thermostat-01`:
 
@@ -164,166 +164,327 @@ This guide uses a thermostat that publishes its readings to `tb/aws/iot/telemetr
 }
 ```
 
-`ts` is the measurement time in milliseconds. Replace it with the current time, or remove it: without `ts`, ThingsBoard uses the time the message arrives.
+`ts` is the measurement time in milliseconds. Replace it with the current time, or remove it: without `ts` or `timestamp`, the decoder uses the current time.
 
 Devices publish their data under `tb/aws/iot/telemetry/` and receive commands under `tb/aws/iot/commands/`. Keep the two namespaces separate: the integration subscribes only to the data topics, so it does not receive its own downlink messages back as uplinks.
 
-The topic structure `tb/aws/iot/telemetry/{deviceType}/{deviceName}` is a convention of this guide, not an AWS IoT requirement. If your devices publish to other topics, adapt the decoder and the topic filter. The decoder has no fallback values: a message whose topic has no device type or device name is rejected, and no device is created.
+The topic structure `tb/aws/iot/telemetry/{deviceType}/{deviceName}` is a convention of this guide, not an AWS IoT requirement; for other topics, see **To adapt** in step 5.
 
 <Steps>
 1. Go to **Integrations &#8702; Data converters** and click **+ Add data converter &#8702; Create new converter**.
 2. **Converter type** — keep **Uplink**.
 3. **Integration type** — select **AWS IoT**.
 4. **Name** — enter a name, for example `AWS IoT Uplink Converter`.
-5. **Main decoding configuration** — the editor opens with the default AWS IoT template, which already takes the device name and type from the topic. Replace it with the decoder below. The decoder takes the device name and type from the last two topic segments (`.../{deviceType}/{deviceName}`), stores `fwVersion` and the `location` coordinates as attributes and `temperature`, `humidity`, and `battery` as telemetry, and uses the device timestamp `ts` if the payload has one. If the topic is missing or its last two segments are empty, the decoder stops with an error. The editor opens in TBEL; use the **TBEL / JS** toggle to switch to JavaScript.
+5. **Main decoding configuration** — the editor is pre-filled with the default AWS IoT decoder, shown below. Keep it. The editor opens in TBEL; use the **TBEL / JS** toggle to switch to JavaScript. The decoder:
+   - takes `deviceName` and `deviceType` from the payload or, if they are missing, from the topic `tb/aws/iot/telemetry/{deviceType}/{deviceName}`; without a device type, it uses `default`;
+   - stores `fwVersion` as an attribute, and every other field except `deviceName`, `deviceType`, `ts`, and `timestamp` as telemetry; nested objects become dotted keys, such as `location.latitude`;
+   - takes the time from `ts` (Unix milliseconds), or else from `timestamp` (ISO 8601 or Unix milliseconds), or else uses the current time. Give an ISO 8601 time a time zone offset, such as `Z` or `+02:00`: TBEL and JavaScript read a time without one differently;
+   - stops with an error, and no device is created, if neither the payload nor the topic gives a device name, or if `timestamp` can't be parsed.
+
    <Aside type="tip" title="TBEL">
      Use <DocLink product={props.product} path="user-guide/tbel" target="_blank">TBEL</DocLink> for converter scripts — it runs much faster than JavaScript inside ThingsBoard.
    </Aside>
    <Tabs>
      <TabItem label="TBEL (Recommended)">
        ```js maxLines=15 collapsible
+       // Decode an uplink message from a buffer
+       // payload - array of bytes
+       // metadata - key/value object
+
        /** Decoder **/
 
-       // ThingsBoard passes the MQTT topic of each AWS IoT message in metadata.topic.
-       // This example uses the last two topic segments to identify the device:
-       //
-       //   tb/aws/iot/telemetry/thermostat/Thermostat-01
-       //                        ^^^^^^^^^^ ^^^^^^^^^^^^^
-       //                        type       name
-
-       // Get the MQTT topic and reject messages if it is missing or empty.
-       var topic = metadata.topic;
-       if (topic == null || topic.trim().isEmpty()) {
-           raiseError("MQTT topic is missing or empty");
-       }
-
-       // Split the topic into segments, preserving empty trailing segments.
-       var topicParts = topic.split("/", -1);
-       var n = topicParts.length;
-
-       // Reject topics without valid device type and device name segments.
-       if (n < 2 || topicParts[n - 1].trim().isEmpty() || topicParts[n - 2].trim().isEmpty()) {
-           raiseError("MQTT topic must contain device type and device name: " + topic);
-       }
-
-       // Extract the device name and type from the last two topic segments, without surrounding spaces.
-       var deviceName = topicParts[n - 1].trim();
-       var deviceType = topicParts[n - 2].trim();
-
-       // Decode the incoming payload to a JSON object.
+       // decode payload to JSON
        var data = decodeToJson(payload);
 
-       // Use the device timestamp if provided; otherwise, use the current server time.
-       var ts = data.ts != null ? data.ts : Date.now();
+       // --- AWS IoT topic configuration ---
 
-       // Map device properties to ThingsBoard attributes.
-       var attributes = {
-           fwVersion: data.fwVersion
-       };
+       // ThingsBoard passes the MQTT topic of each AWS IoT message in metadata.topic.
+       // Supported topic format:
+       // {prefix}/{deviceType}/{deviceName}, e.g. tb/aws/iot/telemetry/thermostat/Thermostat-01
+       //
+       // Adjust these prefixes to match your topic layout.
+       // A prefix can have any number of topic levels, e.g. "factory/line1/data".
+       var topicPrefixes = ["tb/aws/iot/telemetry"];
 
-       // Add location attributes if available.
-       if (data.location != null) {
-           attributes.latitude = data.location.latitude;
-           attributes.longitude = data.location.longitude;
+       // --- Device name and type ---
+
+       var topic = metadata != null && metadata['topic'] != null ? metadata['topic'].toString() : null;
+
+       // Read the device type and name from a topic in the supported format.
+       var topicDeviceType = null;
+       var topicDeviceName = null;
+       for (var p = 0; p < topicPrefixes.size(); p++) {
+           var prefix = topicPrefixes[p] + "/";
+           if (topicDeviceName == null && topic != null && topic.startsWith(prefix)) {
+               var levels = topic.substring(prefix.length()).split('/', -1);
+               if (levels.length == 2 && levels[0] != '' && levels[1] != '') {
+                   topicDeviceType = levels[0];
+                   topicDeviceName = levels[1];
+               }
+           }
        }
 
-       // Map device measurements to ThingsBoard telemetry.
-       var telemetry = {
-           temperature: data.temperature,
-           humidity: data.humidity,
-           battery: data.battery
+       // Prefer device information from the payload.
+       // Otherwise, extract it from the topic.
+       // If neither provides deviceType, it falls back to 'default'.
+       var deviceName = data.deviceName != null &&
+           data.deviceName.toString().trim() != ''
+           ? data.deviceName
+           : topicDeviceName;
+
+       var deviceType = data.deviceType != null &&
+           data.deviceType.toString().trim() != ''
+           ? data.deviceType
+           : (topicDeviceType != null ? topicDeviceType : 'default');
+
+       // Reject messages without a valid device name.
+       if (deviceName == null || deviceName.toString().trim() == '') {
+           raiseError("Device name is missing. Add deviceName to the payload, or publish to {prefix}/{deviceType}/{deviceName} with a prefix from topicPrefixes, e.g. tb/aws/iot/telemetry/thermostat/Thermostat-01. Topic: " + topic);
+       }
+
+       // var customerName = data.customer; // e.g. "Customer C"
+       // var groupName = data.building; // e.g. "Building 1"
+
+       // use assetName and assetType instead of deviceName and deviceType
+       // to automatically create assets instead of devices.
+       // var assetName = 'Asset A';
+       // var assetType = 'building';
+
+       // --- Timestamp parsing ---
+       // ts - Unix time in milliseconds (seconds are not converted).
+       // timestamp - ISO 8601 string, used only when ts is missing.
+       // If neither is provided, the current time is used.
+       var timestamp = -1;
+       if (data.ts != null) {
+           timestamp = data.ts;
+       } else if (data.timestamp instanceof Number) {
+           // Unix milliseconds
+           timestamp = data.timestamp.longValue();
+       } else if (data.timestamp != null) {
+           var timestampText = data.timestamp.toString();
+           if (timestampText.matches("[A-Za-z]{3}, .*")) {
+               // RFC 1123, for example "Tue, 13 Oct 2026 12:00:00 GMT"
+               timestampText = new Date(timestampText).toISOString();
+           }
+           // JavaScript reads only milliseconds: keep exactly 3 fraction digits.
+           var iso = timestampText.replaceFirst("\\.(\\d+)", ".$100").replaceFirst("\\.(\\d{3})\\d*", ".$1");
+           // A short offset such as "+02" becomes "+02:00".
+           if (iso.matches(".*T.*[+-]\\d{2}")) {
+               iso = iso + ":00";
+           }
+           timestamp = Date.parse(iso);
+           if (timestamp == -1) {
+               raiseError("Cannot parse timestamp '" + data.timestamp + "'. Send it as ISO 8601, for example 2026-12-22T10:00:00.123Z, or send ts in Unix milliseconds.");
+           }
+       }
+       if (timestamp == -1) {
+           timestamp = Date.now();
+       }
+
+       // --- Telemetry and attributes ---
+       var telemetry = {};
+
+       // Keys from the payload that should be stored as attributes instead of telemetry
+       var attributeKeyList = ["fwVersion"];
+
+       // Add the payload keys that match the attribute key list to attributes
+       var attributes = {};
+       for (var i = 0; i < attributeKeyList.size(); i++) {
+           var attributeKey = attributeKeyList[i];
+           if (data[attributeKey] != null) {
+               attributes[attributeKey] = data[attributeKey];
+           }
+       }
+
+       // Keys to exclude from telemetry (device info, attributes and non-telemetry fields)
+       var excludeFromTelemetryList = ["deviceName", "deviceType", "ts", "timestamp"];
+       excludeFromTelemetryList.addAll(attributeKeyList);
+
+       // Parse all remaining JSON fields as telemetry
+       telemetry.putAll(toFlatMap(data, excludeFromTelemetryList, true));
+
+       // Result object with device attributes/telemetry data
+       var result = {
+          deviceName: deviceName,
+          deviceType: deviceType,
+       // customerName: customerName,
+       // groupName: groupName,
+       // assetName: assetName,
+       // assetType: assetType,
        };
 
-       // Return the converted uplink message.
-       return {
-           deviceName: deviceName,
-           deviceType: deviceType,
-           attributes: attributes,
-           telemetry: {
-               ts: ts,
-               values: telemetry
-           }
-       };
+       // Add attributes to the result only if at least one matching key was found
+       if (attributes.size() > 0) {
+          result.put("attributes", attributes);
+       }
+
+       result.put("telemetry", {
+          ts: timestamp,
+          values: telemetry
+       });
+
+       /** Helper functions 'decodeToString', 'decodeToJson' and 'toFlatMap' are already built-in **/
+
+       return result;
        ```
      </TabItem>
      <TabItem label="JavaScript">
        ```js maxLines=15 collapsible
+       // Decode an uplink message from a buffer
+       // payload - array of bytes
+       // metadata - key/value object
+
        /** Decoder **/
 
-       // ThingsBoard passes the MQTT topic of each AWS IoT message in metadata.topic.
-       // This example uses the last two topic segments to identify the device:
-       //
-       //   tb/aws/iot/telemetry/thermostat/Thermostat-01
-       //                        ^^^^^^^^^^ ^^^^^^^^^^^^^
-       //                        type       name
-
-       // Get the MQTT topic and reject messages if it is missing or empty.
-       var topic = metadata.topic;
-       if (typeof topic !== "string" || !topic.trim()) {
-           throw new Error("MQTT topic is missing or empty");
-       }
-
-       // Split the topic into segments; empty segments are kept.
-       var topicParts = topic.split("/");
-       var n = topicParts.length;
-
-       // Reject topics without valid device type and device name segments.
-       if (n < 2 || !topicParts[n - 1].trim() || !topicParts[n - 2].trim()) {
-           throw new Error("MQTT topic must contain device type and device name: " + topic);
-       }
-
-       // Extract the device name and type from the last two topic segments, without surrounding spaces.
-       var deviceName = topicParts[n - 1].trim();
-       var deviceType = topicParts[n - 2].trim();
-
-       // Decode the incoming payload to a JSON object.
+       // decode payload to JSON
        var data = decodeToJson(payload);
 
-       // Use the device timestamp if provided; otherwise, use the current server time.
-       var ts = data.ts != null ? data.ts : Date.now();
+       // --- AWS IoT topic configuration ---
 
-       // Map device properties to ThingsBoard attributes.
-       var attributes = {
-           fwVersion: data.fwVersion
-       };
+       // ThingsBoard passes the MQTT topic of each AWS IoT message in metadata.topic.
+       // Supported topic format:
+       // {prefix}/{deviceType}/{deviceName}, e.g. tb/aws/iot/telemetry/thermostat/Thermostat-01
+       //
+       // Adjust these prefixes to match your topic layout.
+       // A prefix can have any number of topic levels, e.g. "factory/line1/data".
+       var topicPrefixes = ["tb/aws/iot/telemetry"];
 
-       // Add location attributes if available.
-       if (data.location != null) {
-           attributes.latitude = data.location.latitude;
-           attributes.longitude = data.location.longitude;
+       // --- Device name and type ---
+
+       var topic = metadata != null && metadata['topic'] != null ? String(metadata['topic']) : null;
+
+       // Read the device type and name from a topic in the supported format.
+       var topicDeviceType = null;
+       var topicDeviceName = null;
+       for (var p = 0; p < topicPrefixes.length; p++) {
+           var prefix = topicPrefixes[p] + '/';
+           if (topicDeviceName == null && topic != null && topic.indexOf(prefix) === 0) {
+               var levels = topic.substring(prefix.length).split('/');
+               if (levels.length === 2 && levels[0] !== '' && levels[1] !== '') {
+                   topicDeviceType = levels[0];
+                   topicDeviceName = levels[1];
+               }
+           }
        }
 
-       // Map device measurements to ThingsBoard telemetry.
-       var telemetry = {
-           temperature: data.temperature,
-           humidity: data.humidity,
-           battery: data.battery
+       // Prefer device information from the payload.
+       // Otherwise, extract it from the topic.
+       // If neither provides deviceType, it falls back to 'default'.
+       var deviceName = data.deviceName != null &&
+           String(data.deviceName).trim() !== ''
+           ? data.deviceName
+           : topicDeviceName;
+
+       var deviceType = data.deviceType != null &&
+           String(data.deviceType).trim() !== ''
+           ? data.deviceType
+           : (topicDeviceType != null ? topicDeviceType : 'default');
+
+       // Reject messages without a valid device name.
+       if (deviceName == null || String(deviceName).trim() === '') {
+           throw new Error("Device name is missing. Add deviceName to the payload, or publish to {prefix}/{deviceType}/{deviceName} with a prefix from topicPrefixes, e.g. tb/aws/iot/telemetry/thermostat/Thermostat-01. Topic: " + topic);
+       }
+
+       // var customerName = data.customer; // e.g. "Customer C"
+       // var groupName = data.building; // e.g. "Building 1"
+
+       // use assetName and assetType instead of deviceName and deviceType
+       // to automatically create assets instead of devices.
+       // var assetName = 'Asset A';
+       // var assetType = 'building';
+
+       // --- Timestamp parsing ---
+       // ts - Unix time in milliseconds (seconds are not converted).
+       // timestamp - ISO 8601 string, used only when ts is missing.
+       // If neither is provided, the current time is used.
+       var timestamp = -1;
+       if (data.ts != null) {
+           timestamp = data.ts;
+       } else if (typeof data.timestamp === 'number') {
+           // Unix milliseconds
+           timestamp = new Date(data.timestamp).getTime();
+       } else if (data.timestamp != null) {
+           // JavaScript reads only milliseconds: keep exactly 3 fraction digits.
+           var iso = String(data.timestamp).replace(/\.(\d+)/, function (m, f) { return '.' + (f + '00').substring(0, 3); });
+           // A short offset such as "+02" becomes "+02:00".
+           if (/T.*[+-]\d{2}$/.test(iso)) {
+               iso = iso + ':00';
+           }
+           timestamp = new Date(iso).getTime();
+           if (isNaN(timestamp)) {
+               throw new Error("Cannot parse timestamp '" + data.timestamp + "'. Send it as ISO 8601, for example 2026-12-22T10:00:00.123Z, or send ts in Unix milliseconds.");
+           }
+       }
+       if (timestamp == -1) {
+           timestamp = Date.now();
+       }
+
+       // --- Telemetry and attributes ---
+       var telemetry = {};
+
+       // Keys from the payload that should be stored as attributes instead of telemetry
+       var attributeKeyList = ["fwVersion"];
+
+       // Add the payload keys that match the attribute key list to attributes
+       var attributes = {};
+       for (var i = 0; i < attributeKeyList.length; i++) {
+           var attributeKey = attributeKeyList[i];
+           if (data[attributeKey] != null) {
+               attributes[attributeKey] = data[attributeKey];
+           }
+       }
+
+       // Keys to exclude from telemetry (device info, attributes and non-telemetry fields)
+       var excludeFromTelemetryList = ["deviceName", "deviceType", "ts", "timestamp"].concat(attributeKeyList);
+
+       // Parse all remaining JSON fields as telemetry
+       toFlatMap(data, telemetry, excludeFromTelemetryList);
+
+       // Result object with device attributes/telemetry data
+       var result = {
+          deviceName: deviceName,
+          deviceType: deviceType,
+       // customerName: customerName,
+       // groupName: groupName,
+       // assetName: assetName,
+       // assetType: assetType,
        };
 
-       // Build the converted uplink message.
-       var result = {
-           deviceName: deviceName,
-           deviceType: deviceType,
-           attributes: attributes,
-           telemetry: {
-               ts: ts,
-               values: telemetry
-           }
+       // Add attributes to the result only if at least one matching key was found
+       if (Object.keys(attributes).length > 0) {
+          result.attributes = attributes;
+       }
+
+       result.telemetry = {
+          ts: timestamp,
+          values: telemetry
        };
 
        /** Helper functions **/
 
-       // Convert the byte array to a string.
        function decodeToString(payload) {
-           return String.fromCharCode.apply(String, payload);
+          return String.fromCharCode.apply(String, payload);
        }
 
-       // Convert the byte array to a JSON object.
        function decodeToJson(payload) {
-           return JSON.parse(decodeToString(payload));
+          var str = decodeToString(payload);
+          return JSON.parse(str);
        }
 
-       // Return the converted uplink message.
+       function toFlatMap(obj, result, excludeList, prefix) {
+           prefix = prefix || '';
+           for (var key in obj) {
+               if (excludeList.indexOf(key) !== -1) continue;
+               var value = obj[key];
+               var fullKey = prefix ? prefix + '.' + key : key;
+               if (typeof value === 'object' && value !== null && !Array.isArray(value)) {
+                   toFlatMap(value, result, excludeList, fullKey);
+               } else {
+                   result[fullKey] = value;
+               }
+           }
+       }
+
        return result;
        ```
      </TabItem>
@@ -331,11 +492,11 @@ The topic structure `tb/aws/iot/telemetry/{deviceType}/{deviceName}` is a conven
 
    **To adapt:**
 
-   - **Other topic structure** — change the indexes in `topicParts[n - 1]` and `topicParts[n - 2]`, and change the topic filter to match. With the filter `tb/aws/iot/telemetry/+/+`, only topics with exactly two levels after `tb/aws/iot/telemetry/` reach the decoder. With `tb/aws/iot/telemetry/#`, a topic such as `tb/aws/iot/telemetry/Thermostat-01` would also reach it, and the decoder would take `telemetry` as the device type.
-   - **Device name in the payload** — use a payload field instead, for example `data.deviceId`.
-   - **Other telemetry** — add keys to `telemetry`, for example `pressure: data.pressure`.
-   - **Other device properties** — add them to `attributes`, for example `serialNumber: data.serialNumber`.
-   - **Update-only keys** — in **Advanced decoding parameters**, the **Update only keys list** of a new AWS IoT converter already contains `fwVersion`, `latitude`, and `longitude`: these keys are stored only when their value changes. Add other keys that rarely change, or remove keys that you want to store with every message.
+   - **Other topic prefix** — add your prefix to `topicPrefixes` at the top of the decoder, and add the topic filter `{prefix}/+/+` in the integration's **Topic filters**. A prefix can have up to six levels, because AWS IoT Core allows at most seven slashes in a topic. The decoder reads `{prefix}/{deviceType}/{deviceName}`. For another layout, such as `{prefix}/{deviceName}`, add a filter that matches it, such as `{prefix}/+`, and send `deviceName` in the payload or change the topic parsing in the decoder. Don't use a prefix that also matches the command topics, such as `tb/aws/iot`.
+   - **Other device properties** — add a key to `attributeKeyList` to store it as an attribute, for example `"serialNumber"`. Every other field already goes to telemetry.
+   - **Update-only keys** — to store a key only when its value changes, add it to the **Update only keys list** in **Advanced decoding parameters**; see <DocLink product={props.product} path="user-guide/integrations/uplink-data-converter/#update-only-keys-list" target="_blank">Update only keys list</DocLink>.
+
+   For anything more, see <DocLink product={props.product} path="user-guide/integrations/uplink-data-converter" target="_blank">Uplink data converter</DocLink>.
 6. Click **Test decoder function** and check the result (see **[Test the Decoder](#test-the-decoder)**).
 7. Click **Add**.
 </Steps>
@@ -355,11 +516,7 @@ For field renaming, nested values, and non-JSON payloads, see <DocLink product={
 
 <h4 id="test-the-decoder">Test the Decoder</h4>
 
-Click **Test decoder function** below the editor. Set **Payload content type** to **JSON** and paste the sample payload. The **Metadata** already has a `topic` row with a sample AWS IoT topic; set it to the topic of your device:
-
-| Key | Value |
-|-----|-------|
-| `topic` | `tb/aws/iot/telemetry/thermostat/Thermostat-01` |
+Click **Test decoder function** below the editor. The dialog opens with **Payload content type** set to **JSON**, the sample payload, and **Metadata** with `integrationName` set to `AWS IoT integration`, `includeGatewayInfo` set to `false`, and `topic` set to `tb/aws/iot/telemetry/thermostat/Thermostat-01`.
 
 Click **Test**. The **Output** panel shows:
 
@@ -368,22 +525,22 @@ Click **Test**. The **Output** panel shows:
   "deviceName": "Thermostat-01",
   "deviceType": "thermostat",
   "attributes": {
-    "fwVersion": "1.4.2",
-    "latitude": 37.7749,
-    "longitude": -122.4194
+    "fwVersion": "1.4.2"
   },
   "telemetry": {
     "ts": 1791901200000,
     "values": {
       "temperature": 25.3,
       "humidity": 62.8,
-      "battery": 78.5
+      "battery": 78.5,
+      "location.latitude": 37.7749,
+      "location.longitude": -122.4194
     }
   }
 }
 ```
 
-`ts` comes from the payload; without it, `ts` is the time of the test. The decoder needs the `topic` row: real messages always carry the topic. If you delete the row, the test fails with `MQTT topic is missing or empty`; with a topic such as `thermostat` or `tb/aws/iot/telemetry/thermostat/`, it fails with `MQTT topic must contain device type and device name`.
+`ts` comes from the payload; without it, `ts` is the time of the test. To see how the decoder handles another topic, change `topic` to `tb/aws/iot/telemetry/Thermostat-01` and click **Test** again. The decoder fails with `Device name is missing. Add deviceName to the payload, or publish to {prefix}/{deviceType}/{deviceName} with a prefix from topicPrefixes, e.g. tb/aws/iot/telemetry/thermostat/Thermostat-01. Topic: tb/aws/iot/telemetry/Thermostat-01`. Add `"deviceName": "Thermostat-01"` to the payload, and the test passes with the device type `default`.
 
 ### Create the Integration
 
@@ -447,7 +604,7 @@ The certificate must be **Active** and have the policy attached. See <a href="ht
 
 #### Topic Filters
 
-The integration subscribes to all topic filters when it connects. Subscribe to a dedicated namespace rather than `#`, so the integration receives only ThingsBoard traffic. Do not include the downlink topics in the filters: with `tb/aws/iot/#`, the integration would also receive its own commands from `tb/aws/iot/commands/...` and process them as uplinks.
+The integration subscribes to all topic filters when it connects. Subscribe to a dedicated namespace rather than `#`, so the integration receives only ThingsBoard traffic. Do not include the downlink topics in the filters: with `tb/aws/iot/#`, the integration would also receive its own commands from `tb/aws/iot/commands/...` and pass them to the decoder as uplinks. The commands of this guide have no `deviceName` field, and their topic does not start with a prefix from `topicPrefixes`, so the decoder rejects them with `Device name is missing`.
 
 ThingsBoard checks the filters when you save the integration: `#` must be the last level, and `+` must take a whole level.
 
@@ -475,7 +632,7 @@ Publish a message to AWS IoT Core, then confirm that ThingsBoard decoded it and 
 
 ### Send a Test Uplink
 
-Publish the sample payload to `tb/aws/iot/telemetry/thermostat/Thermostat-01` with the AWS IoT **MQTT test client** or the AWS CLI. `ts` is the measurement time in milliseconds. Replace it with the current time, or remove it: without `ts`, ThingsBoard uses the time the message arrives.
+Publish the sample payload to `tb/aws/iot/telemetry/thermostat/Thermostat-01` with the AWS IoT **MQTT test client** or the AWS CLI. Replace `ts` with the current time, or remove it.
 
 <Tabs>
 <TabItem label="MQTT test client">
@@ -511,11 +668,11 @@ aws iot-data publish \
 
 - **Integration events** — go to **Integrations &#8702; Integrations**, open the integration, and click the **Events** tab. The uplink appears with status **OK**. Click <code>&#8901;&#8901;&#8901;</code> in the **Message** column to see the topic and payload.
 - **Converter events** — open `AWS IoT Uplink Converter` in **Integrations &#8702; Data converters** and click the **Events** tab. **In** shows the received payload, **Out** shows the decoded result, and **Metadata** shows the topic and integration name.
-- **Device** — go to **Devices & assets &#8702; Devices**. The integration has created **Thermostat-01** with type **thermostat**. Open it and confirm `temperature`, `humidity`, and `battery` on the **Latest telemetry** tab, and `fwVersion`, `latitude`, and `longitude` on the **Attributes** tab, in the **Client attributes** scope.
+- **Device** — go to **Devices & assets &#8702; Devices**. The integration has created **Thermostat-01** with type **thermostat**. Open it and confirm `temperature`, `humidity`, `battery`, `location.latitude`, and `location.longitude` on the **Latest telemetry** tab, and `fwVersion` on the **Attributes** tab, in the **Client attributes** scope.
 
 ## Configure Downlink
 
-ThingsBoard publishes downlinks to AWS IoT Core when the Rule Engine routes a message to the integration — for example, after a shared attribute update. Downlinks are always published with QoS 1. The topic comes from the **Downlink topic pattern**: with the default `${topic}`, it is the `topic` value in the downlink converter's output `metadata`. If a placeholder of the pattern has no value in the output `metadata`, or the topic contains `+` or `#`, the downlink is not published and the integration **Events** tab shows a `Downlink` event with status **ERROR**.
+ThingsBoard publishes downlinks to AWS IoT Core when the Rule Engine routes a message to the integration — for example, after a shared attribute update. Downlinks are always published with QoS 1. The topic comes from the **Downlink topic pattern**: with the default `${topic}`, it is the `topic` value in the downlink converter's output `metadata`. If a placeholder of the pattern has no value in the output `metadata`, the integration publishes to the topic with the placeholder text left in it, for example `${topic}`, and the device does not receive the message. If the topic then starts with `$`, as `${topic}` does, AWS IoT Core can also close the connection: topics that start with `$` are reserved. The default encoder sets `topic` in every downlink it sends.
 
 The downlink converter turns a <DocLink product={props.product} path="user-guide/rule-engine" target="_blank">Rule Engine</DocLink> message into an MQTT payload. For the full encoder reference, see <DocLink product={props.product} path="user-guide/integrations/downlink-data-converter" target="_blank">Downlink data converter</DocLink>.
 
@@ -535,24 +692,44 @@ For RPC commands, `msg.method` and `msg.params` are available. `msg.params` is a
 3. Enter a name, for example `AWS IoT Downlink Converter`.
 4. **Main encoding configuration** — the editor opens with the default AWS IoT encoder, which is the encoder below. Keep it, or write your own. The editor opens in TBEL; use the **TBEL / JS** toggle to switch to JavaScript.
 5. To record downlink events, click the debug icon next to the name, select **All messages**, and click **Apply**.
-6. Click **Add**, then **Apply changes**.
+6. Click **Test encoder function** and check the result (see **[Test the Encoder](#test-the-encoder)**).
+7. Click **Add**, then **Apply changes**.
 </Steps>
 
-Encoder used in this guide:
+The encoder below is an example that sends shared attribute changes. The **integration downlink** node passes any message you connect to it; see <DocLink product={props.product} path="user-guide/integrations/downlink-data-converter" target="_blank">Downlink data converter</DocLink>.
 
 <Tabs>
 <TabItem label="TBEL (Recommended)">
 
 ```js
 /** Encoder **/
-// Publish the ThingsBoard message as JSON to the device command topic.
+
+// The integration downlink node passes every message you connect to it in the rule chain.
+// This template is an example: it sends shared attribute changes to the device.
+// To send other messages (RPC, telemetry, your own), connect them to the node and change this script.
+// Do not send server or client attributes, or attributes the device reported itself.
+if (msgType == "POST_ATTRIBUTES_REQUEST"
+        || metadata.scope == "SERVER_SCOPE" || metadata.scope == "CLIENT_SCOPE") {
+    return [];
+}
+
+// Publish the ThingsBoard message as JSON to the device command topic:
+// tb/aws/iot/commands/{deviceName}
+// The device name comes from an Originator fields node in the rule chain: map Name to deviceName (target: Metadata).
 // metadata.topic is read by the integration when Downlink topic pattern is ${topic}.
 
-// Get the device name without surrounding spaces and reject the message if it is missing or empty.
-// The rule chain adds deviceName to the metadata, for example with an originator fields node.
-var deviceName = metadata.deviceName != null ? metadata.deviceName.trim() : null;
-if (deviceName == null || deviceName.isEmpty()) {
-    raiseError("Message metadata has no deviceName");
+// Use the device name exactly as stored, so the topic matches the device.
+// Reject the message if it is missing or blank.
+var deviceName = metadata.deviceName;
+if (deviceName == null || deviceName.trim().isEmpty()) {
+    raiseError("Message metadata has no deviceName. Add an Originator fields node before the integration downlink node and map Name to deviceName.");
+}
+
+// Reject names with characters that MQTT does not allow in a topic level ('/', '+', '#', null character):
+// such a topic would be invalid and the command would not be delivered.
+if (deviceName.indexOf('/') >= 0 || deviceName.indexOf('+') >= 0 || deviceName.indexOf('#') >= 0 || deviceName.indexOf('\u0000') >= 0) {
+    raiseError("Invalid AWS IoT downlink topic: deviceName '" + deviceName +
+            "' must not contain '/', '+', '#' or the null character. Rename the device.");
 }
 
 var result = {
@@ -576,14 +753,33 @@ return result;
 
 ```js
 /** Encoder **/
-// Publish the ThingsBoard message as JSON to the device command topic.
+
+// The integration downlink node passes every message you connect to it in the rule chain.
+// This template is an example: it sends shared attribute changes to the device.
+// To send other messages (RPC, telemetry, your own), connect them to the node and change this script.
+// Do not send server or client attributes, or attributes the device reported itself.
+if (msgType === "POST_ATTRIBUTES_REQUEST"
+        || metadata.scope === "SERVER_SCOPE" || metadata.scope === "CLIENT_SCOPE") {
+    return [];
+}
+
+// Publish the ThingsBoard message as JSON to the device command topic:
+// tb/aws/iot/commands/{deviceName}
+// The device name comes from an Originator fields node in the rule chain: map Name to deviceName (target: Metadata).
 // metadata.topic is read by the integration when Downlink topic pattern is ${topic}.
 
-// Get the device name without surrounding spaces and reject the message if it is missing or empty.
-// The rule chain adds deviceName to the metadata, for example with an originator fields node.
-var deviceName = typeof metadata.deviceName === "string" ? metadata.deviceName.trim() : "";
-if (!deviceName) {
-    throw new Error("Message metadata has no deviceName");
+// Use the device name exactly as stored, so the topic matches the device.
+// Reject the message if it is missing or blank.
+var deviceName = typeof metadata.deviceName === "string" ? metadata.deviceName : "";
+if (!deviceName.trim()) {
+    throw new Error("Message metadata has no deviceName. Add an Originator fields node before the integration downlink node and map Name to deviceName.");
+}
+
+// Reject names with characters that MQTT does not allow in a topic level ('/', '+', '#', null character):
+// such a topic would be invalid and the command would not be delivered.
+if (deviceName.indexOf('/') >= 0 || deviceName.indexOf('+') >= 0 || deviceName.indexOf('#') >= 0 || deviceName.indexOf('\u0000') >= 0) {
+    throw new Error("Invalid AWS IoT downlink topic: deviceName '" + deviceName +
+            "' must not contain '/', '+', '#' or the null character. Rename the device.");
 }
 
 var result = {
@@ -610,7 +806,29 @@ return result;
 - **Other payload** — build the object the device expects instead of `msg`, for example `{ "interval": msg.temperatureUploadFrequency }`.
 - **Non-JSON payload** — set `contentType` to `TEXT` for a plain string, or `BINARY` with a Base64-encoded string.
 - **Other message types** — branch on `msgType` to handle other <DocLink product={props.product} path="reference/rule-engine/message-types" target="_blank">Rule Engine message types</DocLink>.
-- **Device name check** — the encoder stops with the error `Message metadata has no deviceName` if the message has no `deviceName` in its metadata, so a command is never published to `tb/aws/iot/commands/null`. The rule chain adds `deviceName` with an **originator fields** node; see **[Configure the Root Rule Chain](#configure-the-root-rule-chain)**.
+- **Device name check** — the encoder stops with an error, and nothing is published, in two cases:
+  - the message has no `deviceName` in its metadata, or it is blank: `Message metadata has no deviceName. Add an Originator fields node before the integration downlink node and map Name to deviceName.`;
+  - the name contains `/`, `+`, `#`, or the null character, which MQTT does not allow in a topic level: `Invalid AWS IoT downlink topic: ... Rename the device.`
+
+  The rule chain adds `deviceName` with an **Originator fields** node; see **[Configure the Root Rule Chain](#configure-the-root-rule-chain)**.
+
+<h4 id="test-the-encoder">Test the Encoder</h4>
+
+Click **Test encoder function** below the editor. The dialog opens with **Message type** `ATTRIBUTES_UPDATED`, a sample message, and **Metadata** with `deviceName` set to `Thermostat-01` and `scope` set to `SHARED_SCOPE`. Click **Test**. The **Output** panel shows:
+
+```json
+{
+  "contentType": "JSON",
+  "data": "{\"temperatureUploadFrequency\":60,\"humidityUploadFrequency\":30}",
+  "metadata": {
+    "topic": "tb/aws/iot/commands/Thermostat-01"
+  }
+}
+```
+
+To see how the encoder skips server attributes, change `scope` to `SERVER_SCOPE` and click **Test** again. The **Output** panel shows `[]`: nothing is sent to the device.
+
+If the converter already has debug events, the dialog opens with the latest one instead.
 
 ### Configure the Root Rule Chain
 
@@ -618,21 +836,23 @@ The encoder builds the topic from `deviceName`, so the rule chain first adds the
 
 <Steps>
 1. Go to **Data processing &#8702; Rule chains** and open the **Root Rule Chain**.
-2. From the **Enrichment** section, drag an **originator fields** node onto the canvas.
+2. From the **Enrichment** section, drag an **Originator fields** node onto the canvas.
 3. Enter a **Name** (for example, `Retrieve device name`) and map the source fields:
    - **Name &#8702; deviceName**
    - **Add mapped originator fields to &#8702; Metadata**
    - Click **Add**.
-4. Connect the **message type switch** node to the **originator fields** node with the **Attributes Updated** relation.
+4. Connect the **message type switch** node to the **Originator fields** node with the **Attributes Updated** relation.
 5. From the **Action** section, drag an **integration downlink** node onto the canvas.
 6. Enter a **Name** (for example, `Downlink to AWS IoT integration`), select your AWS IoT integration, and click **Add**.
-7. Connect the **originator fields** node to the **integration downlink** node with the **Success** relation.
+7. Connect the **Originator fields** node to the **integration downlink** node with the **Success** relation.
 8. Click **Apply changes**.
 </Steps>
 
+In this example, the device gets its shared attributes when they change. To send other messages, also connect the **message type switch** node to the **Originator fields** node with other relations, for example **RPC Request to Device**. The default encoder sends the RPC message body as JSON: `method`, `params`, and `additionalInfo`. The request ID is in the metadata as `requestUUID` and is not sent; change the encoder if the device needs it or expects another format.
+
 ### Test Downlink
 
-Subscribe to the command topic, then update a shared attribute to trigger a downlink.
+Subscribe to the command topic, then update a shared attribute to trigger a downlink. Turn on **Debug** with **All messages** for the integration and the downlink converter again if their debug time has expired.
 
 <Steps>
 1. In the AWS IoT console, go to **Test &#8702; MQTT test client**, open the **Subscribe to a topic** tab, enter `tb/aws/iot/commands/#` in **Topic filter**, and click **Subscribe**. The note *You cannot publish messages to a wildcard topic* only means that you cannot publish to this filter from the same panel; receiving works.
@@ -653,7 +873,8 @@ Subscribe to the command topic, then update a shared attribute to trigger a down
     { src: '/src/assets/images/user-guide/integrations/aws-iot/aws-iot-downlink-verified-3.png', alt: 'AWS MQTT test client — subscription showing a received downlink payload', caption: 'The downlink payload arrives in the AWS MQTT test client' },
   ]} />
 
-- **ThingsBoard, converter events** — go to **Integrations &#8702; Data converters**, open the downlink converter, and select the **Events** tab. **In** shows the Rule Engine message, **Out** shows the encoded payload, and **Metadata** shows the topic and integration name.
+- **ThingsBoard, converter events** — go to **Integrations &#8702; Data converters**, open the downlink converter, and select the **Events** tab. **In** shows the Rule Engine message, **Out** shows the encoded payload and the topic in its `metadata`, and **Metadata** shows the integration name.
+- **ThingsBoard, integration events** — open the integration and select the **Events** tab. A `Downlink` event with status **OK** shows the topic and payload; click <code>&#8901;&#8901;&#8901;</code> in the **Message** column.
 
 ## Troubleshooting
 
@@ -667,15 +888,20 @@ Subscribe to the command topic, then update a shared attribute to trigger a down
 | Integration status: the connection is lost and restored again and again | Another client uses the same **Client ID**. | Clear **Client ID** to get a generated one, or make it unique. |
 | Integration status: subscription failed | The policy denies `iot:Subscribe` or `iot:Receive` for the topic filter. | Check the policy resources: `topicfilter/...` for `iot:Subscribe`, `topic/...` for `iot:Receive`. |
 | No messages received, status is Active | No topic filter matches the published topic, for example the topic has fewer or more levels than the filter. | Check the topic filters. `tb/aws/iot/telemetry/+/+` matches `tb/aws/iot/telemetry/thermostat/Thermostat-01`, but not `tb/aws/iot/telemetry/Thermostat-01` or `tb/aws/iot/telemetry/site-1/thermostat/Thermostat-01`. |
-| Uplinks of the integration's own commands | The topic filters include the downlink topics, for example `tb/aws/iot/#` with commands in `tb/aws/iot/commands/...`. | Use separate namespaces for data and commands, for example `tb/aws/iot/telemetry/+/+` for the filter. |
-| Decoder error, no device created | The topic has no device type or device name (for example, it ends with `/`), the test has no `topic` row, or the payload is not JSON. | Open the converter's **Events** tab and read the **Error** column. To see the decoder's error message, run the same payload and topic in **Test decoder function**. Publish to `tb/aws/iot/telemetry/{deviceType}/{deviceName}`. |
-| Device not created | `deviceName` is empty or undefined. | Check **Out** in the converter events. |
+| Decoder error `Device name is missing. ... Topic: tb/aws/iot/commands/...` | The topic filters include the downlink topics, for example `tb/aws/iot/#` with commands in `tb/aws/iot/commands/...`. | Use separate namespaces for data and commands, for example `tb/aws/iot/telemetry/+/+` for the filter. |
+| Decoder error, no device created: `Device name is missing. ... Topic: <topic>` | The payload has no `deviceName`, and the topic is not a prefix from `topicPrefixes` followed by exactly `{deviceType}/{deviceName}`, for example it ends with `/` or has more or fewer levels, which a `#` filter lets through. | The error shows the topic that arrived. Publish to `tb/aws/iot/telemetry/{deviceType}/{deviceName}`, add `deviceName` to the payload, or add your prefix to `topicPrefixes`. To see the full error message, run the same payload and topic in **Test decoder function**. |
+| Decoder error, no device created: the payload can't be parsed as JSON | The device sends text or binary data. The decoder parses every payload as JSON. | Send the payload as a JSON object, or change the parsing in the decoder; see <DocLink product={props.product} path="user-guide/integrations/uplink-data-converter/#common-scripting-patterns" target="_blank">Common scripting patterns</DocLink>. |
+| No data saved, the decoder error is `Cannot parse timestamp '<value>'` | The payload has no `ts`, and `timestamp` is a string that can't be read as a date, for example `yesterday`. | Send `timestamp` as ISO 8601, for example `2026-12-22T10:00:00.123Z`, or send `ts` in Unix milliseconds. To use the current server time, remove both fields. |
+| Wrong timestamp, for example in 1970 | The device sends `ts`, or a numeric `timestamp`, in seconds. | Send the time in milliseconds, or multiply it by 1000 in the decoder: change `timestamp = data.ts;` to `timestamp = data.ts * 1000;`, or, for a numeric `timestamp`, change the line under `// Unix milliseconds` to `timestamp = data.timestamp * 1000;`. |
+| Integration **Events** show an Uplink event with status ERROR, and the converter event has no error. The integration error is `Please contact system administrator`, or it contains `Creating devices is forbidden!` | **Allow create devices or assets** is off in the integration, and the device does not exist yet. The converter **Out** is correct, but nothing is saved. | Open the integration, click **Toggle edit mode** (pencil icon), turn on **Allow create devices or assets**, and click **Apply changes**. Or create the device first. |
 | Uplink event with status ERROR: message too large | The message exceeds **Max bytes in message** (default 32,368 bytes). | Raise **Max bytes in message** in **Advanced settings**, or send smaller messages.<ShowFor product={props.product} show={[Products.PE]}> For messages above about 80 KB, also raise `TBEL_MAX_TOTAL_ARGS_SIZE` or `JS_MAX_TOTAL_ARGS_SIZE` in `thingsboard.yml`.</ShowFor> |
 | Downlink not received | The rule chain does not reach the **integration downlink** node, or the topic differs from the subscription. | Check the Root Rule Chain wiring and the topic in the integration's **Events**. Check that the policy allows `iot:Publish` on that topic. |
-| Downlink event with status ERROR: unresolved placeholder | The downlink converter output `metadata` has no value for a placeholder of **Downlink topic pattern**, for example `topic`. | Return `metadata.topic` from the encoder, or change the pattern. |
-| Downlink event with status ERROR: `Message metadata has no deviceName` | The message metadata has no `deviceName`, so the encoder stops and the downlink is not published. | Add the **originator fields** node before the **integration downlink** node. |
+| Downlink not received; the integration `Downlink` event has status **OK**, but its topic has placeholder text, for example `${topic}` | The downlink converter output `metadata` has no value for a placeholder of **Downlink topic pattern**, for example `topic`. The integration publishes to the topic with the placeholder text left in it. | Check that **Out** in the downlink converter events has `metadata.topic`. Return `metadata.topic` from the encoder, or change the pattern. |
+| Downlink not sent, the downlink converter event has the error `Message metadata has no deviceName. Add an Originator fields node ...`, and the integration shows a `Downlink` event with status **ERROR** | The message metadata has no `deviceName`, or the value is blank. | Add an **Originator fields** node before the **integration downlink** node and map **Name &#8702; deviceName**. See **[Configure the Root Rule Chain](#configure-the-root-rule-chain)**. |
+| Downlink not sent, the downlink converter event has the error `Invalid AWS IoT downlink topic: ... Rename the device.`, and the integration shows a `Downlink` event with status **ERROR** | The device name contains `/`, `+`, `#`, or the null character. MQTT does not allow these characters in a topic level. | Rename the device. |
+| Downlink not sent after a server attribute change; the downlink converter event has no error, and its **Out** is `[[]]` | The default encoder skips server attributes. It also skips client attributes and attributes the device reports. These are not meant for the device. | Use a shared attribute, or change the encoder. |
 
-To read debug events, open the integration or converter, click **Events**, and select an event: **In** is the received data, **Out** is the converter result, and **Error** holds the error text.
+To read debug events, open the integration or converter, click **Events**, and select an event: **In** is the received data, **Out** is the converter result, and **Error** holds the error text.<ShowFor product={props.product} show={[Products.PE]}> If **Error** shows `Please contact system administrator`, the server hides the reason, for example `Creating devices is forbidden!`; see <DocLink product={props.product} path="user-guide/integrations/uplink-data-converter/#debug-events" target="_blank">Debug Events</DocLink>.</ShowFor>
 
 ## See Also
 
