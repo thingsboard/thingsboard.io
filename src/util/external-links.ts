@@ -17,7 +17,7 @@ export const isExternalHref = (href: string): boolean => /^https?:\/\//.test(hre
  * Spread last by convention, so every call site reads the same way.
  */
 export const externalLinkAttrs = (href: string | undefined): { target?: '_blank'; rel?: string } =>
-	href !== undefined && isExternalHref(href) ? { target: '_blank', rel: 'noopener noreferrer' } : {};
+	href !== undefined && isExternalHref(href) ? newTabAttrs(true) : {};
 
 /**
  * rel half of the policy for anchors whose target comes from data rather than

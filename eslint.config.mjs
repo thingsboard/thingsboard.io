@@ -6,6 +6,8 @@ import { defineConfig } from 'eslint/config';
 import tseslint from 'typescript-eslint';
 
 const USE_ALIAS = 'Use the most specific @ alias from tsconfig.json.';
+const OWN_COMPONENTS =
+	"Use this site's own '@components/Tabs.astro', '@components/TabItem.astro' or '@components/starlight/Icon.astro'.";
 
 /** Skips `../` paths that leave `src/`. */
 const OUTSIDE_SRC = '(?!(\\.\\./)*(node_modules|config|public|astro\\.sidebar)\\b)';
@@ -18,13 +20,11 @@ const importAndLinkRules = (parentPath) => {
 	const patterns = [
 		{
 			regex: '^@astrojs/starlight/components$',
-			message:
-				"It can add styles of components the page does not use. Import '@starlight/components/<Name>.astro', or 'astro-expressive-code/components' for Code.",
+			message: `It can add styles of components the page does not use. Import '@starlight/components/<Name>.astro', or 'astro-expressive-code/components' for Code. For Tabs, TabItem and Icon: ${OWN_COMPONENTS}`,
 		},
 		{
 			regex: '^@starlight/components/(Tabs|TabItem|Icon)\\.astro$',
-			message:
-				"Use this site's own '@components/Tabs.astro', '@components/TabItem.astro' or '@components/starlight/Icon.astro'.",
+			message: OWN_COMPONENTS,
 		},
 		{ regex: '^~/', message: USE_ALIAS },
 		parentPath,
