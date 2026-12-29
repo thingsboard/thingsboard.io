@@ -61,7 +61,7 @@ export const data: UseCaseData = {
 	solutionStructure: {
 		title: 'How a smart irrigation system works',
 		shortText:
-			'In the <a href="/iot-hub/solution-templates/smart-irrigation/">smart irrigation solution template</a>, soil moisture sensors and water meters in each field zone measure moisture and water flow. They send data directly over MQTT, HTTP, or CoAP, or from a LoRaWAN or NB-IoT network.',
+			'In the <a href="/iot-hub/solution-templates/smart-irrigation/">smart irrigation solution template</a>, soil moisture sensors and a water meter in each field measure moisture and water flow. They send data directly over MQTT, HTTP, or CoAP, or from a LoRaWAN or NB-IoT network.',
 		longText: [
 			'ThingsBoard stores the data, processes it in the rule engine, and shows it on dashboards. When a threshold is crossed, for example, low soil moisture, the platform can start irrigation or notify staff.',
 			'With flexible device provisioning, edge processing, and a multi-tenant architecture, ThingsBoard scales seamlessly from small farms to enterprise operations, supporting both manual oversight and fully automated control.',
@@ -87,7 +87,7 @@ export const data: UseCaseData = {
 			{
 				title: 'Add field',
 				description:
-					'This interface allows users to add new fields, define crop types, and set individual soil moisture thresholds. Readings outside these thresholds trigger alarms. Custom thresholds per field match the alarms to the needs of each crop.',
+					'This interface allows users to add new fields, define crop types, and set individual soil moisture thresholds. Readings outside these thresholds trigger alarms. Each field has its own thresholds, so the alarms fit its crop.',
 				image: '/src/assets/images/usecases/smart-irrigation/smart-irrigation-2.webp',
 				imageAlt: 'Add field dialog with field name, label, crop type, and moisture thresholds',
 			},
@@ -116,7 +116,7 @@ export const data: UseCaseData = {
 			{
 				title: 'Create irrigation schedule',
 				description:
-					'Users can define the start time, the repetition, and the stop condition: a water volume or a duration. The system then triggers irrigation commands automatically, which reduces human error and conserves water.',
+					'Users set the start time, how often the schedule repeats, and when watering stops: after a set volume or duration. The system then triggers irrigation commands automatically, which reduces human error and conserves water.',
 				image: '/src/assets/images/usecases/smart-irrigation/smart-irrigation-6.webp',
 				imageAlt: 'Create irrigation schedule dialog with start date and time, stop condition, and repeat option',
 			},

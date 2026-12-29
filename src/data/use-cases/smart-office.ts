@@ -19,7 +19,7 @@ export const data: UseCaseData = {
 		shortText:
 			'A smart office solution shows facility managers what is happening in every room: temperature, air quality and CO₂, and energy and water use. With ThingsBoard, they adjust HVAC settings from a floor plan and get alerts when conditions go out of range.',
 		longText: [
-			'Dashboards are split by role: administrators see consumption reports for the whole building, and occupants get a simple view of their own space.',
+			'Dashboards can be split by role: administrators see consumption reports for the whole building, and occupants get a simple view of their own space.',
 			'Building management companies such as <a href="/case-studies/e2cbms/">E2CBMS</a> use ThingsBoard to roll out smart building solutions for their customers.',
 		],
 		demoUrl:
@@ -87,7 +87,7 @@ export const data: UseCaseData = {
 	dashboardStructure: {
 		title: 'Smart office dashboard',
 		subtitle:
-			'Dashboards show energy and water use, air quality, temperature, humidity, and HVAC status, with alarms for anything out of range.',
+			'The dashboard shows energy and water use, air quality, temperature, humidity, and HVAC status, with an alarm for high temperature.',
 		panels: [
 			{
 				title: 'Smart office overview state',
@@ -195,7 +195,7 @@ export const data: UseCaseData = {
 				color: 'red',
 				title: 'Floor-plan dashboards',
 				description:
-					'See temperature, CO₂, and energy and water use room by room on interactive floor plans.',
+					'Find every device on an interactive floor plan and open it to see its temperature, CO₂, energy, or water readings.',
 				href: '/iot-hub/solution-templates/smart-office/',
 				linkText: 'See the Smart office template',
 			},
@@ -213,7 +213,7 @@ export const data: UseCaseData = {
 				color: 'green',
 				title: 'Remote HVAC control',
 				description:
-					'Change setpoints and modes from the dashboard, and let rules react to CO₂ or temperature automatically.',
+					'Switch HVAC units on or off and set target temperatures from the dashboard, and let rules react to CO₂ or temperature automatically.',
 				href: '/docs/pe/user-guide/rule-engine/',
 				linkText: 'Learn more about data processing',
 			},

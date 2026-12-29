@@ -63,7 +63,7 @@ export const data: UseCaseData = {
 		shortText:
 			'An <a href="/iot-hub/solution-templates/air-quality-index/">air quality monitoring solution</a> on ThingsBoard uses IoT sensors that collect PM2.5, PM10, CO, SO₂, NO₂, and O₃ readings in real time. Sensors send data directly over MQTT, HTTP, CoAP, or LwM2M, or from LoRaWAN and NB-IoT networks.',
 		longText: [
-			'Once received by ThingsBoard, the data is processed, stored in a time-series database, and visualized via interactive dashboards. Alarm rules can generate alarms when AQI thresholds are breached or sensor battery levels drop below critical levels.',
+			'Once received by ThingsBoard, the data is processed, stored in a time-series database, and visualized via interactive dashboards. The solution template raises alarms for a low battery or a lost connection, and you can add alarm rules for AQI thresholds.',
 		],
 		schemeSrc: '/src/assets/schemas/use-case.svg',
 		schemeAlt: 'Air quality monitoring solution architecture',
