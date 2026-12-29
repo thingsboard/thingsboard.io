@@ -1,5 +1,5 @@
 /**
- * Checks four invariants that are invisible when broken — the page builds,
+ * Checks five invariants that are invisible when broken — the page builds,
  * typechecks, lints and visually renders fine — in the built output.
  *
  * One <main> per page: BaseLayout renders through <StarlightPage>, which emits
@@ -22,12 +22,18 @@
  * `firstFrameAfter`) has an element with that id. Without it the browser
  * paints nothing until it has read the whole page.
  *
+ * Docs breadcrumbs: a docs page with a sidebar has the breadcrumb row, unless it is a docs home,
+ * where the rows start. A page with the row that search engines may index has one BreadcrumbList
+ * with the same links. No other docs page has one.
+ *
  * Usage:
  *   pnpm lint:landmarks          (after a build)
  */
 
 import { readdirSync, readFileSync, statSync } from 'node:fs';
-import { join, relative } from 'node:path';
+import { dirname, join, relative } from 'node:path';
+import { isIndexableCanonical, readPageHead } from '../config/indexable-page.ts';
+import { PROD_ORIGIN } from '../src/consts.ts';
 import { isSignUpLink } from '../src/util/sign-up-links.ts';
 
 const ROOT = 'dist';
@@ -70,6 +76,31 @@ const EXPECT_TARGET = /<link\b[^>]*\brel="expect"[^>]*\bhref="#([^"]+)"/;
  *  site chrome, cookie notice and tags on purpose, so their links are left alone. */
 const SITE_CHROME = /<html[^>]*\sdata-theme=/;
 
+const HAS_SIDEBAR = /<html[^>]*\sdata-has-sidebar/;
+
+const BREADCRUMBS = /<nav class="breadcrumbs[ "].*?<\/nav>/s;
+const LINK_HREF = /<a [^>]*\bhref="([^"]+)"/g;
+const JSON_LD = /<script type="application\/ld\+json">(.*?)<\/script>/gs;
+
+/** True when search engines may index the page. A canonical names the site the build is for, so only its path counts. */
+function isIndexable(path: string): boolean {
+	const head = readPageHead(ROOT, path);
+	return head !== null && isIndexableCanonical(head, new URL(path, head.canonical ?? PROD_ORIGIN).href);
+}
+
+/** True for the site's home, the links of the row and the page itself, numbered from 1; only the last has no URL. */
+function matchesRow({ itemListElement: entries }: { itemListElement?: unknown }, links: string[]): boolean {
+	const paths = ['/', ...links, undefined];
+	return (
+		Array.isArray(entries) &&
+		entries.length === paths.length &&
+		entries.every(
+			({ position, name, item }, i) =>
+				position === i + 1 && name && (item ? new URL(item).pathname : undefined) === paths[i]
+		)
+	);
+}
+
 function walkHtml(dir: string): string[] {
 	const files: string[] = [];
 	for (const entry of readdirSync(dir, { withFileTypes: true })) {
@@ -111,6 +142,10 @@ let signUpPages = 0;
 let expectPages = 0;
 const noAttribution: string[] = [];
 const noExpectTarget: string[] = [];
+const docsHomes = new Set<string>();
+const noRow: string[] = [];
+const badBreadcrumbs: string[] = [];
+let breadcrumbPages = 0;
 for (const page of pages) {
 	const html = stripComments(readFileSync(page, 'utf-8'));
 	// Astro emits redirect entries as bare meta-refresh stubs with no layout —
@@ -134,6 +169,21 @@ for (const page of pages) {
 		if (!new RegExp(`\\sid="${target.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}"`).test(html))
 			noExpectTarget.push(`${relative(ROOT, page)} (#${target})`);
 	}
+
+	const path = `/${dirname(relative(ROOT, page))}/`;
+	if (path.startsWith('/docs/')) {
+		const row = html.match(BREADCRUMBS)?.[0] ?? '';
+		const links = [...row.matchAll(LINK_HREF)].map(([, href]) => href);
+		if (links.length > 0) docsHomes.add(links[0]);
+		else if (HAS_SIDEBAR.test(html)) noRow.push(path);
+
+		const lists = [...html.matchAll(JSON_LD)]
+			.map(([, json]) => JSON.parse(json))
+			.filter((data) => data['@type'] === 'BreadcrumbList');
+		const expected = links.length > 0 && isIndexable(path) ? 1 : 0;
+		if (lists.length !== expected || !lists.every((list) => matchesRow(list, links))) badBreadcrumbs.push(path);
+		breadcrumbPages += expected;
+	}
 }
 
 // ── first-frame target ──────────────────────────────────────────────────────
@@ -141,6 +191,20 @@ if (noExpectTarget.length > 0) {
 	fail(
 		`${noExpectTarget.length} of ${expectPages} page(s) hold their first frame for an element that is not ` +
 			`on the page, e.g. ${noExpectTarget.slice(0, 5).join(', ')}`
+	);
+}
+
+// ── docs breadcrumbs ────────────────────────────────────────────────────────
+const bare = noRow.filter((path) => !docsHomes.has(path));
+if (breadcrumbPages === 0) fail('no docs page has breadcrumbs with structured data — the row or its markup changed');
+if (noRow.length === 0) fail('no docs home found among pages without a breadcrumb row — data-has-sidebar changed');
+if (bare.length > 0) {
+	fail(`${bare.length} docs page(s) with a sidebar have no breadcrumb row, e.g. ${bare.slice(0, 5).join(', ')}`);
+}
+if (badBreadcrumbs.length > 0) {
+	fail(
+		`${badBreadcrumbs.length} docs page(s) have no BreadcrumbList, one that differs from the row, or one ` +
+			`although closed to search engines, e.g. ${badBreadcrumbs.slice(0, 5).join(', ')}`
 	);
 }
 
@@ -202,7 +266,9 @@ add a <span class="visually-hidden"> beside the icon. A sign-up link without
 the UTM script usually means <UtmTracker /> left starlight/SkipLink.astro, or
 the page uses a layout that does not render Starlight's chrome. A missing
 first-frame target usually means the id passed as \`firstFrameAfter\` was renamed
-or its marker is rendered only on some pages.`);
+or its marker is rendered only on some pages. A docs page without breadcrumbs
+usually means a title that is not drawn by starlight/PageTitle.astro or
+starlight/DocHero.astro.`);
 	process.exit(1);
 }
 
@@ -210,5 +276,6 @@ console.log(
 	`✓ one <main> on ${mainOk}/${pages.length - stubs} pages (${stubs} redirect stubs exempt); ` +
 		`table contract holds on ${TABLE_PAGES.length} marketing pages; ` +
 		`the UTM script is on all ${signUpPages} pages with a sign-up link; ` +
-		`the first-frame target is on all ${expectPages} pages that wait for one.`
+		`the first-frame target is on all ${expectPages} pages that wait for one; ` +
+		`${breadcrumbPages} docs pages have breadcrumbs with a matching BreadcrumbList.`
 );
