@@ -129,7 +129,7 @@ export const EDGE_BRANCH = 'release-4.3';
  * (`EDGE_PE_IMAGE`, `edgePePkgUrl()`, `EDGE_PE_COMPOSE_CLONE`, ...), since they depend on whether
  * the release predates {@link EDGE_NEUTRAL_NAMES_FROM_VER}.
  */
-export const EDGE_PE_FULL_VER = '4.4.1';
+export const EDGE_PE_FULL_VER = '4.4.2.1';
 
 /**
  * First Edge release published under CE-style names: `thingsboard/tb-edge` images tagged
