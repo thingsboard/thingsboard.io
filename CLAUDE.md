@@ -47,8 +47,10 @@ Skills in the `docs` plugin cover whole tasks: `edit-doc`, `style-check`, `redir
 
 ## Code style
 
-- Import through the `@` aliases in `tsconfig.json`, picking the most specific one; `@root/*` is the fallback. Do not use `../../` or the older `~/*` alias in new code. SCSS `@use` takes relative paths.
+- Import through the `@` aliases in `tsconfig.json`, picking the most specific one; `@root/*` is the fallback. ESLint rejects `../` and the older `~/*` alias in `.astro` and `.ts` files under `src/`; do not use them in new `.mdx` files either. SCSS `@use` takes relative paths.
 - **Exception:** a `src/` file that `scripts/*.ts` imports, directly or through other imports (`src/data/redirects.ts`, `src/util/sign-up-links.ts`, …), uses relative imports with the extension, e.g. `'./cloud-regions.ts'`, because those scripts run in plain Node, which resolves no aliases. Such a file must also not read `window` while it loads. Files that `astro.config.ts` loads, directly or through other imports (`src/models/upgrade-instructions.ts`, `src/models/edge-upgrade-instructions.ts`, …), use relative imports too: the config loads before the aliases apply.
+- In `.astro` and `.ts` files, import Starlight's components one by one, `@starlight/components/Badge.astro`, and `Code` from `astro-expressive-code/components`. The `@astrojs/starlight/components` entry can add styles of components the page does not use, so ESLint rejects it there; `.mdx` pages may use it.
+- A link that opens in a new tab spreads `externalLinkAttrs(href)` or `newTabAttrs(true)` from `@util/external-links` after its other attributes. ESLint rejects a hand-written `target="_blank"` on an `<a>`, but does not see links inside HTML strings.
 - Current ThingsBoard product versions in image tags, URLs and commands come from `@data/versions` (upgrade steps use the version lists in `src/models/`), and Edge PE names from `@models/edge-naming`; never type them by hand.
 - Tabs in code files; spaces in JSON, Markdown, MDX, YAML and TOML. Prettier settings are in `.prettierrc`; many existing files are not formatted with it, so format only what you change.
 - Do not mention Figma or its node IDs in comments: most readers cannot open the file, and IDs go stale. Say "the design" and describe what is implemented.

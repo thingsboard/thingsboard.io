@@ -45,4 +45,47 @@ export default defineConfig([
 			globals: globals.browser,
 		},
 	},
+
+	// Project conventions, see "Code style" in CLAUDE.md.
+	{
+		files: ['src/**'],
+		rules: {
+			'no-restricted-imports': [
+				'error',
+				{
+					patterns: [
+						{
+							regex: '^@astrojs/starlight/components$',
+							message:
+								"It can add styles of components the page does not use. Import '@starlight/components/<Name>.astro', or 'astro-expressive-code/components' for Code.",
+						},
+						{ regex: '^~/', message: 'Use the most specific @ alias from tsconfig.json.' },
+						{
+							// `.ts` and `.js` paths are for files that also load outside Vite; the listed folders have no alias.
+							regex: '^\\.\\./(?!.*\\.[jt]s$)(?!(\\.\\./)*(node_modules|config|public|astro\\.sidebar)\\b)',
+							message: 'Use the most specific @ alias from tsconfig.json.',
+						},
+					],
+				},
+			],
+			'no-restricted-syntax': [
+				'error',
+				{
+					selector: ':matches(ImportExpression, TSImportType) Literal[value=/^~\\u002F/]',
+					message: 'Use the most specific @ alias from tsconfig.json.',
+				},
+				{
+					selector: 'JSXOpeningElement[name.name="a"] > JSXAttribute[name.name="target"][value.value="_blank"]',
+					message:
+						'Spread newTabAttrs(true) or externalLinkAttrs(href) from @util/external-links instead of target and rel.',
+				},
+			],
+		},
+	},
+	{
+		files: ['src/**', 'config/**', 'scripts/**'],
+		rules: {
+			'no-warning-comments': ['error', { terms: ['figma'], location: 'anywhere' }],
+		},
+	},
 ]);
