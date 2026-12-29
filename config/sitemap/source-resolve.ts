@@ -107,13 +107,12 @@ function aliasToSrc(spec: string, alias: string, srcSub: string): string {
 	return `src/${srcSub}${spec.slice(alias.length)}`;
 }
 
-/** Map a `@data`/`~/data`/relative/`.json` import to repo-relative candidate paths. */
+/** Map a `@data`/relative/`.json` import to repo-relative candidate paths. */
 function dataSpecToRepoRel(spec: string, dir: string): string[] {
 	let base: string | null = null;
 	if (spec.startsWith('@data/')) base = aliasToSrc(spec, '@data/', 'data/');
-	else if (spec.startsWith('~/data/')) base = aliasToSrc(spec, '~/data/', 'data/');
 	// `@root/` maps to `src/`, so strip only `@root/` and keep the spec's own
-	// `data/` segment (the rows above strip `data/` and re-add it).
+	// `data/` segment (the row above strips `data/` and re-adds it).
 	else if (spec.startsWith('@root/data/')) base = aliasToSrc(spec, '@root/', '');
 	else if (spec.startsWith('./') || spec.startsWith('../')) {
 		const resolved = join(dir, spec);

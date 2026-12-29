@@ -17,7 +17,7 @@ export const isExternalHref = (href: string): boolean => /^https?:\/\//.test(hre
  * Spread last by convention, so every call site reads the same way.
  */
 export const externalLinkAttrs = (href: string | undefined): { target?: '_blank'; rel?: string } =>
-	href !== undefined && isExternalHref(href) ? { target: '_blank', rel: 'noopener noreferrer' } : {};
+	href !== undefined && isExternalHref(href) ? newTabAttrs(true) : {};
 
 /**
  * rel half of the policy for anchors whose target comes from data rather than
@@ -38,7 +38,7 @@ export const newTabLinkLabel = (name: string, href?: string): string =>
 		: `${name} (opens in a new tab)`;
 
 /**
- * target/rel for a link declared off-site (an `external` prop) rather than derived from its href.
+ * target/rel for a link whose caller decides that it opens in a new tab, whatever its href.
  * A fresh object per call: Astro appends a scoped class onto the object it spreads.
  */
 export const newTabAttrs = (open: boolean): { target?: '_blank'; rel?: string } =>
