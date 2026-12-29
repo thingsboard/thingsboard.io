@@ -19,7 +19,7 @@ export const data: UseCaseData = {
 			'An air quality monitoring system shows pollution levels across a city or industrial zone in real time. ThingsBoard calculates the AQI from PM2.5, PM10, CO, SO₂, NO₂, and O₃ readings, publishes a public map for residents, and gives administrators a separate view of sensor status and alarms.',
 		longText: [
 			'This page covers outdoor air pollution. For indoor conditions, see <a href="/use-cases/environment-monitoring/">IoT environmental monitoring</a>.',
-			'Alarm rules raise alarms when the AQI crosses a threshold or a sensor battery runs low.',
+			'Alarm rules can raise alarms when the AQI crosses a threshold or a sensor battery runs low.',
 		],
 		demoUrl:
 			'https://thingsboard.cloud/dashboard/ec564620-82b2-11ed-a624-8360a2a6cb0e?publicId=4978baf0-8a92-11ec-98f9-ff45c37940c6',
@@ -63,7 +63,7 @@ export const data: UseCaseData = {
 		shortText:
 			'An <a href="/iot-hub/solution-templates/air-quality-index/">air quality monitoring solution</a> on ThingsBoard uses IoT sensors that collect PM2.5, PM10, CO, SO₂, NO₂, and O₃ readings in real time. Sensors send data directly over MQTT, HTTP, CoAP, or LwM2M, or from LoRaWAN and NB-IoT networks.',
 		longText: [
-			'Once received by ThingsBoard, the data is processed, stored in a time-series database, and visualized via interactive dashboards. Alarm rules generate automated alarms when AQI thresholds are breached or sensor battery levels drop below critical levels.',
+			'Once received by ThingsBoard, the data is processed, stored in a time-series database, and visualized via interactive dashboards. Alarm rules can generate alarms when AQI thresholds are breached or sensor battery levels drop below critical levels.',
 		],
 		schemeSrc: '/src/assets/schemas/use-case.svg',
 		schemeAlt: 'Air quality monitoring solution architecture',
@@ -233,7 +233,7 @@ export const data: UseCaseData = {
 					id: 'can-i-set-alerts-for-pollution',
 					question: 'Can I set alerts for pollution thresholds?',
 					answer:
-						'<p>Yes. Alarm rules trigger when the AQI or a single pollutant crosses your threshold, and when a sensor battery runs low.</p>',
+						'<p>Yes. Add an alarm rule for the AQI or for a single pollutant and set your own threshold. The <a href="/iot-hub/solution-templates/air-quality-index/">solution template</a> already has rules for low battery and lost connection.</p>',
 				},
 				{
 					id: 'can-residents-see-the-data',

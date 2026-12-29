@@ -244,7 +244,7 @@ export const data: UseCaseData = {
 					id: 'can-i-control-hvac-remotely',
 					question: 'Can I control HVAC remotely?',
 					answer:
-						'<p>Yes. The <a href="/iot-hub/solution-templates/smart-office/">Smart office template</a> includes an HVAC device whose setpoint and mode you change directly from the dashboard.</p>',
+						'<p>Yes. The <a href="/iot-hub/solution-templates/smart-office/">Smart office template</a> includes an HVAC device. You switch it on or off and set its target temperature directly from the dashboard.</p>',
 				},
 				{
 					id: 'how-do-hvac-units-and-building',

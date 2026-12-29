@@ -8,7 +8,7 @@ export const data: UseCaseData = {
 	pageSlug: 'smart-irrigation',
 	cta: {
 		title: 'Launch smart irrigation faster',
-		text: 'Install the Smart irrigation template with moisture-based control and scheduling, or ask our team to build a solution for your fields.',
+		text: 'Install the Smart irrigation template with soil moisture monitoring and irrigation scheduling, or ask our team to build a solution for your fields.',
 		button: {
 			label: 'Get the solution template',
 			href: '/iot-hub/solution-templates/smart-irrigation/',
@@ -61,7 +61,7 @@ export const data: UseCaseData = {
 	solutionStructure: {
 		title: 'How a smart irrigation system works',
 		shortText:
-			'In the <a href="/iot-hub/solution-templates/smart-irrigation/">smart irrigation solution template</a>, soil moisture sensors and water meters in each field zone collect moisture, temperature, and water flow. They send data directly over MQTT, HTTP, or CoAP, or from a LoRaWAN or NB-IoT network.',
+			'In the <a href="/iot-hub/solution-templates/smart-irrigation/">smart irrigation solution template</a>, soil moisture sensors and water meters in each field zone measure moisture and water flow. They send data directly over MQTT, HTTP, or CoAP, or from a LoRaWAN or NB-IoT network.',
 		longText: [
 			'ThingsBoard stores the data, processes it in the rule engine, and shows it on dashboards. When a threshold is crossed, for example, low soil moisture, the platform can start irrigation or notify staff.',
 			'With flexible device provisioning, edge processing, and a multi-tenant architecture, ThingsBoard scales seamlessly from small farms to enterprise operations, supporting both manual oversight and fully automated control.',
@@ -87,7 +87,7 @@ export const data: UseCaseData = {
 			{
 				title: 'Add field',
 				description:
-					'This interface allows users to add new fields, define crop types, and set individual soil moisture thresholds. These values are used to trigger automated irrigation actions or alarms. Custom moisture thresholds per field help tailor irrigation plans to specific crop needs, increasing efficiency.',
+					'This interface allows users to add new fields, define crop types, and set individual soil moisture thresholds. Readings outside these thresholds trigger alarms. Custom thresholds per field match the alarms to the needs of each crop.',
 				image: '/src/assets/images/usecases/smart-irrigation/smart-irrigation-2.webp',
 				imageAlt: 'Add field dialog with field name, label, crop type, and moisture thresholds',
 			},
@@ -116,7 +116,7 @@ export const data: UseCaseData = {
 			{
 				title: 'Create irrigation schedule',
 				description:
-					'Users can define irrigation conditions such as start time, repetition, water volume, and stop rules (e.g., water volume or duration). The system then triggers irrigation commands automatically. Automating irrigation based on real thresholds reduces human error and conserves water.',
+					'Users can define the start time, the repetition, and the stop condition: a water volume or a duration. The system then triggers irrigation commands automatically, which reduces human error and conserves water.',
 				image: '/src/assets/images/usecases/smart-irrigation/smart-irrigation-6.webp',
 				imageAlt: 'Create irrigation schedule dialog with start date and time, stop condition, and repeat option',
 			},
@@ -194,9 +194,9 @@ export const data: UseCaseData = {
 			{
 				icon: 'tabler:circuit-bulb',
 				color: 'green',
-				title: 'Moisture-based irrigation',
+				title: 'Schedules and moisture alarms',
 				description:
-					'Start irrigation automatically when soil moisture drops below your threshold, or follow a schedule for each field.',
+					'Water each field on its own schedule and get an alarm when soil moisture drops below your threshold.',
 				href: '/iot-hub/solution-templates/smart-irrigation/',
 				linkText: 'See the Smart irrigation template',
 			},
@@ -243,7 +243,7 @@ export const data: UseCaseData = {
 					id: 'can-i-schedule-irrigation',
 					question: 'Can I schedule irrigation?',
 					answer:
-						'<p>Yes. The <a href="/iot-hub/solution-templates/smart-irrigation/">solution template</a> lets you create irrigation schedules for each field alongside automatic, moisture-based control.</p>',
+						'<p>Yes. The <a href="/iot-hub/solution-templates/smart-irrigation/">solution template</a> lets you create irrigation schedules for each field and raises an alarm when soil moisture crosses your thresholds. To start irrigation from soil moisture, add that logic to a rule chain.</p>',
 				},
 				{
 					id: 'which-sensors-and-valves-can-i',
