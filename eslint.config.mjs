@@ -5,6 +5,49 @@ import globals from 'globals';
 import { defineConfig } from 'eslint/config';
 import tseslint from 'typescript-eslint';
 
+const USE_ALIAS = 'Use the most specific @ alias from tsconfig.json.';
+
+/** Skips `../` paths that leave `src/`. */
+const OUTSIDE_SRC = '(?!(\\.\\./)*(node_modules|config|public|astro\\.sidebar)\\b)';
+
+/**
+ * @param {{ regex: string, message: string }} parentPath
+ * @returns {import('eslint').Linter.RulesRecord}
+ */
+const importAndLinkRules = (parentPath) => {
+	const patterns = [
+		{
+			regex: '^@astrojs/starlight/components$',
+			message:
+				"It can add styles of components the page does not use. Import '@starlight/components/<Name>.astro', or 'astro-expressive-code/components' for Code.",
+		},
+		{
+			regex: '^@starlight/components/(Tabs|TabItem|Icon)\\.astro$',
+			message:
+				"Use this site's own '@components/Tabs.astro', '@components/TabItem.astro' or '@components/starlight/Icon.astro'.",
+		},
+		{ regex: '^~/', message: USE_ALIAS },
+		parentPath,
+	];
+	return {
+		'no-restricted-imports': ['error', { patterns }],
+		'no-restricted-syntax': [
+			'error',
+			// `no-restricted-imports` does not see `import('…')`. A selector regex cannot hold a plain slash.
+			...patterns.map(({ regex, message }) => ({
+				selector: `:matches(ImportExpression, TSImportType) Literal[value=/${regex.replaceAll('/', '\\u002F')}/]`,
+				message,
+			})),
+			{
+				selector:
+					'JSXOpeningElement[name.name=/^(a|area)$/] > JSXAttribute[name.name="target"] Literal[value="_blank"]',
+				message:
+					'Spread newTabAttrs(true) or externalLinkAttrs(href) from @util/external-links instead of target and rel.',
+			},
+		],
+	};
+};
+
 export default defineConfig([
 	{
 		ignores: ['**/dist', '**/node_modules', '**/.astro', '**/.github', '**/.changeset', 'public/resources/**'],
@@ -49,38 +92,15 @@ export default defineConfig([
 	// Project conventions, see "Code style" in CLAUDE.md.
 	{
 		files: ['src/**'],
-		rules: {
-			'no-restricted-imports': [
-				'error',
-				{
-					patterns: [
-						{
-							regex: '^@astrojs/starlight/components$',
-							message:
-								"It can add styles of components the page does not use. Import '@starlight/components/<Name>.astro', or 'astro-expressive-code/components' for Code.",
-						},
-						{ regex: '^~/', message: 'Use the most specific @ alias from tsconfig.json.' },
-						{
-							// `.ts` and `.js` paths are for files that also load outside Vite; the listed folders have no alias.
-							regex: '^\\.\\./(?!.*\\.[jt]s$)(?!(\\.\\./)*(node_modules|config|public|astro\\.sidebar)\\b)',
-							message: 'Use the most specific @ alias from tsconfig.json.',
-						},
-					],
-				},
-			],
-			'no-restricted-syntax': [
-				'error',
-				{
-					selector: ':matches(ImportExpression, TSImportType) Literal[value=/^~\\u002F/]',
-					message: 'Use the most specific @ alias from tsconfig.json.',
-				},
-				{
-					selector: 'JSXOpeningElement[name.name="a"] > JSXAttribute[name.name="target"][value.value="_blank"]',
-					message:
-						'Spread newTabAttrs(true) or externalLinkAttrs(href) from @util/external-links instead of target and rel.',
-				},
-			],
-		},
+		rules: importAndLinkRules({
+			// These paths are for files that also load outside Vite, where aliases do not resolve.
+			regex: `^\\.\\./(?!.*\\.(json|m?[jt]s)$)${OUTSIDE_SRC}`,
+			message: `${USE_ALIAS} A file that scripts/ or astro.config.ts loads keeps the relative path, with its extension.`,
+		}),
+	},
+	{
+		files: ['src/**/*.astro', 'src/**/*.astro/*.{js,ts}'],
+		rules: importAndLinkRules({ regex: `^\\.\\./${OUTSIDE_SRC}`, message: USE_ALIAS }),
 	},
 	{
 		files: ['src/**', 'config/**', 'scripts/**'],

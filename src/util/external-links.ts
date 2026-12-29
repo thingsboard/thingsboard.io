@@ -38,7 +38,7 @@ export const newTabLinkLabel = (name: string, href?: string): string =>
 		: `${name} (opens in a new tab)`;
 
 /**
- * target/rel for a link declared off-site (an `external` prop) rather than derived from its href.
+ * target/rel for a link whose caller decides that it opens in a new tab, whatever its href.
  * A fresh object per call: Astro appends a scoped class onto the object it spreads.
  */
 export const newTabAttrs = (open: boolean): { target?: '_blank'; rel?: string } =>

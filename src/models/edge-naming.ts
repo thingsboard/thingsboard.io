@@ -5,10 +5,8 @@
  * version comparison rather than a hardcoded `-pe` / `PE` in each page.
  */
 
-// Relative imports on purpose: `edge-upgrade-instructions.ts` imports this module and
-// is pulled into the Astro config chain, which loads before tsconfig path aliases apply.
-import { EDGE_NEUTRAL_NAMES_FROM_VER, EDGE_PE_FULL_VER, EDGE_VER, artifactVersion } from '@data/versions.ts';
-import { versionAtLeast } from './upgrade-shared.ts';
+import { EDGE_NEUTRAL_NAMES_FROM_VER, EDGE_PE_FULL_VER, EDGE_VER, artifactVersion } from '@data/versions';
+import { versionAtLeast } from './upgrade-shared';
 
 /**
  * True for Edge PE releases published under PE names: `thingsboard/tb-edge-pe` images
