@@ -1,14 +1,14 @@
 import type { StarlightRouteData } from '@astrojs/starlight/route-data';
 import { Products, professionalCounterpart } from '@models/site.models.ts';
-import { allPages } from '~/content';
-import { PROD_ORIGIN } from '~/consts';
+import { allPages } from '@root/content';
+import { PROD_ORIGIN } from '@root/consts';
 import {
 	getLanguageFromSlug,
 	getLanguagePrefix,
 	getVersionFromSlug,
 	getVersionPrefix,
 	stripLanguagePrefix,
-} from '~/util/path-utils';
+} from '@util/path-utils';
 // No alias covers `config/`; relative import is the only option here.
 import { normalizeSitemapPath } from '../../config/sitemap-source-registry';
 

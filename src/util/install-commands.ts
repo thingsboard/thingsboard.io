@@ -1,4 +1,4 @@
-import { CE_FULL_VER, PE_FULL_VER } from '~/data/versions';
+import { CE_FULL_VER, PE_FULL_VER } from '@data/versions';
 
 /**
  * `git clone && cd` snippet for the `thingsboard-{ce|pe}-k8s` repos.

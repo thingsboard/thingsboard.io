@@ -304,7 +304,7 @@ def write_page(output_file, sidebar_label, content):
     if description:
         front += description + '\n'
     front += f'sidebar:\n  label: {sidebar_label}\n---\n\n'
-    front += "import Banner from '~/components/Banner.astro';\n\n"
+    front += "import Banner from '@components/Banner.astro';\n\n"
 
     os.makedirs(os.path.dirname(os.path.abspath(output_file)), exist_ok=True)
     with open(output_file, 'w') as f:
