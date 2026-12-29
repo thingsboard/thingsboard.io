@@ -3,7 +3,7 @@
  * Import in MDX includes to show the correct hostname for each product edition.
  */
 
-import { Products } from '~/models/site.models';
+import { Products } from '@models/site.models';
 
 export interface HostConfig {
 	/** Human-readable label, e.g. "localhost" or "ThingsBoard Cloud" */
