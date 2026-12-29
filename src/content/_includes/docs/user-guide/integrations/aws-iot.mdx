@@ -672,7 +672,7 @@ aws iot-data publish \
 
 ## Configure Downlink
 
-ThingsBoard publishes downlinks to AWS IoT Core when the Rule Engine routes a message to the integration — for example, after a shared attribute update. Downlinks are always published with QoS 1. The topic comes from the **Downlink topic pattern**: with the default `${topic}`, it is the `topic` value in the downlink converter's output `metadata`. If a placeholder of the pattern has no value in the output `metadata`, or the topic contains `+` or `#`, the downlink is not published and the integration **Events** tab shows a `Downlink` event with status **ERROR**.
+ThingsBoard publishes downlinks to AWS IoT Core when the Rule Engine routes a message to the integration — for example, after a shared attribute update. Downlinks are always published with QoS 1. The topic comes from the **Downlink topic pattern**: with the default `${topic}`, it is the `topic` value in the downlink converter's output `metadata`. If a placeholder of the pattern has no value in the output `metadata`, the integration publishes to the topic with the placeholder text left in it, for example `${topic}`, and the device does not receive the message. The default encoder sets `topic` in every downlink it sends.
 
 The downlink converter turns a <DocLink product={props.product} path="user-guide/rule-engine" target="_blank">Rule Engine</DocLink> message into an MQTT payload. For the full encoder reference, see <DocLink product={props.product} path="user-guide/integrations/downlink-data-converter" target="_blank">Downlink data converter</DocLink>.
 
@@ -695,21 +695,40 @@ For RPC commands, `msg.method` and `msg.params` are available. `msg.params` is a
 6. Click **Add**, then **Apply changes**.
 </Steps>
 
-Encoder used in this guide:
+The encoder below is an example that sends shared attribute changes. The **integration downlink** node passes any message you connect to it; see <DocLink product={props.product} path="user-guide/integrations/downlink-data-converter" target="_blank">Downlink data converter</DocLink>.
 
 <Tabs>
 <TabItem label="TBEL (Recommended)">
 
 ```js
 /** Encoder **/
-// Publish the ThingsBoard message as JSON to the device command topic.
+
+// The integration downlink node passes every message you connect to it in the rule chain.
+// This template is an example: it sends shared attribute changes to the device.
+// To send other messages (RPC, telemetry, your own), connect them to the node and change this script.
+// Do not send server or client attributes, or attributes the device reported itself.
+if (msgType == "POST_ATTRIBUTES_REQUEST"
+        || metadata.scope == "SERVER_SCOPE" || metadata.scope == "CLIENT_SCOPE") {
+    return [];
+}
+
+// Publish the ThingsBoard message as JSON to the device command topic:
+// tb/aws/iot/commands/{deviceName}
+// The device name comes from an Originator fields node in the rule chain: map Name to deviceName (target: Metadata).
 // metadata.topic is read by the integration when Downlink topic pattern is ${topic}.
 
-// Get the device name without surrounding spaces and reject the message if it is missing or empty.
-// The rule chain adds deviceName to the metadata, for example with an originator fields node.
-var deviceName = metadata.deviceName != null ? metadata.deviceName.trim() : null;
-if (deviceName == null || deviceName.isEmpty()) {
-    raiseError("Message metadata has no deviceName");
+// Use the device name exactly as stored, so the topic matches the device.
+// Reject the message if it is missing or blank.
+var deviceName = metadata.deviceName;
+if (deviceName == null || deviceName.trim().isEmpty()) {
+    raiseError("Message metadata has no deviceName. Add an Originator fields node before the integration downlink node and map Name to deviceName.");
+}
+
+// Reject names with characters that MQTT does not allow in a topic level ('/', '+', '#', null character):
+// such a topic would be invalid and the command would not be delivered.
+if (deviceName.indexOf('/') >= 0 || deviceName.indexOf('+') >= 0 || deviceName.indexOf('#') >= 0 || deviceName.indexOf('\u0000') >= 0) {
+    raiseError("Invalid AWS IoT downlink topic: deviceName '" + deviceName +
+            "' must not contain '/', '+', '#' or the null character. Rename the device.");
 }
 
 var result = {
@@ -733,14 +752,33 @@ return result;
 
 ```js
 /** Encoder **/
-// Publish the ThingsBoard message as JSON to the device command topic.
+
+// The integration downlink node passes every message you connect to it in the rule chain.
+// This template is an example: it sends shared attribute changes to the device.
+// To send other messages (RPC, telemetry, your own), connect them to the node and change this script.
+// Do not send server or client attributes, or attributes the device reported itself.
+if (msgType === "POST_ATTRIBUTES_REQUEST"
+        || metadata.scope === "SERVER_SCOPE" || metadata.scope === "CLIENT_SCOPE") {
+    return [];
+}
+
+// Publish the ThingsBoard message as JSON to the device command topic:
+// tb/aws/iot/commands/{deviceName}
+// The device name comes from an Originator fields node in the rule chain: map Name to deviceName (target: Metadata).
 // metadata.topic is read by the integration when Downlink topic pattern is ${topic}.
 
-// Get the device name without surrounding spaces and reject the message if it is missing or empty.
-// The rule chain adds deviceName to the metadata, for example with an originator fields node.
-var deviceName = typeof metadata.deviceName === "string" ? metadata.deviceName.trim() : "";
-if (!deviceName) {
-    throw new Error("Message metadata has no deviceName");
+// Use the device name exactly as stored, so the topic matches the device.
+// Reject the message if it is missing or blank.
+var deviceName = typeof metadata.deviceName === "string" ? metadata.deviceName : "";
+if (!deviceName.trim()) {
+    throw new Error("Message metadata has no deviceName. Add an Originator fields node before the integration downlink node and map Name to deviceName.");
+}
+
+// Reject names with characters that MQTT does not allow in a topic level ('/', '+', '#', null character):
+// such a topic would be invalid and the command would not be delivered.
+if (deviceName.indexOf('/') >= 0 || deviceName.indexOf('+') >= 0 || deviceName.indexOf('#') >= 0 || deviceName.indexOf('\u0000') >= 0) {
+    throw new Error("Invalid AWS IoT downlink topic: deviceName '" + deviceName +
+            "' must not contain '/', '+', '#' or the null character. Rename the device.");
 }
 
 var result = {
@@ -767,7 +805,11 @@ return result;
 - **Other payload** — build the object the device expects instead of `msg`, for example `{ "interval": msg.temperatureUploadFrequency }`.
 - **Non-JSON payload** — set `contentType` to `TEXT` for a plain string, or `BINARY` with a Base64-encoded string.
 - **Other message types** — branch on `msgType` to handle other <DocLink product={props.product} path="reference/rule-engine/message-types" target="_blank">Rule Engine message types</DocLink>.
-- **Device name check** — the encoder stops with the error `Message metadata has no deviceName` if the message has no `deviceName` in its metadata, so a command is never published to `tb/aws/iot/commands/null`. The rule chain adds `deviceName` with an **originator fields** node; see **[Configure the Root Rule Chain](#configure-the-root-rule-chain)**.
+- **Device name check** — the encoder stops with an error, and nothing is published, in two cases:
+  - the message has no `deviceName` in its metadata, or it is blank: `Message metadata has no deviceName. Add an Originator fields node before the integration downlink node and map Name to deviceName.`;
+  - the name contains `/`, `+`, `#`, or the null character, which MQTT does not allow in a topic level: `Invalid AWS IoT downlink topic: ... Rename the device.`
+
+  The rule chain adds `deviceName` with an **Originator fields** node; see **[Configure the Root Rule Chain](#configure-the-root-rule-chain)**.
 
 ### Configure the Root Rule Chain
 
@@ -775,21 +817,23 @@ The encoder builds the topic from `deviceName`, so the rule chain first adds the
 
 <Steps>
 1. Go to **Data processing &#8702; Rule chains** and open the **Root Rule Chain**.
-2. From the **Enrichment** section, drag an **originator fields** node onto the canvas.
+2. From the **Enrichment** section, drag an **Originator fields** node onto the canvas.
 3. Enter a **Name** (for example, `Retrieve device name`) and map the source fields:
    - **Name &#8702; deviceName**
    - **Add mapped originator fields to &#8702; Metadata**
    - Click **Add**.
-4. Connect the **message type switch** node to the **originator fields** node with the **Attributes Updated** relation.
+4. Connect the **message type switch** node to the **Originator fields** node with the **Attributes Updated** relation.
 5. From the **Action** section, drag an **integration downlink** node onto the canvas.
 6. Enter a **Name** (for example, `Downlink to AWS IoT integration`), select your AWS IoT integration, and click **Add**.
-7. Connect the **originator fields** node to the **integration downlink** node with the **Success** relation.
+7. Connect the **Originator fields** node to the **integration downlink** node with the **Success** relation.
 8. Click **Apply changes**.
 </Steps>
 
+In this example, the device gets its shared attributes when they change. To send other messages, also connect the **message type switch** node to the **Originator fields** node with other relations, for example **RPC Request to Device**.
+
 ### Test Downlink
 
-Subscribe to the command topic, then update a shared attribute to trigger a downlink.
+Subscribe to the command topic, then update a shared attribute to trigger a downlink. Turn on **Debug** with **All messages** for the integration again if it has expired.
 
 <Steps>
 1. In the AWS IoT console, go to **Test &#8702; MQTT test client**, open the **Subscribe to a topic** tab, enter `tb/aws/iot/commands/#` in **Topic filter**, and click **Subscribe**. The note *You cannot publish messages to a wildcard topic* only means that you cannot publish to this filter from the same panel; receiving works.
@@ -810,7 +854,8 @@ Subscribe to the command topic, then update a shared attribute to trigger a down
     { src: '/src/assets/images/user-guide/integrations/aws-iot/aws-iot-downlink-verified-3.png', alt: 'AWS MQTT test client — subscription showing a received downlink payload', caption: 'The downlink payload arrives in the AWS MQTT test client' },
   ]} />
 
-- **ThingsBoard, converter events** — go to **Integrations &#8702; Data converters**, open the downlink converter, and select the **Events** tab. **In** shows the Rule Engine message, **Out** shows the encoded payload, and **Metadata** shows the topic and integration name.
+- **ThingsBoard, converter events** — go to **Integrations &#8702; Data converters**, open the downlink converter, and select the **Events** tab. **In** shows the Rule Engine message, **Out** shows the encoded payload and the topic in its `metadata`, and **Metadata** shows the integration name.
+- **ThingsBoard, integration events** — open the integration and select the **Events** tab. A `Downlink` event with status **OK** shows the topic and payload; click <code>&#8901;&#8901;&#8901;</code> in the **Message** column.
 
 ## Troubleshooting
 
@@ -832,8 +877,10 @@ Subscribe to the command topic, then update a shared attribute to trigger a down
 | Integration **Events** show an Uplink event with status ERROR and the error `Creating devices is forbidden!` | **Allow create devices or assets** is off in the integration, and the device does not exist yet. The converter **Out** is correct, but nothing is saved. | Open the integration, click **Toggle edit mode** (pencil icon), turn on **Allow create devices or assets**, and click **Apply changes**. Or create the device first. |
 | Uplink event with status ERROR: message too large | The message exceeds **Max bytes in message** (default 32,368 bytes). | Raise **Max bytes in message** in **Advanced settings**, or send smaller messages.<ShowFor product={props.product} show={[Products.PE]}> For messages above about 80 KB, also raise `TBEL_MAX_TOTAL_ARGS_SIZE` or `JS_MAX_TOTAL_ARGS_SIZE` in `thingsboard.yml`.</ShowFor> |
 | Downlink not received | The rule chain does not reach the **integration downlink** node, or the topic differs from the subscription. | Check the Root Rule Chain wiring and the topic in the integration's **Events**. Check that the policy allows `iot:Publish` on that topic. |
-| Downlink event with status ERROR: unresolved placeholder | The downlink converter output `metadata` has no value for a placeholder of **Downlink topic pattern**, for example `topic`. | Return `metadata.topic` from the encoder, or change the pattern. |
-| Downlink event with status ERROR: `Message metadata has no deviceName` | The message metadata has no `deviceName`, so the encoder stops and the downlink is not published. | Add the **originator fields** node before the **integration downlink** node. |
+| Downlink not received; the integration `Downlink` event has status **OK**, but its topic has placeholder text, for example `${topic}` | The downlink converter output `metadata` has no value for a placeholder of **Downlink topic pattern**, for example `topic`. The integration publishes to the topic with the placeholder text left in it. | Check that **Out** in the downlink converter events has `metadata.topic`. Return `metadata.topic` from the encoder, or change the pattern. |
+| Downlink not sent, the downlink converter event has the error `Message metadata has no deviceName. Add an Originator fields node ...`, and the integration shows a `Downlink` event with status **ERROR** | The message metadata has no `deviceName`, or the value is blank. | Add an **Originator fields** node before the **integration downlink** node and map **Name &#8702; deviceName**. See **[Configure the Root Rule Chain](#configure-the-root-rule-chain)**. |
+| Downlink not sent, the downlink converter event has the error `Invalid AWS IoT downlink topic: ... Rename the device.`, and the integration shows a `Downlink` event with status **ERROR** | The device name contains `/`, `+`, `#`, or the null character. MQTT does not allow these characters in a topic level. | Rename the device. |
+| Downlink not sent after a server attribute change; the downlink converter event has no error, and its **Out** holds an empty list | The default encoder skips server attributes. It also skips client attributes and attributes the device reports. These are not meant for the device. | Use a shared attribute, or change the encoder. |
 
 To read debug events, open the integration or converter, click **Events**, and select an event: **In** is the received data, **Out** is the converter result, and **Error** holds the error text.
 
