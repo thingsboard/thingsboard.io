@@ -28,7 +28,7 @@ These run in no pipeline, so run them by hand when the change touches what they 
 | Command | Run it after changing |
 |---|---|
 | `pnpm lint:dualrender` | IoT Hub listing cards, their clone templates, or `iot-hub-listing-card-bind.ts`: checks that the server render and the client-cloned render still agree |
-| `pnpm lint:landmarks` | pages or layouts, links to a Cloud or License Portal sign-up (such a page must load the `UtmTracker.astro` script), marketing comparison tables, the site-wide tags in `starlight/SkipLink.astro`, a `firstFrameAfter` id or its marker. Starlight already emits the page's one `<main>`, so a page never adds its own |
+| `pnpm lint:landmarks` | pages or layouts, links to a Cloud or License Portal sign-up (such a page must load the `UtmTracker.astro` script), marketing comparison tables, the site-wide tags in `starlight/SkipLink.astro`, a `firstFrameAfter` id or its marker, the docs breadcrumbs (`src/util/docs-trail.ts`, `starlight/PageTitle.astro`, `starlight/DocHero.astro`) or the sidebar groups they come from. Starlight already emits the page's one `<main>`, so a page never adds its own |
 | `pnpm lint:buttons` | a button that leads to Cloud sign-up or sign-in, the License Portal or Contact us (a link or a popup opener), or a contact form: each needs a fixed ID, see `.claude/rules/tracked-buttons.md` |
 | `pnpm lint:css` | a component with a large `<style>`, or `starlight/Head.astro` |
 
@@ -40,7 +40,7 @@ Run the checks for what you changed once, not again after they pass, unless a la
 - Most docs pages are thin stubs whose text is in `src/content/_includes/docs/`, shared between products. The rest hold their text themselves.
 - `src/pages/docs/` holds the data-driven docs routes the collection can't express: the per-family releases tables and upgrade instructions.
 - A new marketing landing gets its own social card only if `MARKETING_ALLOWLIST` (`src/util/ogContext.ts`) covers its pathname; add it if no `/*` entry does.
-- The sidebar is `astro.sidebar.ts`; `sidebarTabLinksByPrefix` there sets each product's tabs. It concatenates every product's items, and `src/routeData.ts` filters them per request.
+- The sidebar is `astro.sidebar.ts`; `sidebarTabLinksByPrefix` there sets each product's tabs. It concatenates every product's items, and `src/routeData.ts` filters them per request. The breadcrumbs above a docs title, and their structured data, take their names from it.
 - `src/components/starlight/` replaces Starlight's own components. `src/components/IotHub/IotHubMarkdown.astro` carries a copy of the `LinkButton` styles, because importing that component puts them on every page; compare the copy with the original when updating Starlight.
 - `config/integrations/llms-txt.ts` writes the `llms.txt` files after a build; `pnpm dev` does not serve them. A key page listed there that stops being indexable fails the build.
 
@@ -48,11 +48,13 @@ Skills in the `docs` plugin cover whole tasks: `edit-doc`, `style-check`, `redir
 
 ## Code style
 
-- Import through the `@` aliases in `tsconfig.json`, picking the most specific one; `@root/*` is the fallback. Do not use `../../` or the older `~/*` alias in new code. SCSS `@use` takes relative paths.
-- **Exception:** a `src/` file that `scripts/*.ts` imports, directly or through other imports (`src/data/redirects.ts`, `src/util/sign-up-links.ts`, …), uses relative imports with the extension, e.g. `'./cloud-regions.ts'`, because those scripts run in plain Node, which resolves no aliases. Such a file must also not read `window` while it loads. Files that `astro.config.ts` loads, directly or through other imports (`src/models/upgrade-instructions.ts`, `src/models/edge-upgrade-instructions.ts`, …), use relative imports too: the config loads before the aliases apply.
+- Import through the `@` aliases in `tsconfig.json`, picking the most specific one; `@root/*` is the fallback. In code files under `src/`, ESLint rejects the older `~/*` alias and `../` paths that stay inside `src/`; do not use them in new `.mdx` files either. SCSS `@use` takes relative paths.
+- **Exception:** a `src/` file that `scripts/*.ts` imports, directly or through other imports (`src/data/redirects.ts`, `src/util/sign-up-links.ts`, …), uses relative imports with the extension, e.g. `'./cloud-regions.ts'`, because those scripts run in plain Node, which resolves no aliases. Such a file must also not read `window` while it loads. Files that `astro.config.ts` loads, directly or through other imports (`src/models/upgrade-instructions.ts`, `src/models/edge-upgrade-instructions.ts`, …), use relative imports too, because the config loads before the aliases apply.
+- In code files under `src/`, import Starlight's components one by one (`@starlight/components/Badge.astro`); the ESLint message names the right import. `.mdx` pages may use `@astrojs/starlight/components`, except for `Tabs`, `TabItem` and `Icon`: import `@components/Tabs.astro`, `@components/TabItem.astro` and `@components/starlight/Icon.astro`. In code files `Code` comes from `astro-expressive-code/components`; update that package together with Starlight, so that both use one version.
+- An `<a>` that opens in a new tab spreads a helper from `@util/external-links` after its other attributes: `newTabAttrs(true)` when it always does, `externalLinkAttrs(href)` when only off-site addresses should. ESLint does not see a `target` in an attribute object or an HTML string.
 - Current ThingsBoard product versions in image tags, URLs and commands come from `@data/versions` (upgrade steps use the version lists in `src/models/`), and Edge PE names from `@models/edge-naming`; never type them by hand.
 - Tabs in code files; spaces in JSON, Markdown, MDX, YAML and TOML. Prettier settings are in `.prettierrc`; many existing files are not formatted with it, so format only what you change.
-- Do not mention Figma or its node IDs in comments: most readers cannot open the file, and IDs go stale. Say "the design" and describe what is implemented.
+- Do not mention Figma or its node IDs in comments: most readers cannot open the file, and IDs go stale. Say "the design" and describe what is implemented. ESLint checks script and `{/* */}` comments, not styles or HTML comments.
 - `window` globals set by `is:inline` or plain scripts and used site-wide (`dataLayer`, `gtag`, `tbConsent`, `tbCloudRegion`) are typed in `src/global.d.ts`. It stays ambient, with no imports or exports; reference a module's type inline as `import('@util/…').Type`. A global only one component or module uses keeps a `declare global` next to its owner. Fields on `App.Locals` are always declared in `src/global.d.ts`.
 - `<script is:inline>`, files inlined with `?raw` (e.g. `src/scripts/cloud-region.js`) and HTML `<!-- -->` comments reach visitors as written (`compressHTML: false`). Put explanations in an Astro `{/* */}` comment or in the `.ts` that wraps the script.
 

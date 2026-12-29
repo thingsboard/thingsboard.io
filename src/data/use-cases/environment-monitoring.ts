@@ -60,13 +60,13 @@ export const data: UseCaseData = {
 		shortText:
 			'Sensors send data to ThingsBoard directly over MQTT, HTTP, CoAP, or LwM2M, from LoRaWAN, NB-IoT, or Sigfox networks, or via a platform integration with another cloud.',
 		longText: [
-			'The rule engine analyzes incoming messages as they arrive, raises alarms, and routes data to dashboards. Operators see alarms and performance metrics in real time from one interface.',
+			'The rule engine analyzes incoming messages as they arrive and routes data to dashboards, while alarm rules raise alarms. Operators see alarms and performance metrics in real time from one interface.',
 		],
 		schemeSrc: '/src/assets/schemas/environment-monitoring.svg',
 		schemeAlt:
-			'IoT solution architecture: devices connect via protocols and gateways to ThingsBoard for alarms, dashboards, notifications, and data lakes',
+			'IoT solution architecture: devices connect directly or through platform integrations to ThingsBoard for alarms, dashboards, notifications, and data lakes',
 		schemeCaption:
-			'IoT solution architecture: devices connect via protocols and gateways to ThingsBoard for processing, visualization, and automation',
+			'IoT solution architecture: devices connect directly or through platform integrations to ThingsBoard for processing, visualization, and automation',
 	},
 	dashboardStructure: {
 		title: 'Environmental monitoring dashboard',
@@ -76,7 +76,7 @@ export const data: UseCaseData = {
 			{
 				title: 'Environment monitoring state',
 				description:
-					'Dashboard provides real-time monitoring of sensor data with interactive charts displaying metrics like temperature and humidity. The interface allows configuring alarm thresholds and sensor locations while showing active alarms with severity levels. You can analyze historical data and manage device settings.',
+					'Dashboard provides real-time monitoring of sensor data with a sensor map and a table of metrics like temperature and humidity. The interface allows configuring alarm thresholds and sensor locations while showing active alarms with severity levels. You can analyze historical data and manage device settings.',
 				image: '/src/assets/images/usecases/environment-monitoring/environment-monitoring-2.webp',
 				imageAlt: 'Dashboard with sensor status, critical alarm, and map location of sensors',
 				imageTitle:
