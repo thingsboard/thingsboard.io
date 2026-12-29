@@ -1,13 +1,13 @@
 import { Products, professionalCounterpart } from '@models/site.models.ts';
-import { allPages } from '~/content';
-import { PROD_ORIGIN } from '~/consts';
+import { allPages } from '@root/content';
+import { PROD_ORIGIN } from '@root/consts';
 import {
 	getLanguageFromSlug,
 	getLanguagePrefix,
 	getVersionFromSlug,
 	getVersionPrefix,
 	stripLanguagePrefix,
-} from '~/util/path-utils';
+} from '@util/path-utils';
 
 /**
  * Maps "free" product versions to their "professional" canonical equivalents.

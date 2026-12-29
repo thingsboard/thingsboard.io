@@ -1,10 +1,10 @@
 import type { CaseStudyData } from './types';
 
-import heroImage from '~/assets/case-studies/solandtec/hero.webp';
-import logoImage from '~/assets/case-studies/solandtec/logo.webp';
-import edgeCloudImage from '~/assets/case-studies/solandtec/edge-cloud.webp';
-import lifecycleImage from '~/assets/case-studies/solandtec/lifecycle.webp';
-import analysisImage from '~/assets/case-studies/solandtec/analysis.webp';
+import heroImage from '@root/assets/case-studies/solandtec/hero.webp';
+import logoImage from '@root/assets/case-studies/solandtec/logo.webp';
+import edgeCloudImage from '@root/assets/case-studies/solandtec/edge-cloud.webp';
+import lifecycleImage from '@root/assets/case-studies/solandtec/lifecycle.webp';
+import analysisImage from '@root/assets/case-studies/solandtec/analysis.webp';
 
 export const data: CaseStudyData = {
 	title: 'How SOLANDTEC Secured Blower Reliability in Water Treatment with ThingsBoard',

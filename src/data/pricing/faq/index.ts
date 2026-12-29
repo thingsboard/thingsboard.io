@@ -1,4 +1,4 @@
-import type { FaqCategory } from '../types';
+import type { FaqCategory } from '@data/pricing/types';
 
 import { tbCloudFaq } from './tb-cloud';
 import { tbPrivateCloudFaq } from './tb-private-cloud';

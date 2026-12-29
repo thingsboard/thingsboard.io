@@ -1,4 +1,4 @@
-import { allPages } from '~/content';
+import { allPages } from '@root/content';
 import { hasCommunityRelease } from '@models/community-cutoff';
 import { RELEASE_FAMILIES, familySlug } from '@models/releases-table';
 import { UPGRADE_FAMILIES, getFamilySlug } from '@models/upgrade-instructions';
