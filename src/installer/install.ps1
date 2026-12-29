@@ -1,9 +1,9 @@
 # Installs ThingsBoard on Docker: one server, PostgreSQL, in-memory queue.
 #
-#   irm https://thingsboard.io/install.ps1 | iex
-#   & ([scriptblock]::Create((irm https://thingsboard.io/install.ps1))) -Expose network -Port 9000
+#   irm @@SITE@@/install.ps1 | iex
+#   & ([scriptblock]::Create((irm @@SITE@@/install.ps1))) -Expose network -Port 9000
 #
-# To read it first, open https://thingsboard.io/install.ps1 in a browser.
+# To read it first, open @@SITE@@/install.ps1 in a browser.
 #
 # Run it again to start, repair or update the installation; data and settings are kept.
 # Works with Windows PowerShell 5.1. It throws and never exits: `exit` would close the user's window.
@@ -15,7 +15,7 @@ function Show-InstallerHelp {
 Installs or updates ThingsBoard on Docker. It asks for the settings; the options are
 answers in advance.
 
-  & ([scriptblock]::Create((irm https://thingsboard.io/install.ps1))) [options]
+  & ([scriptblock]::Create((irm @@SITE@@/install.ps1))) [options]
 
   -Expose local|network  Who can reach ThingsBoard: only this computer (default),
                          or every device in the network
@@ -35,7 +35,7 @@ answers in advance.
 With `$env:TB_INSTALL_DOCKER = '1' the script installs or starts Docker without a
 question, and still asks the others.
 
-Documentation: https://thingsboard.io/docs/pe/installation/docker-windows/
+Documentation: @@SITE@@/docs/pe/installation/docker-windows/
 "@
 }
 
@@ -336,7 +336,7 @@ function Install-ThingsBoard {
 	)
 
 	$ErrorActionPreference = 'Stop'
-	$docs = 'https://thingsboard.io/docs/pe'
+	$docs = '@@SITE@@/docs/pe'
 	$databaseVolume = 'tb-installer-postgres-data'
 	if ($Help) { return Show-InstallerHelp }
 
@@ -368,7 +368,7 @@ function Install-ThingsBoard {
 
 	# The whole command for another run: a script from a pipe has no file to run again.
 	$commandEnd = ''
-	$commandStart = '& ([scriptblock]::Create((irm https://thingsboard.io/install.ps1)))'
+	$commandStart = '& ([scriptblock]::Create((irm @@SITE@@/install.ps1)))'
 
 	$interactive = [Environment]::UserInteractive -and -not [Console]::IsInputRedirected
 	if (-not $Yes -and -not $interactive) {
@@ -571,6 +571,12 @@ function Install-ThingsBoard {
 					})
 			}
 			if (-not $busy.Count) { break }
+			# Name the container, not the Docker process that holds its port.
+			$busy = @($busy | ForEach-Object {
+					$published = $_.Split(' ')[0]
+					$container = @(Invoke-Native { docker ps --filter "publish=$published" --format '{{.Names}}' 2>$null })[0]
+					if ($container) { "$published Docker container $container" } else { $_ }
+				})
 			$taken = @($Port, $IntegrationsPort | Where-Object { "$busy" -match "(^| )$_/" })
 			$fixed = @($busy | Where-Object { -not $_.StartsWith("$Port/") -and -not $_.StartsWith("$IntegrationsPort/") })
 			$ui = [int]$Port
@@ -579,14 +585,14 @@ function Install-ThingsBoard {
 			if ($taken -contains $IntegrationsPort) { $integrations = Get-NextPort $integrations @([int]$Port, $integrations, $ui) }
 			# The other ports cannot be changed, so with one of them busy there is nothing to ask.
 			if (-not $Yes -and -not $fixed.Count) {
-				Write-Host "Other programs use these ports: $($busy -join ', ')."
+				Write-Host "These ports are already in use: $($busy -join ', ')."
 				if ($taken -contains $Port) { $Port = Read-Port 'Another port for the web interface' $ui $IntegrationsPort }
 				if ($taken -contains $IntegrationsPort) {
 					$IntegrationsPort = Read-Port 'Another port for remote integrations' $integrations $Port
 				}
 				continue
 			}
-			$advice = 'Stop those programs and run this command again.'
+			$advice = 'Stop those programs or containers and run this command again.'
 			if ($taken.Count -and $Yes) {
 				# Without earlier settings in .env the defaults apply, and the command can stay short.
 				$options = ''
@@ -598,7 +604,7 @@ function Install-ThingsBoard {
 				if ($Upgrade) { $options += ' -Upgrade' }
 				$advice += "`nTo use another port instead of $($taken -join ' and '), run`n  $commandStart$options$commandEnd -Yes"
 			}
-			throw "These ports are used by other programs: $($busy -join ', '). $advice"
+			throw "These ports are already in use: $($busy -join ', '). $advice"
 		}
 		if ($action -ne 'start') { Show-ResourceWarnings }
 
@@ -722,7 +728,7 @@ function Install-ThingsBoard {
 			} elseif ($commandEnd) {
 				$lines += "  $commandStart$commandEnd"
 			} else {
-				$lines += '  irm https://thingsboard.io/install.ps1 | iex'
+				$lines += '  irm @@SITE@@/install.ps1 | iex'
 			}
 		}
 		$lines += '', "Logs:              $prefix logs -f", "Stop:              $prefix stop", "Start:             $prefix up -d"

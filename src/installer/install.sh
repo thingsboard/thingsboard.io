@@ -2,18 +2,18 @@
 #
 # Installs ThingsBoard on Docker: one server, PostgreSQL, in-memory queue.
 #
-#   curl -fsSL https://thingsboard.io/install | bash
-#   curl -fsSL https://thingsboard.io/install | bash -s -- --expose network --port 9000
+#   curl -fsSL @@SITE@@/install | bash
+#   curl -fsSL @@SITE@@/install | bash -s -- --expose network --port 9000
 #
 # To read it first:
 #
-#   curl -fsSL https://thingsboard.io/install -o install.sh && less install.sh && bash install.sh
+#   curl -fsSL @@SITE@@/install -o install.sh && less install.sh && bash install.sh
 #
 # Run it again to start, repair or update the installation; data and settings are kept.
 # Works with bash 3.2, the version macOS has.
 
 SCRIPT_VERSION='@@TB_VERSION@@'
-DOCS='https://thingsboard.io/docs/pe'
+DOCS='@@SITE@@/docs/pe'
 DB_VOLUME='tb-installer-postgres-data'
 
 print_help() {
@@ -21,7 +21,7 @@ print_help() {
 Installs or updates ThingsBoard on Docker. It asks for the settings; the options are
 answers in advance.
 
-  curl -fsSL https://thingsboard.io/install | bash -s -- [options]
+  curl -fsSL @@SITE@@/install | bash -s -- [options]
 
   --expose local|network  Who can reach ThingsBoard: only this computer (default),
                           or every device in the network
@@ -487,8 +487,9 @@ list_listeners() {
 		ss -Hltnp 2>/dev/null | awk '{ name = ""; if (match($0, /\(\("[^"]+"/)) name = substr($0, RSTART + 3, RLENGTH - 4); print "tcp", $4, name }'
 		ss -Hlunp 2>/dev/null | awk '{ name = ""; if (match($0, /\(\("[^"]+"/)) name = substr($0, RSTART + 3, RLENGTH - 4); print "udp", $4, name }'
 	elif command -v lsof >/dev/null 2>&1; then
-		lsof -nP -iTCP -sTCP:LISTEN 2>/dev/null | awk 'NR > 1 { print "tcp", $9, $1 }'
-		lsof -nP -iUDP 2>/dev/null | awk 'NR > 1 && $9 !~ /->/ { print "udp", $9, $1 }'
+		# "+c 0": whole process names, not the first 9 characters.
+		lsof +c 0 -nP -iTCP -sTCP:LISTEN 2>/dev/null | awk 'NR > 1 { print "tcp", $9, $1 }'
+		lsof +c 0 -nP -iUDP 2>/dev/null | awk 'NR > 1 && $9 !~ /->/ { print "udp", $9, $1 }'
 	fi
 }
 
@@ -502,16 +503,28 @@ ports_in_use() {
 			key = port "/" $1
 			bind = key == ui "/tcp" ? ui_bind : device_bind
 			if (bind != "0.0.0.0" && address != bind && address !~ /^(\*|0\.0\.0\.0|::)$/) next
-			if (!(key in busy) || busy[key] == "") busy[key] = $3
+			# lsof prints a space in a name as "\x20".
+			name = $0; sub(/^[^ ]+ [^ ]+ ?/, "", name); gsub(/\\x20/, " ", name)
+			if (!(key in busy) || busy[key] == "") busy[key] = name
 		}
 		END { for (i = 1; i <= n; i++) if (need[i] in busy) print need[i] (busy[need[i]] == "" ? "" : " " busy[need[i]]) }'
+}
+
+# name_containers BUSY: the same lines with the container instead of the Docker process that holds its port.
+name_containers() {
+	local port process container
+	printf '%s\n' "$1" | while read -r port process; do
+		container="$(dk ps --filter "publish=$port" --format '{{.Names}}' </dev/null 2>/dev/null | head -n 1)"
+		[ -z "$container" ] || process="Docker container $container"
+		printf '%s\n' "$port${process:+ $process}"
+	done
 }
 
 # command_with OPTIONS: the whole command for another run; a script from a pipe has no file to run again.
 command_with() {
 	local options="$1"
 	[ "$TB_DIR" = "${HOME:-}/thingsboard" ] || options="$options${options:+ }--dir $(printf '%q' "$TB_DIR")"
-	printf 'curl -fsSL https://thingsboard.io/install | bash%s' "${options:+ -s -- $options}"
+	printf 'curl -fsSL @@SITE@@/install | bash%s' "${options:+ -s -- $options}"
 }
 
 # next_port PORT TAKEN: the next one that ThingsBoard does not use itself.
@@ -543,7 +556,8 @@ check_ports() {
 	while :; do
 		busy="$(busy_ports "$1")"
 		[ -n "$busy" ] || return 0
-		advice='Stop those programs and run this command again.' cockpit='' taken='' options=''
+		busy="$(name_containers "$busy")"
+		advice='Stop those programs or containers and run this command again.' cockpit='' taken='' options=''
 		others="$(printf '%s\n' "$busy" | grep -v "^$TB_UI_PORT/" | grep -v "^$TB_INTEGRATIONS_PORT/")"
 		ui="$TB_UI_PORT" integrations="$TB_INTEGRATIONS_PORT"
 		case "$NEWLINE$busy" in *"$NEWLINE$TB_UI_PORT/"*) taken="$TB_UI_PORT" ui="$(next_port "$TB_UI_PORT" '')" ;; esac
@@ -558,7 +572,7 @@ Port 9090 belongs to Cockpit, the web console of this server. If you do not need
 		# The other ports cannot be changed, so with one of them busy there is nothing to ask.
 		[ "$ASSUME_YES" = 0 ] && [ -z "$others" ] || break
 		say ""
-		say "Other programs use these ports:"
+		say "These ports are already in use:"
 		printf '%s\n' "$busy" | sed 's/^/  /'
 		[ -z "$cockpit" ] || say "${cockpit#"$NEWLINE"}"
 		if [ "$ui" != "$TB_UI_PORT" ]; then
@@ -580,7 +594,7 @@ Port 9090 belongs to Cockpit, the web console of this server. If you do not need
 To use another port instead of $taken, run
   $(command_with "${options# }") --yes$cockpit"
 	fi
-	die "These ports are used by other programs:
+	die "These ports are already in use:
 $(printf '%s\n' "$busy" | sed 's/^/  /')
 $advice"
 }
