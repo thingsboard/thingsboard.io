@@ -248,14 +248,8 @@ function Get-BusyPorts([string]$UiBind, [string]$DeviceBind, [int]$UiPort, [int]
 			"$($_.LocalPort)/$($_.Kind)" -eq $port -and ($bind -eq '0.0.0.0' -or @('0.0.0.0', '::', $bind) -contains $_.LocalAddress)
 		} | Select-Object -First 1
 		if ($found) {
-			# The process of a container's port is a part of Docker, which does not say what to stop.
-			$container = @(Invoke-Native { docker ps --filter "publish=$port" --format '{{.Names}}' 2>$null })[0]
-			if ($container) {
-				"$port Docker container $container"
-			} else {
-				$process = Get-Process -Id $found.OwningProcess -ErrorAction SilentlyContinue
-				"$port $($process.ProcessName)".Trim()
-			}
+			$process = Get-Process -Id $found.OwningProcess -ErrorAction SilentlyContinue
+			"$port $($process.ProcessName)".Trim()
 		}
 	}
 }
@@ -577,6 +571,12 @@ function Install-ThingsBoard {
 					})
 			}
 			if (-not $busy.Count) { break }
+			# Name the container, not the Docker process that holds its port.
+			$busy = @($busy | ForEach-Object {
+					$published = $_.Split(' ')[0]
+					$container = @(Invoke-Native { docker ps --filter "publish=$published" --format '{{.Names}}' 2>$null })[0]
+					if ($container) { "$published Docker container $container" } else { $_ }
+				})
 			$taken = @($Port, $IntegrationsPort | Where-Object { "$busy" -match "(^| )$_/" })
 			$fixed = @($busy | Where-Object { -not $_.StartsWith("$Port/") -and -not $_.StartsWith("$IntegrationsPort/") })
 			$ui = [int]$Port

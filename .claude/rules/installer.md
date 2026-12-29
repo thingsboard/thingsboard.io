@@ -8,7 +8,7 @@ paths:
 
 # One-line installer
 
-`src/installer/` holds the templates of the scripts behind `https://thingsboard.io/install` (bash; `/install` redirects to `/install.sh`, with and without a slash) and `/install.ps1` (PowerShell). `render.ts` puts the site origin (`PUBLIC_SITE_URL` on staging), `PE_FULL_VER` and `installerYaml` into them, so a version bump in `src/data/versions.ts` is all a release needs, after its images are on Docker Hub.
+`src/installer/` holds the templates of the scripts behind `https://thingsboard.io/install` (bash; `/install` redirects to `/install.sh`, with and without a slash) and `/install.ps1` (PowerShell). `render.ts` puts the origin of the build, `PE_FULL_VER` and `installerYaml` into them, so a version bump in `src/data/versions.ts` is all a release needs, after its images are on Docker Hub.
 
 - The two scripts share the files they write (`.env`, `.installer`, `docker-compose.yml`) and behave alike. Change both.
 - `install.sh` must run in bash 3.2 (macOS), and everything in it is a function called on the last line, so a partly downloaded script does nothing.

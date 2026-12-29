@@ -503,13 +503,14 @@ ports_in_use() {
 			key = port "/" $1
 			bind = key == ui "/tcp" ? ui_bind : device_bind
 			if (bind != "0.0.0.0" && address != bind && address !~ /^(\*|0\.0\.0\.0|::)$/) next
-			if (!(key in busy) || busy[key] == "") busy[key] = $3
+			# lsof prints a space in a name as "\x20".
+			name = $0; sub(/^[^ ]+ [^ ]+ ?/, "", name); gsub(/\\x20/, " ", name)
+			if (!(key in busy) || busy[key] == "") busy[key] = name
 		}
 		END { for (i = 1; i <= n; i++) if (need[i] in busy) print need[i] (busy[need[i]] == "" ? "" : " " busy[need[i]]) }'
 }
 
-# name_containers BUSY: the same lines, but a port of a container has the name of the container.
-# The process there is a part of Docker, which does not say what to stop.
+# name_containers BUSY: the same lines with the container instead of the Docker process that holds its port.
 name_containers() {
 	local port process container
 	printf '%s\n' "$1" | while read -r port process; do

@@ -1,7 +1,7 @@
 import { installerYaml } from '@data/docker-compose';
 import { PE_FULL_VER } from '@data/versions';
 
-/** Origin of this build (`PUBLIC_SITE_URL` on staging), so that the commands there run the script from there. */
+/** Origin of this build, so that the commands on staging and previews run their own copy of the script. */
 export const INSTALLER_ORIGIN = new URL(import.meta.env.SITE).origin;
 
 /** The response of `/install.sh` and `/install.ps1`: the template with the site, the current version and the Compose file. */
