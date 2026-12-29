@@ -2,7 +2,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { APIContext } from 'astro';
 import { defineRouteMiddleware, type StarlightRouteData } from '@astrojs/starlight/route-data';
-import { tutorialPages as pages } from '~/content';
+import { tutorialPages as pages } from '@root/content';
 import { Products } from '@models/site.models.ts';
 import {
 	getVersionFromSlug,
@@ -16,11 +16,11 @@ import {
 	getProductTitleName,
 	stripLanguagePrefix,
 	type SupportedLanguage,
-} from '~/util/path-utils';
-import { getCanonicalPathname, getProfessionalTwinPathname } from '~/util/canonical';
-import { DOCS_SUFFIX, formatDocsTitle, TITLE_SEPARATOR } from '~/consts';
-import { getOgImageUrl } from '~/util/getOgImageUrl';
-import { getTutorialPages } from '~/util/getTutorialPages';
+} from '@util/path-utils';
+import { getCanonicalPathname, getProfessionalTwinPathname } from '@util/canonical';
+import { DOCS_SUFFIX, formatDocsTitle, TITLE_SEPARATOR } from '@root/consts';
+import { getOgImageUrl } from '@util/getOgImageUrl';
+import { getTutorialPages } from '@util/getTutorialPages';
 import { hasCurrentEntry, type SidebarEntry } from '@util/sidebar';
 import { isAnnouncementExpired, type Announcement } from '@models/announcement';
 import { docsAnnouncements, docsPathAnnouncement } from '@data/docsAnnouncements';
