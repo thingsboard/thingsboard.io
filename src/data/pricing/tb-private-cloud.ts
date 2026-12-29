@@ -7,9 +7,9 @@ import {
 	mobileAppServiceFaqId,
 } from './mobile-app-service';
 
-import edgeIcon from '../../assets/pricing/edge-add-on-icon.svg?raw';
-import trendzIcon from '../../assets/pricing/trendz-add-on-icon.svg?raw';
-import mobileIcon from '../../assets/pricing/wl-add-on-icon.svg?raw';
+import edgeIcon from '@root/assets/pricing/edge-add-on-icon.svg?raw';
+import trendzIcon from '@root/assets/pricing/trendz-add-on-icon.svg?raw';
+import mobileIcon from '@root/assets/pricing/wl-add-on-icon.svg?raw';
 
 export const tbPrivateCloudData: PrivateCloudData = {
 	sectionTitle: 'Choose your plan',

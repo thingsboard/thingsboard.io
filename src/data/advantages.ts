@@ -1,4 +1,4 @@
-import type { AdvantageCard } from '../components/Landing/AdvantagesCarousel.astro';
+import type { AdvantageCard } from '@components/Landing/AdvantagesCarousel.astro';
 
 export const advantagesCards: AdvantageCard[] = [
 	{
