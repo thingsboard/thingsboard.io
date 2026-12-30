@@ -343,8 +343,21 @@ const jsonLd = {
 		const sidebar = document.querySelector('.toc-sidebar')!;
 		const sections = listedSections(sidebar);
 		let active: HTMLAnchorElement | undefined;
+		let clicked: HTMLAnchorElement | undefined;
 		let jumping = false;
 		let wheeled = false;
+
+		const centreActive = () => {
+			wheeled &&= sidebar.matches(':hover');
+			if (jumping) return;
+			// Moved right after a click, the list would put another entry under the mouse.
+			if (clicked !== active) clicked = undefined;
+			// A list that moves back can scroll again, and would take the wheel and the arrow keys from the page.
+			if (clicked || wheeled || sidebar.matches(':focus-visible, :has(:focus-visible)')) return;
+			const visible = sidebar.clientHeight - parseFloat(getComputedStyle(sidebar).paddingBottom);
+			// Not `scrollIntoView`, which could move the page too.
+			sidebar.scrollTo({ top: active ? active.offsetTop - (visible - active.offsetHeight) / 2 : 0 });
+		};
 
 		onViewChange(() => {
 			if (!sidebar.checkVisibility()) return;
@@ -356,17 +369,15 @@ const jsonLd = {
 			link?.classList.add('active');
 			link?.setAttribute('aria-current', 'true');
 			active = link;
-
-			// A list that moves back can scroll again, and would take the wheel and the arrow keys from the page.
-			const inUse =
-				(wheeled && sidebar.matches(':hover')) || sidebar.matches(':focus-visible, :has(:focus-visible)');
-			if (jumping || inUse) return;
-			const visible = sidebar.clientHeight - parseFloat(getComputedStyle(sidebar).paddingBottom);
-			// Not `scrollIntoView`, which could move the page too.
-			sidebar.scrollTo({ top: link ? link.offsetTop - (visible - link.offsetHeight) / 2 : 0 });
+			centreActive();
 		});
 		sidebar.addEventListener('wheel', () => (wheeled = true), { passive: true });
-		document.addEventListener('scrollend', () => (jumping = false));
+		document.addEventListener('scrollend', () => {
+			if (!jumping) return;
+			jumping = false;
+			// In a frame, because a jump without a glide is not marked yet.
+			requestAnimationFrame(centreActive);
+		});
 
 		// Intercept TOC clicks so each click replaces the URL hash instead of pushing a history entry.
 		// Without this, the browser back button walks through every heading visited before leaving the post.
@@ -381,6 +392,7 @@ const jsonLd = {
 				link.closest('details')?.removeAttribute('open');
 				// The jump passes other sections, unless this one is marked: then there may be no `scrollend` either.
 				jumping = link !== active && 'onscrollend' in window;
+				clicked = link;
 				wheeled = false;
 				// behavior: 'auto' defers to CSS scroll-behavior (which already respects prefers-reduced-motion).
 				target.scrollIntoView({ behavior: 'auto', block: 'start' });
