@@ -7,12 +7,20 @@ export const data: UseCaseData = {
 	description:
 		'Monitor and control drawworks, mud pumps, and blowout preventers with oil and gas SCADA in ThingsBoard. Track rig parameters live in the demo.',
 	pageSlug: 'scada-oil-and-gas-drilling-system',
+	cta: {
+		title: 'Build oil and gas SCADA faster',
+		text: 'Install the SCADA drilling system template with a Modbus emulator, or ask our team to develop SCADA for your rigs.',
+		button: {
+			label: 'Get the solution template',
+			href: '/iot-hub/solution-templates/scada-drilling-system/',
+		},
+	},
 	about: {
 		shortText:
-			'SCADA (Supervisory Control and Data Acquisition) and the ThingsBoard platform play a crucial role in automating oil and gas drilling processes.',
+			'Oil and gas SCADA in ThingsBoard brings drilling rig data into one live view: drawworks, drilling mud, blowout preventer, and drill bit, each with its own state and alarms. Operators monitor the whole rig and control equipment from the same dashboard.',
 		longText: [
-			'The main advantage of SCADA (Supervisory Control and Data Acquisition) systems is their ability to monitor production processes in real time and respond quickly to deviations. ThingsBoard provides comprehensive tools to collect, process, and visualize data from SCADA components, such as PLCs (Programmable Logic Controllers) and RTUs (Remote Terminal Units), enabling seamless integration with various industrial processes.',
-			'To illustrate the flexibility of ThingsBoard\'s SCADA integration, we have developed the <a href="/iot-hub/solution-templates/scada-drilling-system/">drilling management system template</a>. This solution demonstrates how SCADA symbols—such as drilling rigs, rotors, hoists, pumps, and preventers—can be utilized to create an efficient and automated drilling control system. It enables the entire drilling process to be visualized on a dashboard, allowing for real-time monitoring of drilling parameters, equipment performance, and safety conditions, ensuring timely detection of anomalies and improved operational efficiency.',
+			'ThingsBoard collects data from PLCs and RTUs on the rig, shows the whole drilling process on one SCADA dashboard, and sends commands back to the equipment.',
+			'The <a href="/iot-hub/solution-templates/scada-drilling-system/">drilling management system template</a> includes a Modbus emulator, so you can run it before connecting real equipment. More examples: the <a href="/use-cases/scada/">SCADA dashboard demo</a> and <a href="/use-cases/scada-energy-management/">energy management</a>.',
 		],
 		demoUrl:
 			'https://thingsboard.cloud/dashboard/febfdb90-3170-11f0-858a-67efd1bc8a87?publicId=7aa99e80-8acd-11ef-a59e-a9c993dbec14',
@@ -24,7 +32,7 @@ export const data: UseCaseData = {
 			{
 				src: '/src/assets/images/usecases/scada-drilling-system/scada-drilling-overview-1.webp',
 				alt: 'Main state of SCADA drilling system dashboard',
-				title: 'Main mimic diagram: rig, pumps, mud tanks and flow',
+				title: 'Main mimic diagram: rig, pump, mud tanks and flow',
 				width: 1310,
 				height: 679,
 			},
@@ -45,7 +53,7 @@ export const data: UseCaseData = {
 		],
 	},
 	solutionStructure: {
-		title: 'Solution structure',
+		title: 'How oil and gas SCADA works',
 		shortText: '',
 		schemeSrc: '/src/assets/schemas/oil-and-gas.svg',
 		schemeAlt: 'SCADA oil and gas drilling solution structure',
@@ -55,6 +63,7 @@ export const data: UseCaseData = {
 		benefits: SCADA_COMMON_BENEFITS,
 	},
 	scadaKeyFunctions: {
+		title: 'SCADA symbols for drilling rigs',
 		highPerformance: [
 			{
 				title: 'Connection components',
@@ -109,7 +118,7 @@ export const data: UseCaseData = {
 		traditional: [],
 	},
 	dashboardStructure: {
-		title: 'Dashboard structure',
+		title: 'Drilling rig SCADA dashboard',
 		panels: [
 			{
 				title: 'Main drilling SCADA system state',
@@ -125,26 +134,26 @@ export const data: UseCaseData = {
 				description:
 					'This interactive SCADA dashboard allows operators to monitor real-time drilling performance, equipment status, and environmental conditions. Users can track drill bit position, well pressure, mud flow, and mechanical tension, ensuring optimal drilling efficiency. The dashboard provides control options for key components such as the rotor, preventer, and drawworks, allowing operators to make adjustments directly from the interface. By analyzing real-time data on temperature, vibration, and gas cut levels, the system helps prevent equipment failures and operational risks, enhancing drilling safety and performance.',
 				image: '/src/assets/images/usecases/scada-drilling-system/drilling-data.webp',
-				imageAlt: 'Data monitoring SCADA dashboard with telemetry tables and trend charts',
-				imageTitle:
-					'Data monitoring view with real-time telemetry tables and historical trend analysis',
+				imageAlt:
+					'Data monitoring SCADA dashboard with live readings of the drill bit, preventer, rotor, drawwork, and drilling mud, and equipment controls',
+				imageTitle: 'Data monitoring view with real-time readings and equipment controls',
 			},
 			{
 				title: 'Drilling rig state',
 				description:
 					'Operators can oversee and control drilling rig operations, including rotary speed, hoisting speed, and pressure monitoring. The dashboard includes real-time graphs for load analysis and drilling progress, ensuring operational safety and efficiency.',
 				image: '/src/assets/images/usecases/scada-drilling-system/drilling-rig.webp',
-				imageAlt: 'Drilling rig SCADA dashboard with structural status indicators',
-				imageTitle:
-					'Drilling rig overview with real-time structural and mechanical status monitoring',
+				imageAlt: 'Drilling rig SCADA dashboard with hoist speed, pressure, rotary speed, and hook load',
+				imageTitle: 'Drilling rig overview with real-time mechanical readings',
 			},
 			{
 				title: 'Drawwork state',
 				description:
-					'This section focuses on hoisting and lowering the drill string. Operators can adjust the lifting speed, direction, and tension. The dashboard displays vibration levels, position tracking, and inclination monitoring, providing full control over the drawwork system.',
+					'This section focuses on hoisting and lowering the drill string. Operators can adjust the lifting speed and direction. The dashboard displays tension, vibration levels, position tracking, and inclination monitoring, providing full control over the drawwork system.',
 				image: '/src/assets/images/usecases/scada-drilling-system/drilling-drawwork.webp',
 				imageAlt: 'Drawwork SCADA dashboard with hoisting system parameters',
-				imageTitle: 'Drawwork monitoring dashboard showing drum speed, hook load, and brake status',
+				imageTitle:
+					'Drawwork monitoring dashboard showing tension, lifting speed, position, inclination, and vibration',
 			},
 			{
 				title: 'Preventer (BOP) state',
@@ -153,7 +162,7 @@ export const data: UseCaseData = {
 				image: '/src/assets/images/usecases/scada-drilling-system/drilling-preventer.webp',
 				imageAlt: 'BOP preventer SCADA dashboard with safety status indicators',
 				imageTitle:
-					'Blowout Preventer monitoring with accumulator pressure and ram status indicators',
+					'Blowout Preventer monitoring with well pressure, temperature, system leak, vibration, and flow rate',
 			},
 			{
 				title: 'Drill bit state',
@@ -161,15 +170,14 @@ export const data: UseCaseData = {
 					'This section tracks drilling speed, bit position, vibration, and temperature at the bottom of the well. Operators can assess the rate of penetration (ROP) and ensure that drilling conditions remain within optimal parameters.',
 				image: '/src/assets/images/usecases/scada-drilling-system/drilling-bit.webp',
 				imageAlt: 'Drill bit SCADA dashboard with performance metrics and trends',
-				imageTitle:
-					'Drill bit performance monitoring with weight on bit, torque, and rate of penetration',
+				imageTitle: 'Drill bit monitoring with well depth, vibration, and bottom-hole temperature',
 			},
 			{
 				title: 'Drilling mud state',
 				description:
 					'Operators can monitor and control drilling fluid properties, including flow rate, mud level, density, pressure, and temperature. The system provides real-time tracking of fluid circulation, ensuring proper lubrication and cooling of the drill bit.',
 				image: '/src/assets/images/usecases/scada-drilling-system/drilling-tank.webp',
-				imageAlt: 'Drilling mud SCADA dashboard with pump pressure and tank levels',
+				imageAlt: 'Drilling mud SCADA dashboard with tank levels, flow rate, density, temperature, and pressure',
 				imageTitle:
 					'Drilling mud system monitoring with circulation parameters and tank level indicators',
 			},
@@ -178,9 +186,8 @@ export const data: UseCaseData = {
 				description:
 					'This dashboard section logs real-time alerts and system warnings, enabling operators to identify and respond to critical issues such as equipment failures, abnormal pressure readings, or unexpected temperature.',
 				image: '/src/assets/images/usecases/scada-drilling-system/drilling-alarms.webp',
-				imageAlt: 'Drilling system alarms dashboard with severity categories and timeline',
-				imageTitle:
-					'Centralized alarm management with severity-based categorization and event timeline',
+				imageAlt: 'Drilling system alarm list with time, severity, originator, type, and status',
+				imageTitle: 'Centralized alarm list with the severity, type, and status of each alarm',
 			},
 			{
 				title: 'Modbus gateway & device connectivity',
@@ -188,8 +195,7 @@ export const data: UseCaseData = {
 					'This section provides an overview of all connected devices, showing their status, protocol (Modbus), and data communication. Operators can configure connections, monitor device health, and troubleshoot errors in real-time.',
 				image: '/src/assets/images/usecases/scada-drilling-system/drilling-gateway.webp',
 				imageAlt: 'Modbus gateway dashboard showing device connectivity and communication status',
-				imageTitle:
-					'IoT Gateway monitoring with Modbus device connectivity status and data throughput',
+				imageTitle: 'IoT Gateway monitoring with the connection status of each Modbus device',
 			},
 		],
 		demoUrl:
@@ -198,7 +204,7 @@ export const data: UseCaseData = {
 		contactUsId: 'UseCases_ScadaDrilling_ContactUs',
 	},
 	applications: {
-		title: 'Applications of SCADA systems',
+		title: 'Other industries that use SCADA',
 		applications: [
 			{
 				title: 'Mining and material extraction',
@@ -242,4 +248,77 @@ export const data: UseCaseData = {
 			},
 		],
 	},
+	advantages: {
+		title: 'Why ThingsBoard for oil and gas SCADA',
+		cards: [
+			{
+				icon: 'tabler:chart-bar',
+				color: 'red',
+				title: 'Drilling rig SCADA',
+				description:
+					'Monitor drawworks, drilling mud, the blowout preventer, and the drill bit on one SCADA dashboard.',
+				href: '/iot-hub/solution-templates/scada-drilling-system/',
+				linkText: 'See the drilling system template',
+			},
+			{
+				icon: 'tabler:plug-connected',
+				color: 'purple',
+				title: 'Modbus rig equipment',
+				description:
+					'Connect rig PLCs over Modbus or OPC UA through the IoT Gateway and control equipment from the dashboard.',
+				href: '/docs/pe/user-guide/connectivity-guide/',
+				linkText: 'Learn more about connectivity',
+			},
+			{
+				icon: 'tabler:circuit-bulb',
+				color: 'green',
+				title: 'Alarms on drilling parameters',
+				description: 'Raise alarms when pressure, rotation, or mud parameters leave the safe range.',
+				href: '/docs/pe/user-guide/rule-engine/',
+				linkText: 'Learn more about data processing',
+			},
+			{
+				icon: 'tabler:shield',
+				color: 'blue',
+				title: 'Secure remote operations',
+				description:
+					'TLS-encrypted connections, role-based access control, and audit logs protect remote control of field equipment.',
+				href: '/trust-center/',
+				linkText: 'Visit the Trust Center',
+			},
+		],
+	},
+	faq: [
+		{
+			id: 'scada-oil-and-gas-drilling-system-faq',
+			label: 'FAQ',
+			items: [
+				{
+					id: 'what-does-scada-do-in-oil',
+					question: 'What does SCADA do in oil and gas drilling?',
+					answer:
+						'<p>It collects real-time data from rig equipment for hoisting, rotation, mud circulation, and well control, shows it to operators, and helps them respond to deviations quickly. In ThingsBoard, the same dashboard also sends commands back to equipment.</p>',
+					defaultOpen: true,
+				},
+				{
+					id: 'which-drilling-equipment-can-i-monitor',
+					question: 'Which drilling equipment can I monitor?',
+					answer:
+						'<p>The demo covers the drilling rig, drawworks, blowout preventer, drill bit, and drilling mud system.</p>',
+				},
+				{
+					id: 'how-does-rig-equipment-connect-to',
+					question: 'How does rig equipment connect to ThingsBoard?',
+					answer:
+						'<p>Rig PLCs that use Modbus, OPC UA, or another industrial protocol connect through the ThingsBoard IoT Gateway, which sends the data to the platform. Details are in the <a href="/docs/pe/user-guide/connectivity-guide/">connectivity guide</a>.</p>',
+				},
+				{
+					id: 'can-i-run-the-system-before',
+					question: 'Can I run the system before connecting real equipment?',
+					answer:
+						'<p>Yes. The <a href="/iot-hub/solution-templates/scada-drilling-system/">SCADA Oil & Gas drilling system template</a> includes a Modbus emulator. Start it in Docker, and the dashboard works with simulated rig data.</p>',
+				},
+			],
+		},
+	],
 };

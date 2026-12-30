@@ -1,4 +1,4 @@
-import type { TutorialEntry } from '~/content.config';
+import type { TutorialEntry } from '@root/content.config';
 
 /** Get a sorted list of tutorial pages. */
 export function getTutorialPages(allPages: TutorialEntry[]) {

@@ -1,22 +1,22 @@
 import type { ImageMetadata } from 'astro';
 import type { UseCaseData } from './types';
 
-import airQuality from '~/assets/images/usecases/air-quality/air-quality.png';
-import environmentMonitoring from '~/assets/images/usecases/environment-monitoring/environment-monitoring.png';
-import fleetTracking from '~/assets/images/usecases/fleet-tracking/site-fleet-tracking-1.webp';
-import fuelLevelMonitoring from '~/assets/images/usecases/fuel-level-monitoring/fuel-monitoring-1.png';
-import healthCare from '~/assets/images/usecases/health-care/health-care.png';
-import scada from '~/assets/images/usecases/scada/scada.png';
-import scadaDrilling from '~/assets/images/usecases/scada-drilling-system/hp-scada-systems-in-drilling-1.png';
-import scadaEnergyManagement from '~/assets/images/usecases/scada-energy-management/scada-energy-management-1.png';
-import smartEnergy from '~/assets/images/usecases/smart-energy/smart-energy.png';
-import smartFarming from '~/assets/images/usecases/smart-farming/smart-farming.png';
-import smartIrrigation from '~/assets/images/usecases/smart-irrigation/smart-irrigation.png';
-import smartMetering from '~/assets/images/usecases/smart-metering/smart-metering.png';
-import smartOffice from '~/assets/images/usecases/smart-office/smart-office-1-v2.webp';
-import smartRetail from '~/assets/images/usecases/smart-retail/smart-retail.png';
-import wasteMonitoring from '~/assets/images/usecases/waste-monitoring/waste-monitoring-1.png';
-import waterMetering from '~/assets/images/usecases/water-metering/water-metering.png';
+import airQuality from '@root/assets/images/usecases/air-quality/air-quality.png';
+import environmentMonitoring from '@root/assets/images/usecases/environment-monitoring/environment-monitoring.png';
+import fleetTracking from '@root/assets/images/usecases/fleet-tracking/site-fleet-tracking-1.webp';
+import fuelLevelMonitoring from '@root/assets/images/usecases/fuel-level-monitoring/fuel-monitoring-1.png';
+import healthCare from '@root/assets/images/usecases/health-care/health-care.png';
+import scada from '@root/assets/images/usecases/scada/scada.png';
+import scadaDrilling from '@root/assets/images/usecases/scada-drilling-system/hp-scada-systems-in-drilling-1.png';
+import scadaEnergyManagement from '@root/assets/images/usecases/scada-energy-management/scada-energy-management-1.png';
+import smartEnergy from '@root/assets/images/usecases/smart-energy/smart-energy.png';
+import smartFarming from '@root/assets/images/usecases/smart-farming/smart-farming.png';
+import smartIrrigation from '@root/assets/images/usecases/smart-irrigation/smart-irrigation.png';
+import smartMetering from '@root/assets/images/usecases/smart-metering/smart-metering.png';
+import smartOffice from '@root/assets/images/usecases/smart-office/smart-office-1-v2.webp';
+import smartRetail from '@root/assets/images/usecases/smart-retail/smart-retail.png';
+import wasteMonitoring from '@root/assets/images/usecases/waste-monitoring/waste-monitoring-1.png';
+import waterMetering from '@root/assets/images/usecases/water-metering/water-metering.png';
 
 export interface UseCaseCardItem {
 	type: 'General' | 'SCADA';
