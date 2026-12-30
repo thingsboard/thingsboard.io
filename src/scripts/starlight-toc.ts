@@ -1,4 +1,4 @@
-import { currentSection, listedSections, onViewChange } from '@util/scroll-spy';
+import { currentLink, listedSections, onViewChange } from '@util/scroll-spy';
 
 /**
  * Starlight's `starlight-toc` element, except that the current section comes from the positions
@@ -24,7 +24,7 @@ export class StarlightTOC extends HTMLElement {
 			// Only one of the two lists, for wide and for narrow screens, is shown.
 			if (!this.checkVisibility()) return;
 
-			const link = currentSection(sections)?.link ?? first;
+			const link = currentLink(sections) ?? first;
 			if (link && link !== this._current) this.current = link;
 		});
 	}

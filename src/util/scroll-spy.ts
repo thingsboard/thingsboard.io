@@ -15,24 +15,25 @@ export function listedSections(list: Element): Section[] {
 	});
 }
 
-/** The section being read, or undefined above the first one. */
-export function currentSection(sections: Section[]): Section | undefined {
+/** At the end of a page that scrolls. The last headings cannot get to the top there. */
+export function atPageEnd(): boolean {
+	return window.scrollY > 0 && window.innerHeight + window.scrollY >= document.documentElement.scrollHeight - 2;
+}
+
+/** The link of the section being read, or undefined above the first one. */
+export function currentLink(sections: Section[]): HTMLAnchorElement | undefined {
 	// Headings in a closed tab or <details> do not count.
 	const tops = sections.map(({ heading }) =>
 		heading.checkVisibility() ? heading.getBoundingClientRect().top : Infinity
 	);
-	const lastAbove = (limit: number) => sections[tops.findLastIndex((top) => top <= limit)];
+	const lastAbove = (limit: number) => sections[tops.findLastIndex((top) => top <= limit)]?.link;
 
-	const root = document.documentElement;
-	// The end of a page that scrolls. The last headings cannot get to the top.
-	if (window.scrollY > 0 && window.innerHeight + window.scrollY >= root.scrollHeight - 2) {
-		return lastAbove(window.innerHeight);
-	}
+	if (atPageEnd()) return lastAbove(window.innerHeight);
 
-	// Where a click on an entry puts its heading, if that has no scroll margin. The next heading can be right under it.
-	const landing = parseFloat(getComputedStyle(root).scrollPaddingTop);
+	// Where a click puts a heading without a scroll margin. The next heading can be right under it.
+	const landing = parseFloat(getComputedStyle(document.documentElement).scrollPaddingTop);
 	const reached = tops.findIndex((top) => top >= landing - 1 && top <= landing + REACHED_BELOW);
-	return reached < 0 ? lastAbove(landing) : sections[reached];
+	return reached < 0 ? lastAbove(landing) : sections[reached].link;
 }
 
 /** Runs `update` at most once a frame: at the start, on scroll and resize, and when the content changes its height. */
