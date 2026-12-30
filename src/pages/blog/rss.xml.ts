@@ -2,7 +2,7 @@
 
 import rss from '@astrojs/rss';
 import { getSortedBlogPosts } from '@data/blog/posts';
-import { getAuthor } from '~/data/blog/authors';
+import { getAuthor } from '@data/blog/authors';
 import type { APIContext } from 'astro';
 export async function GET(context: APIContext) {
 	const sorted = await getSortedBlogPosts();

@@ -19,14 +19,14 @@
  * ```
  */
 
-import { allPages } from '~/content';
+import { allPages } from '@root/content';
 import {
 	getLanguageFromURL,
 	supportedLanguages,
 	switchLanguageWithFallback,
 	type SupportedLanguage,
 } from './path-utils';
-import { DEFAULT_LOCALE } from '~/content/i18n/i18n';
+import { DEFAULT_LOCALE } from '@root/content/i18n/i18n';
 
 export { DEFAULT_LOCALE };
 

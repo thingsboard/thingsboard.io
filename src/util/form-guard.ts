@@ -1,6 +1,7 @@
 // Client-side protection for the Formspree contact forms: field validation with inline hints, an XSS
-// pre-check, a honeypot and a render-to-submit timing check.
+// pre-check, a honeypot, a render-to-submit timing check and a lock against repeat submits.
 
+import { onPageRestore } from '@root/scripts/page-restore';
 import { fillTrackingFields } from '@util/attribution';
 import { onConsentChange } from '@util/consent';
 
@@ -15,6 +16,11 @@ const EMAIL_PATTERN = /^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,63}$/;
 const MIN_FILL_SECONDS = 3;
 
 const FAKE_THANKS_HTML = '<p>Thank you! Your message has been received.</p>';
+
+const SENDING_LABEL = 'Sending…';
+
+// The fallback for a stopped send that the browser does not report.
+const SENDING_TIMEOUT_MS = 30_000;
 
 type FieldElement = HTMLInputElement | HTMLTextAreaElement;
 
@@ -124,9 +130,72 @@ function showFakeThanks(form: HTMLFormElement): void {
 	form.innerHTML = FAKE_THANKS_HTML;
 }
 
+interface SendingState {
+	active: () => boolean;
+	start: () => void;
+}
+
+function bindSendingState(form: HTMLFormElement): SendingState {
+	const submit = form.querySelector<HTMLButtonElement>('button[type="submit"]');
+	if (!submit) return { active: () => false, start: () => {} };
+
+	const label = [...submit.childNodes];
+	const status = document.createElement('span');
+	status.className = 'ui-sr';
+	status.setAttribute('role', 'status');
+	form.append(status);
+	// 'posting' once the browser has started the form's own navigation.
+	let state: 'idle' | 'sending' | 'posting' = 'idle';
+	let newTab = false;
+	let timeout = 0;
+
+	submit.addEventListener('click', (e) => {
+		newTab = e.ctrlKey || e.metaKey || e.shiftKey;
+	});
+
+	const start = () => {
+		// The answer opens in another tab or window, so nothing here would lift the lock.
+		if (newTab) return;
+		state = 'sending';
+		status.textContent = SENDING_LABEL;
+		submit.replaceChildren(SENDING_LABEL);
+		// Not `disabled`: the button keeps the keyboard focus.
+		submit.setAttribute('aria-disabled', 'true');
+		timeout = window.setTimeout(stop, SENDING_TIMEOUT_MS);
+	};
+
+	const stop = () => {
+		if (state === 'idle') return;
+		state = 'idle';
+		clearTimeout(timeout);
+		status.textContent = '';
+		submit.replaceChildren(...label);
+		submit.removeAttribute('aria-disabled');
+	};
+
+	onPageRestore(stop);
+
+	// Missing in older browsers.
+	const { navigation } = window;
+	let unlock = 0;
+	navigation?.addEventListener('navigateerror', () => {
+		// Before the form's own post starts, the error is about an older navigation that the post replaces.
+		if (state === 'posting') unlock = window.setTimeout(stop);
+	});
+	navigation?.addEventListener('navigate', (e) => {
+		// A hash link, `replaceState` or a download also reports an error, just before this event, but the post goes on.
+		if (e.destination.sameDocument || e.downloadRequest !== null) clearTimeout(unlock);
+		else if (state === 'sending') state = 'posting';
+	});
+
+	return { active: () => state !== 'idle', start };
+}
+
 // Validates on submit, then posts unless it looks like a bot, which gets the fake "Thank you" instead.
 // A field's hint goes away as soon as the visitor types in it again.
 export function guardSubmit(form: HTMLFormElement, fields: readonly GuardedField[], options?: ValidateOptions): void {
+	const sending = bindSendingState(form);
+
 	fields.forEach(({ name }) => {
 		const el = form.elements.namedItem(name) as FieldElement | null;
 		el?.addEventListener('input', () => {
@@ -135,6 +204,10 @@ export function guardSubmit(form: HTMLFormElement, fields: readonly GuardedField
 	});
 
 	form.addEventListener('submit', (e) => {
+		if (sending.active()) {
+			e.preventDefault();
+			return;
+		}
 		if (!validateFields(form, fields, options)) {
 			e.preventDefault();
 			return;
@@ -144,6 +217,7 @@ export function guardSubmit(form: HTMLFormElement, fields: readonly GuardedField
 			showFakeThanks(form);
 			return;
 		}
+		sending.start();
 		disarmHoneypot(form);
 	});
 }

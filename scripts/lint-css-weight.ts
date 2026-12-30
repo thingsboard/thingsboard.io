@@ -61,6 +61,11 @@ const DOCS_ONLY: { use: string; selector: string; rendered: RegExp }[] = [
  */
 const WHERE_RENDERED: { sheet: string; selector: string; rendered: RegExp; uses?: Record<string, string> }[] = [
 	{
+		sheet: 'src/components/Breadcrumbs.scss',
+		selector: '.breadcrumbs__sep',
+		rendered: /\sclass="breadcrumbs[ "]/,
+	},
+	{
 		sheet: 'src/components/starlight/DocHero.scss',
 		selector: '.hero[data-has-activity]',
 		rendered: /<div\s[^>]*\sdata-grid-variant=/,

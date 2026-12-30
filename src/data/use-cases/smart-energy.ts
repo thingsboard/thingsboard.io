@@ -6,12 +6,20 @@ export const data: UseCaseData = {
 	description:
 		'Set up IoT energy monitoring across buildings and sites. Track consumption in real time, catch voltage anomalies with alarms, and open the live demo.',
 	pageSlug: 'smart-energy',
+	cta: {
+		title: 'Build your energy monitoring system faster',
+		text: 'Start from ready-made energy templates in the IoT Hub, or ask our team to build an energy monitoring solution for your meters and buildings.',
+		button: {
+			label: 'Explore energy templates',
+			href: '/iot-hub/solution-templates/?categories=Energy',
+		},
+	},
 	about: {
 		shortText:
-			'Smart energy is intelligent energy resource management using IoT to improve efficiency, reduce costs, and automate processes. ThingsBoard is a perfect platform for these tasks, providing scalable data collection, analytics, and real-time remote control.',
+			'IoT energy monitoring shows where energy goes in your buildings, floor by floor and meter by meter. ThingsBoard collects voltage, current, frequency, and consumption from smart and Modbus meters, alerts your team to anomalies, and turns the data into reports that help you cut costs.',
 		longText: [
-			'IoT is radically transforming the approach to energy management. IoT sensors capture the consumption of electricity, water, heat, as well as environmental parameters such as pressure, temperature, and more. This data is used to make automated decisions — from shutting down systems in case of failures to optimizing consumption and preventing losses.',
-			'The ThingsBoard platform provides a powerful technology stack for building such systems. It supports data collection from various types of devices and protocols (MQTT, CoAP, HTTP, etc.), dashboard visualizations, and advanced automation through its rule engine and alerting system. This enables real-time energy monitoring and rapid response to anomalies, reducing costs and improving operational efficiency.',
+			'<strong>What an energy monitoring system tracks.</strong> At the meter level, voltage, current, frequency, and consumption. At the building level, totals per floor or area, peaks, and trends over time. The live demo shows a three-floor building with a meter on each floor.',
+			'For generation and storage, see <a href="/use-cases/scada-energy-management/">SCADA energy management</a>. Energy meter maker <a href="/case-studies/circutor/">Circutor</a> and <a href="/case-studies/energroup/">EnerGroup</a> run their energy platforms on ThingsBoard.',
 		],
 		demoUrl:
 			'https://thingsboard.cloud/dashboard/d6a89f80-cc6e-11f1-8752-fd5e7804cfb4?publicId=7aa99e80-8acd-11ef-a59e-a9c993dbec14',
@@ -29,12 +37,12 @@ export const data: UseCaseData = {
 			'Smart energy monitoring in dark mode: ThingsBoard interface displaying real-time metrics and alarm conditions',
 	},
 	solutionStructure: {
-		title: 'Solution structure of smart energy use case',
+		title: 'How an IoT energy monitoring system works',
 		shortText:
-			'ThingsBoard offers a comprehensive IoT-based energy monitoring solution built on a modular, scalable architecture. At the device level, smart meters and industrial Modbus meters collect real-time data on energy consumption across facilities.',
+			'ThingsBoard collects energy data from smart meters and industrial Modbus meters across your facilities.',
 		longText: [
-			'These devices connect through IoT gateways that support a wide range of communication protocols, including MQTT, CoAP, HTTP, and LwM2M, ensuring secure and seamless data transmission to the cloud.',
-			'ThingsBoard core handles device and user management, real-time data processing via a powerful rule engine. The collected data is visualized through intuitive dashboards and mobile applications, giving users clear insights into energy usage, system alarms, and performance metrics — all in real time, from a single interface.',
+			'Smart meters send data directly over MQTT, HTTP, CoAP, or LwM2M. Modbus meters connect through the ThingsBoard IoT Gateway, which forwards their readings over MQTT. Meters on LoRaWAN or NB-IoT networks come in from the network server.',
+			'ThingsBoard manages devices and users and processes data in real time with the rule engine. Dashboards and the mobile app show energy use, alarms, and performance metrics in one place.',
 		],
 		schemeSrc: '/src/assets/schemas/smart-energy.svg',
 		schemeAlt:
@@ -43,10 +51,9 @@ export const data: UseCaseData = {
 			'Smart energy solution architecture: devices connect via protocols and gateways to ThingsBoard for processing, visualization, and automation',
 	},
 	benefits: {
-		badge: 'Why choose Smart energy',
-		title: 'Smart energy benefits',
-		subtitle:
-			'The smart energy solution provides a wide range of benefits for businesses, facility managers, and technical teams, enabling efficient, automated, and scalable energy management.',
+		badge: 'Why monitor energy with IoT',
+		title: 'Benefits of IoT energy monitoring',
+		subtitle: 'What businesses, facility managers, and technical teams get from automated energy monitoring.',
 		benefits: [
 			{
 				title: 'Failure detection and risk mitigation',
@@ -81,14 +88,14 @@ export const data: UseCaseData = {
 		],
 	},
 	dashboardStructure: {
-		title: 'Dashboard structure of smart energy solution',
+		title: 'Energy monitoring dashboard',
 		subtitle:
-			'The live dashboard displays real-time data from several smart meters collected using ThingsBoard MQTT API. Collected data is processed via the rule engine to raise alarms on certain thresholds. The main dashboard displays the energy meters, corresponding alarms, and real-time data feeds. Click on the alarm or energy meter row to open the meter details. You may export the dashboard from our live demo server and import it to your ThingsBoard instance.',
+			'The live dashboard shows data from several smart meters, with alarms on voltage thresholds. Click a meter or an alarm to open the meter details. You can export the dashboard from the demo and import it into your own ThingsBoard instance.',
 		panels: [
 			{
 				title: 'Smart energy state',
 				description:
-					'This unified dashboard provides a comprehensive real-time view of voltage, amperage, frequency, and energy consumption across all three floors. Operators can monitor Smart Meters A, B, and C, analyze, compare performance, and detect anomalies instantly. Alarm widgets notify users about critical events like low or high voltage, while interactive charts and tables offer full control and insight — all from a single interface.',
+					'This unified dashboard provides a comprehensive real-time view of voltage, amperage, power, and energy consumption across all three floors. Operators can monitor Smart Meters A, B, and C, analyze, compare performance, and detect anomalies instantly. Alarm widgets notify users about critical events like low or high voltage, while interactive charts and tables offer full control and insight — all from a single interface.',
 				image: '/src/assets/images/usecases/smart-energy/smart-energy-1.webp',
 				imageAlt: 'ThingsBoard dashboard in light theme showing energy data from smart meters',
 				imageTitle:
@@ -97,7 +104,7 @@ export const data: UseCaseData = {
 			{
 				title: 'Smart Meter A — 1st Floor state',
 				description:
-					'This dashboard provides full visibility into voltage, frequency, amperage, and energy consumption for Smart Meter A. Real-time charts help detect instability in power supply, while a historical consumption graph supports weekly analysis. The frequency dip and critical high-voltage alarm enable timely diagnostics and response.',
+					'Voltage, frequency, amperage, and consumption for the first floor. Real-time charts show supply instability, and a weekly graph shows how consumption changes. A critical high-voltage alarm is active.',
 				image: '/src/assets/images/usecases/smart-energy/smart-energy-3.webp',
 				imageAlt:
 					'Smart Meter A dashboard on the 1st floor showing voltage, frequency, amperage, and energy consumption',
@@ -107,7 +114,7 @@ export const data: UseCaseData = {
 			{
 				title: 'Smart Meter B — 2nd Floor state',
 				description:
-					'This dashboard provides full visibility into voltage, frequency, amperage, and energy consumption for Smart Meter B. Real-time charts help detect instability in power supply, while a historical consumption graph supports weekly analysis. The frequency dip and critical high-voltage alarm enable timely diagnostics and response.',
+					'Live voltage, frequency, amperage, and consumption for the second floor, with a weekly consumption graph. No alarms are active at the moment.',
 				image: '/src/assets/images/usecases/smart-energy/smart-energy-4.webp',
 				imageAlt:
 					'Smart Meter B dashboard on the 2nd floor with energy data and real-time frequency',
@@ -117,7 +124,7 @@ export const data: UseCaseData = {
 			{
 				title: 'Smart Meter C — 3rd Floor state',
 				description:
-					'This dashboard provides full visibility into voltage, frequency, amperage, and energy consumption for Smart Meter C. Real-time charts help detect instability in power supply, while a historical consumption graph supports weekly analysis. The frequency dip and critical high-voltage alarm enable timely diagnostics and response.',
+					'Readings for the third floor with an unacknowledged low-voltage alarm next to the voltage chart. Operators can review and acknowledge the alarm from the dashboard.',
 				image: '/src/assets/images/usecases/smart-energy/smart-energy-5.webp',
 				imageAlt:
 					'Smart Meter C dashboard on the 3rd floor showing real-time energy metrics and critical alarm',
@@ -140,9 +147,8 @@ export const data: UseCaseData = {
 		contactUsId: 'UseCases_SmartEnergy_ContactUs',
 	},
 	applications: {
-		title: 'Applications of smart energy solution',
-		subtitle:
-			'A scalable IoT-based energy monitoring and management system can be adapted for a wide range of industries and infrastructure types. Below are just a few examples of where smart energy solutions can be applied.',
+		title: 'Where energy monitoring is used',
+		subtitle: 'Factories, offices, campuses, data centers, and retail chains use energy monitoring to cut costs.',
 		applications: [
 			{
 				title: 'Industrial facilities and factories',
@@ -186,4 +192,90 @@ export const data: UseCaseData = {
 			},
 		],
 	},
+	advantages: {
+		title: 'Why ThingsBoard for energy monitoring',
+		cards: [
+			{
+				icon: 'tabler:chart-bar',
+				color: 'red',
+				title: 'Energy monitoring by floor and meter',
+				description:
+					'See voltage, current, and consumption for every meter, and compare floors, buildings, and sites on one dashboard.',
+				href: '/iot-hub/solution-templates/?categories=Energy',
+				linkText: 'See energy templates',
+			},
+			{
+				icon: 'tabler:plug-connected',
+				color: 'purple',
+				title: 'Smart and Modbus meters',
+				description:
+					'Connect smart meters directly over MQTT, HTTP, CoAP, or LwM2M, industrial Modbus meters through the IoT Gateway, and EV chargers over OCPP.',
+				href: '/docs/pe/user-guide/connectivity-guide/',
+				linkText: 'Learn more about connectivity',
+			},
+			{
+				icon: 'tabler:circuit-bulb',
+				color: 'green',
+				title: 'Anomaly alerts and energy KPIs',
+				description:
+					'Catch voltage anomalies with alarm rules and calculate indicators such as energy per unit produced.',
+				href: '/docs/pe/concepts/data-processing/',
+				linkText: 'Learn more about data processing',
+			},
+			{
+				icon: 'tabler:device-mobile',
+				color: 'purple',
+				title: 'Energy data on mobile',
+				description:
+					'Give facility managers live consumption and alarms in a mobile app built with the Mobile Application Builder.',
+				href: '/docs/mobile/pe/',
+				linkText: 'Learn more about the mobile application',
+			},
+		],
+	},
+	faq: [
+		{
+			id: 'smart-energy-faq',
+			label: 'FAQ',
+			items: [
+				{
+					id: 'what-is-energy-monitoring',
+					question: 'What is energy monitoring?',
+					answer:
+						'<p>Energy monitoring is the continuous measurement of how much energy a building or process uses, where, and when. With IoT meters sending readings automatically, you see consumption in near real time instead of waiting for the monthly bill.</p>',
+					defaultOpen: true,
+				},
+				{
+					id: 'how-does-an-iot-energy-monitoring',
+					question: 'How does an IoT energy monitoring system work?',
+					answer:
+						'<p>Meters measure voltage, current, frequency, and consumption and send the readings to a platform. ThingsBoard stores them, calculates totals and trends, raises alarms when values look wrong, and shows everything on dashboards and in reports.</p>',
+				},
+				{
+					id: 'which-meters-can-i-connect',
+					question: 'Which meters can I connect?',
+					answer:
+						'<p>Smart meters connect directly over MQTT, HTTP, CoAP, or LwM2M, and industrial Modbus meters connect through the ThingsBoard IoT Gateway. Meters on LoRaWAN or NB-IoT networks come in from the network server, and EV chargers can connect over OCPP. You can pick pre-integrated meters in the <a href="/iot-hub/">IoT Hub</a>. Details are in the <a href="/docs/pe/user-guide/connectivity-guide/">connectivity guide</a>.</p>',
+				},
+				{
+					id: 'can-i-combine-energy-and-production',
+					question: 'Can I combine energy and production data in one report?',
+					answer:
+						'<p>Yes. Both arrive in ThingsBoard as telemetry, so calculated fields can work out indicators such as energy per unit produced, and scheduled reports can send them to your team every day.</p>',
+				},
+				{
+					id: 'can-i-try-it-without-installing',
+					question: 'Can I try it without installing meters?',
+					answer:
+						'<p>Yes. <a href="/iot-hub/solution-templates/?categories=Energy">Energy templates</a> in the IoT Hub start with simulated data, so you can test dashboards and alarms first and connect real meters later.</p>',
+				},
+				{
+					id: 'how-is-this-different-from-scada',
+					question: 'How is this different from SCADA energy management?',
+					answer:
+						'<p>This page is about consumption in buildings and facilities. If you also manage generation and storage, such as solar panels, batteries, and the grid, see <a href="/use-cases/scada-energy-management/">SCADA energy management</a>.</p>',
+				},
+			],
+		},
+	],
 };
