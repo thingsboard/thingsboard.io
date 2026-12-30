@@ -20,6 +20,8 @@ interface Window {
 	tbLoadGtm: () => void;
 	// Stored cookie-consent choice, parsed by `<GtmHead />`, updated by `<CookieConsent />`.
 	tbConsent: TbConsent | null;
+	// Reads the choice from the cookie, which another tab may have changed. Defined by `<GtmHead />`.
+	tbReadConsent: () => TbConsent | null;
 	// Cloud region memory and guess, defined by `scripts/cloud-region.js`; use it through `@util/cloud-regions`.
 	tbCloudRegion: TbCloudRegion;
 }
