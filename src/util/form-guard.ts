@@ -4,6 +4,7 @@
 import { onPageRestore } from '@root/scripts/page-restore';
 import { fillTrackingFields } from '@util/attribution';
 import { onConsentChange } from '@util/consent';
+import { addStatusLine, SENDING_LABEL } from '@util/form-status';
 
 // Catches obvious XSS before Cloudflare's WAF answers the post with a dead-end "you have been blocked" page.
 // Conservative, so angle brackets in a code snippet pass; svg payloads with inline handlers hit on*=.
@@ -16,8 +17,6 @@ const EMAIL_PATTERN = /^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,63}$/;
 const MIN_FILL_SECONDS = 3;
 
 const FAKE_THANKS_HTML = '<p>Thank you! Your message has been received.</p>';
-
-const SENDING_LABEL = 'Sending…';
 
 // The fallback for a stopped send that the browser does not report.
 const SENDING_TIMEOUT_MS = 30_000;
@@ -140,10 +139,7 @@ function bindSendingState(form: HTMLFormElement): SendingState {
 	if (!submit) return { active: () => false, start: () => {} };
 
 	const label = [...submit.childNodes];
-	const status = document.createElement('span');
-	status.className = 'ui-sr';
-	status.setAttribute('role', 'status');
-	form.append(status);
+	const status = addStatusLine(form);
 	// 'posting' once the browser has started the form's own navigation.
 	let state: 'idle' | 'sending' | 'posting' = 'idle';
 	let newTab = false;
