@@ -2,7 +2,7 @@
 // contact forms, each used only with its cookie-consent category.
 
 import { formClickSource } from '@util/click-source';
-import { hasMarketingConsent } from '@util/consent';
+import { hasAnalyticsConsent, hasMarketingConsent } from '@util/consent';
 import { TRACKING_FIELDS, UTM_KEYS } from '@util/tracking-fields';
 
 interface Attribution {
@@ -82,7 +82,7 @@ export function attributionQuery(): string {
 
 // Gated on consent, not on the cookie: returning visitors may carry a `_ga` set before the banner.
 function getGaClientId(): string | null {
-	if (window.tbConsent?.analytics !== true) return null;
+	if (!hasAnalyticsConsent()) return null;
 	const parts = document.cookie
 		.split('; ')
 		.find((r) => r.startsWith('_ga='))

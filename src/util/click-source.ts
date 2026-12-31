@@ -15,7 +15,7 @@ import {
 	type ElementFacts,
 	type SourceKind,
 } from '@util/button-id';
-import { hasMarketingConsent } from '@util/consent';
+import { hasAnalyticsConsent, hasClickSourceConsent } from '@util/consent';
 import { isSignUpLink } from '@util/sign-up-links';
 import { SOURCE_KEYS } from '@util/tracking-fields';
 
@@ -48,7 +48,8 @@ function readArrival(): ClickSource | null {
 		return checked(kept?.tb_page, kept?.tb_button);
 	}
 	const source = checked(params.get('tb_page'), params.get('tb_button'));
-	const state = { ...(window.history.state as object | null), tbSource: source ?? undefined };
+	const tbSource = (hasClickSourceConsent() && source) || undefined;
+	const state = { ...(window.history.state as object | null), tbSource };
 	window.history.replaceState(state, '', origin + withoutSource(pathname + search) + hash);
 	return source;
 }
@@ -95,12 +96,7 @@ function onClick(event: Event) {
 	lastClicked = source;
 	if (kind === 'contact') lastContact = source;
 
-	if (!hasMarketingConsent()) {
-		if (href && hasSource(href)) el.setAttribute('href', withoutSource(href));
-		return;
-	}
-
-	if (event.type !== 'contextmenu') {
+	if (event.type !== 'contextmenu' && hasAnalyticsConsent()) {
 		const push = () => {
 			window.dataLayer = window.dataLayer || [];
 			window.dataLayer.push({ event: 'tb_cta_click', tb_kind: kind, ...source });
@@ -110,8 +106,14 @@ function onClick(event: Event) {
 		else push();
 	}
 
+	if (href === null) return;
+	if (!hasClickSourceConsent()) {
+		if (hasSource(href)) el.setAttribute('href', withoutSource(href));
+		return;
+	}
+
 	const ownSignUpLink = el instanceof HTMLAnchorElement && isSignUpLink(el);
-	if (href !== null && (CARRIES_SOURCE.includes(kind) || ownSignUpLink)) {
+	if (CARRIES_SOURCE.includes(kind) || ownSignUpLink) {
 		el.setAttribute('href', withSource(href, source));
 	}
 }
@@ -121,11 +123,11 @@ export function trackClickSources(): void {
 }
 
 export function clickSourceQuery(): string {
-	return lastClicked && hasMarketingConsent() ? toQuery(lastClicked) : '';
+	return lastClicked && hasClickSourceConsent() ? toQuery(lastClicked) : '';
 }
 
 export function formClickSource(form: HTMLFormElement): ClickSource | null {
-	if (!hasMarketingConsent()) return null;
+	if (!hasClickSourceConsent()) return null;
 	const source = form.closest('dialog') ? lastContact : arrivedWith;
 	return source ?? { tb_page: currentPage(), tb_button: formId(blockOf(form), form.id) };
 }
