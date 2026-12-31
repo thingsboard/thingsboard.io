@@ -25,7 +25,7 @@ export const PRIVACY_CHOICES_LABEL = 'Your Privacy Choices';
 export const GPC_MARKETING_NOTE = 'Your browser sent a Global Privacy Control signal, so Marketing stays off.';
 
 // The Cookie Policy link follows it in the markup.
-export const CONSENT_BANNER_TEXT = `We use cookies for site analytics, to measure our advertising campaigns and, if you allow it, to load the site search from Google. Nothing optional is set until you choose. You can change your choice anytime in ${PRIVACY_CHOICES_LABEL} at the bottom of every page.`;
+export const CONSENT_BANNER_TEXT = `We use cookies for site analytics, to measure our advertising campaigns, to see which pages and buttons lead to sign-ups and requests and, if you allow it, to load the site search from Google. Nothing optional is set until you choose. You can change your choice anytime in ${PRIVACY_CHOICES_LABEL} at the bottom of every page.`;
 
 // The sentence with the Cookie Policy and Privacy Policy links follows it in the markup.
 export const CONSENT_DIALOG_INTRO =
@@ -38,13 +38,13 @@ export const CONSENT_CATEGORIES: { id: TbConsentCategory; title: string; descrip
 		id: 'analytics',
 		title: 'Analytics',
 		description:
-			'Show us which pages people read, how they find the site and where they get stuck, so we can improve it (Google Analytics, Microsoft Clarity).',
+			'Show us which pages people read, which buttons they click, how they find the site and where they get stuck, so we can improve it (Google Analytics, Microsoft Clarity).',
 	},
 	{
 		id: 'marketing',
 		title: 'Marketing',
 		description:
-			'Show us which of our ad campaigns bring visitors to the site and remember the campaign or partner link you arrived from (Google Ads, LinkedIn, Meta, partner program). We do not use these cookies to build advertising profiles.',
+			'Show us which of our ad campaigns bring visitors to the site and remember the campaign or partner link you arrived from (Google Ads, LinkedIn, Meta, partner program). If you register or contact us, also tell us which page and button you clicked to get there. We do not use these cookies to build advertising profiles.',
 	},
 	{
 		id: 'media',

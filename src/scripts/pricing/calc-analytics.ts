@@ -3,6 +3,8 @@
 // flush(), so the final — most complete — config isn't lost when the user
 // closes the modal or leaves the page within the 3s debounce window.
 
+import { withoutSource } from '@util/button-id';
+
 // The pricing calculators. Threaded through the helpers so a mistyped value
 // fails to compile instead of silently mis-bucketing in GA4.
 export type CalculatorType = 'tb_payg' | 'tb_pc';
@@ -70,7 +72,7 @@ export function bindCtaTracking(
 			event: 'calculator_cta_click',
 			calculator_type: calculatorType,
 			cta_label: cta.textContent?.trim(),
-			cta_href: cta.getAttribute('href'),
+			cta_href: withoutSource(cta.getAttribute('href') ?? ''),
 			...getState(),
 		});
 	});
