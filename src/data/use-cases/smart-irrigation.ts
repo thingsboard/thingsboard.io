@@ -6,11 +6,19 @@ export const data: UseCaseData = {
 	description:
 		'Track soil moisture across fields, control irrigation valves remotely, and plan watering schedules from one dashboard. Explore the live demo.',
 	pageSlug: 'smart-irrigation',
+	cta: {
+		title: 'Launch smart irrigation faster',
+		text: 'Install the Smart irrigation template with soil moisture monitoring and irrigation scheduling, or ask our team to build a solution for your fields.',
+		button: {
+			label: 'Get the solution template',
+			href: '/iot-hub/solution-templates/smart-irrigation/',
+		},
+	},
 	about: {
 		shortText:
-			'The global challenges of water scarcity, rising agricultural costs, and the need for sustainable farming have made smart irrigation not just a trend, but a necessity. Traditional watering systems often lack responsiveness, leading to water overuse and crop stress. Modern agriculture requires a platform that can bring automation, precision, and adaptability — exactly what ThingsBoard delivers.',
+			'Water scarcity, rising agricultural costs, and the need for sustainable farming have made smart irrigation a necessity. Traditional watering systems often react too slowly, which leads to water overuse and crop stress. ThingsBoard brings the automation and precision that modern agriculture needs.',
 		longText: [
-			'ThingsBoard IoT Platform is purpose-built to address these needs with its robust architecture, supporting seamless integration of diverse sensors, reliable data collection via MQTT, CoAP, or HTTP, and powerful real-time analytics. By enabling farmers to monitor soil conditions, receive threshold-based alarms, and automate irrigation actions through intuitive rule chains, ThingsBoard ensures optimal water distribution and timely response to changing field conditions.',
+			'ThingsBoard collects data from soil and water sensors directly over MQTT, HTTP, or CoAP, or from LoRaWAN and NB-IoT networks in remote fields. Farmers monitor soil conditions, get threshold-based alarms, and automate irrigation with rule chains, so water goes where and when it’s needed.',
 			'From small farms to enterprise-scale agricultural operations, ThingsBoard scales effortlessly thanks to its edge computing capabilities, multi-tenant model, and rich dashboard customization. It empowers agribusinesses to implement smart irrigation that not only conserves water and boosts yield, but also reduces manual labor, improves traceability, and aligns with long-term sustainability goals.',
 		],
 		demoUrl:
@@ -51,11 +59,11 @@ export const data: UseCaseData = {
 		],
 	},
 	solutionStructure: {
-		title: 'Solution structure of smart irrigation',
+		title: 'How a smart irrigation system works',
 		shortText:
-			'In the <a href="/iot-hub/solution-templates/smart-irrigation/">smart irrigation solution template</a> setup, soil moisture sensors and water meters are installed in each field zone. These devices continuously collect real-time environmental data such as moisture level, temperature, and water flow. The data is transmitted via lightweight and reliable communication protocols such as MQTT, CoAP, or HTTP directly to the ThingsBoard platform.',
+			'In the <a href="/iot-hub/solution-templates/smart-irrigation/">smart irrigation solution template</a>, soil moisture sensors and a water meter in each field measure moisture and water flow. They send data directly over MQTT, HTTP, or CoAP, or from a LoRaWAN or NB-IoT network.',
 		longText: [
-			'Once received, data is processed by ThingsBoard’s rule engine, stored, and visualized on dashboards. If thresholds are exceeded—like low soil moisture—the platform can automatically trigger irrigation or notify personnel, ensuring timely response and water efficiency.',
+			'ThingsBoard stores the data, processes it in the rule engine, and shows it on dashboards. When a threshold is crossed, for example, low soil moisture, the platform can start irrigation or notify staff.',
 			'With flexible device provisioning, edge processing, and a multi-tenant architecture, ThingsBoard scales seamlessly from small farms to enterprise operations, supporting both manual oversight and fully automated control.',
 		],
 		schemeSrc: '/src/assets/schemas/use-case.svg',
@@ -64,9 +72,9 @@ export const data: UseCaseData = {
 			'Smart irrigation solution architecture: IoT devices connect via gateways to the cloud for processing, visualization, and automation',
 	},
 	dashboardStructure: {
-		title: 'Smart irrigation dashboard structure',
+		title: 'Smart irrigation dashboard',
 		subtitle:
-			'The smart irrigation dashboard on ThingsBoard provides a clear, real-time view of irrigation processes. It includes map-based tracking, sensor panels, scheduling tools, and alarm systems—enabling fast decisions, automation, and efficient water use across varied field conditions.',
+			'The dashboard shows fields on a map, sensor panels, irrigation schedules, and alarms, so you can decide quickly and use water efficiently.',
 		panels: [
 			{
 				title: 'Field overview dashboard state',
@@ -79,51 +87,53 @@ export const data: UseCaseData = {
 			{
 				title: 'Add field',
 				description:
-					'This interface allows users to add new fields, define crop types, and set individual soil moisture thresholds. These values are used to trigger automated irrigation actions or alarms. Custom moisture thresholds per field help tailor irrigation plans to specific crop needs, increasing efficiency.',
+					'This interface allows users to add new fields, define crop types, and set individual soil moisture thresholds. Readings outside these thresholds trigger alarms. Each field has its own thresholds, so the alarms fit its crop.',
 				image: '/src/assets/images/usecases/smart-irrigation/smart-irrigation-2.webp',
-				imageAlt: 'Individual zone dashboard with soil moisture, temperature, and rainfall data',
+				imageAlt: 'Add field dialog with field name, label, crop type, and moisture thresholds',
 			},
 			{
 				title: 'Edit field',
 				description:
 					'Users can edit field parameters, update crop labels, and reconfigure map boundaries using a visual map editor. This ensures that geospatial information is always accurate and actionable. Accurate geolocation enhances field-specific analytics and irrigation zoning precision.',
 				image: '/src/assets/images/usecases/smart-irrigation/smart-irrigation-3.webp',
-				imageAlt: 'Irrigation schedule configuration with time-based and threshold-based settings',
+				imageAlt: 'Edit field dialog with crop type, moisture thresholds, and the field boundary on a map',
 			},
 			{
 				title: 'SI Field 1 dashboard with sensor data and irrigation logs',
 				description:
 					'Displays real-time soil moisture readings from all sensors, average moisture levels, water consumption, alarms, and detailed irrigation task logs. Combining sensor data and water logs offers a complete view for effective irrigation planning and validation.',
 				image: '/src/assets/images/usecases/smart-irrigation/smart-irrigation-4.webp',
-				imageAlt: 'Water consumption analytics with per-zone and per-cycle usage data',
+				imageAlt:
+					'Dashboard of one wheat field with its irrigation schedule, moisture sensors, map, irrigation tasks, and moisture and consumption chart',
 			},
 			{
 				title: 'Add new sensor',
 				description:
 					'Quickly integrate a new sensor by assigning a name and label, seamlessly extending system coverage as your infrastructure grows. Easy sensor addition supports scalability and fast deployment across multiple zones.',
 				image: '/src/assets/images/usecases/smart-irrigation/smart-irrigation-5.webp',
-				imageAlt: 'Weather station data with temperature, humidity, wind, and rainfall readings',
+				imageAlt: 'Add moisture sensor dialog with sensor name and label',
 			},
 			{
 				title: 'Create irrigation schedule',
 				description:
-					'Users can define irrigation conditions such as start time, repetition, water volume, and stop rules (e.g., water volume or duration). The system then triggers irrigation commands automatically. Automating irrigation based on real thresholds reduces human error and conserves water.',
+					'Users set the start time, how often the schedule repeats, and when watering stops: after a set volume or duration. The system then triggers irrigation commands automatically, which reduces human error and conserves water.',
 				image: '/src/assets/images/usecases/smart-irrigation/smart-irrigation-6.webp',
-				imageAlt: 'Alarm center with system alerts, equipment status, and recommended actions',
+				imageAlt: 'Create irrigation schedule dialog with start date and time, stop condition, and repeat option',
 			},
 			{
 				title: 'Alarm monitoring panel',
 				description:
 					'This view aggregates all critical and warning-level alarms related to soil moisture and device health, helping users quickly react to anomalies. Centralized alarm management ensures prompt responses to avoid crop stress or system failures.',
 				image: '/src/assets/images/usecases/smart-irrigation/smart-irrigation-7.webp',
-				imageAlt: 'Valve and controller status dashboard with manual override controls',
+				imageAlt: 'Alarm list with critical low moisture alarms and low battery warnings',
 			},
 			{
 				title: 'SI Field 2 dashboard state',
 				description:
 					'Similar to the first field dashboard, this view provides detailed monitoring for another crop zone (corn), showcasing ThingsBoard’s multi-field, multi-crop support. Supporting multiple field dashboards promotes centralized yet granular monitoring for large-scale operations.',
 				image: '/src/assets/images/usecases/smart-irrigation/smart-irrigation-8.webp',
-				imageAlt: 'Historical irrigation performance report with efficiency metrics and trends',
+				imageAlt:
+					'Dashboard of one corn field with five major alarms, its irrigation schedule, moisture sensors, map, and irrigation tasks',
 			},
 		],
 		demoUrl:
@@ -132,7 +142,7 @@ export const data: UseCaseData = {
 		contactUsId: 'UseCases_SmartIrrigation_ContactUs',
 	},
 	applications: {
-		title: 'Applications of smart irrigation solution',
+		title: 'Where smart irrigation is used',
 		subtitle:
 			'Smart irrigation powered by ThingsBoard can be deployed across a wide range of agricultural, municipal, and commercial environments where efficient water management is essential.',
 		applications: [
@@ -145,41 +155,107 @@ export const data: UseCaseData = {
 				imageTitle: 'Precision agriculture',
 			},
 			{
-				title: 'Municipal parks & landscaping',
-				description:
-					'Solves the challenge of wide-area water efficiency by offering centralized dashboard control, alarm notifications, and device management for public green spaces.',
-				desktopImage: '/src/assets/images/usecases/smart-irrigation/greenhouse-1.svg',
-				imageAlt: 'Park',
-				imageTitle: 'Municipal parks & landscaping',
-			},
-			{
-				title: 'Agri-Tech research & experimental farms',
-				description:
-					'Meets the need for accurate environmental data collection and testing flexibility by enabling detailed telemetry tracking, custom rule chains, and rapid integration of new devices.',
-				desktopImage: '/src/assets/images/usecases/smart-irrigation/parks-1.svg',
-				imageAlt: 'Research farm',
-				imageTitle: 'Agri-Tech research & experimental farms',
-			},
-			{
 				title: 'Smart greenhouses',
 				description:
 					'Fulfills the demand for microclimate-based watering by supporting multi-zone sensor management and conditional scheduling, ensuring healthy plant growth with minimal manual intervention.',
-				desktopImage: '/src/assets/images/usecases/smart-irrigation/fields-1.svg',
+				desktopImage: '/src/assets/images/usecases/smart-irrigation/greenhouse-1.svg',
 				imageAlt: 'Greenhouse',
 				imageTitle: 'Smart greenhouses',
+			},
+			{
+				title: 'Municipal parks & landscaping',
+				description:
+					'Solves the challenge of wide-area water efficiency by offering centralized dashboard control, alarm notifications, and device management for public green spaces.',
+				desktopImage: '/src/assets/images/usecases/smart-irrigation/parks-1.svg',
+				imageAlt: 'Park',
+				imageTitle: 'Municipal parks & landscaping',
 			},
 			{
 				title: 'Golf courses & sports fields',
 				description:
 					'Addresses the requirement for uniform turf quality with zone-specific moisture monitoring, historical analytics, and rule-based irrigation triggers to maintain optimal soil conditions.',
-				desktopImage: '/src/assets/images/usecases/smart-irrigation/research-1.svg',
+				desktopImage: '/src/assets/images/usecases/smart-irrigation/fields-1.svg',
 				imageAlt: 'Golf course',
 				imageTitle: 'Golf courses & sports fields',
 			},
+			{
+				title: 'Agri-Tech research & experimental farms',
+				description:
+					'Meets the need for accurate environmental data collection and testing flexibility by enabling detailed telemetry tracking, custom rule chains, and rapid integration of new devices.',
+				desktopImage: '/src/assets/images/usecases/smart-irrigation/research-1.svg',
+				imageAlt: 'Research farm',
+				imageTitle: 'Agri-Tech research & experimental farms',
+			},
 		],
 	},
+	advantages: {
+		title: 'Why ThingsBoard for smart irrigation',
+		cards: [
+			{
+				icon: 'tabler:circuit-bulb',
+				color: 'green',
+				title: 'Schedules and moisture alarms',
+				description:
+					'Water each field on its own schedule and get an alarm when soil moisture drops below your threshold.',
+				href: '/iot-hub/solution-templates/smart-irrigation/',
+				linkText: 'See the Smart irrigation template',
+			},
+			{
+				icon: 'tabler:chart-bar',
+				color: 'red',
+				title: 'Field-level water analytics',
+				description: 'Track soil moisture and water use for every field zone and compare fields over time.',
+				href: '/docs/pe/concepts/data-visualization/',
+				linkText: 'Learn more about data visualization',
+			},
+			{
+				icon: 'tabler:wifi',
+				color: 'red',
+				title: 'LoRaWAN field sensors',
+				description:
+					'Connect soil moisture sensors and water meters directly over MQTT, HTTP, or CoAP, or from a LoRaWAN or NB-IoT network.',
+				href: '/docs/pe/user-guide/integrations/',
+				linkText: 'Learn more about integrations',
+			},
+			{
+				icon: 'tabler:building-skyscraper',
+				color: 'blue',
+				title: 'From one farm to many sites',
+				description: 'Manage farms, parks, and greenhouses as separate customers in one tenant.',
+				href: '/docs/pe/concepts/multi-tenancy/',
+				linkText: 'Learn more about multi-tenancy',
+			},
+		],
+	},
+	faq: [
+		{
+			id: 'smart-irrigation-faq',
+			label: 'FAQ',
+			items: [
+				{
+					id: 'how-does-a-smart-irrigation-system',
+					question: 'How does a smart irrigation system work?',
+					answer:
+						'<p>Soil moisture sensors and water meters in each field zone send readings to ThingsBoard. When moisture drops below your threshold, the platform can start irrigation automatically or notify staff, and it logs how much water each zone used.</p>',
+					defaultOpen: true,
+				},
+				{
+					id: 'can-i-schedule-irrigation',
+					question: 'Can I schedule irrigation?',
+					answer:
+						'<p>Yes. The <a href="/iot-hub/solution-templates/smart-irrigation/">solution template</a> lets you create irrigation schedules for each field and raises an alarm when soil moisture crosses your thresholds. To start irrigation from soil moisture, add that logic to a rule chain.</p>',
+				},
+				{
+					id: 'which-sensors-and-valves-can-i',
+					question: 'Which sensors and valves can I connect?',
+					answer:
+						'<p>Soil moisture sensors, water meters, and valve controllers connect directly over MQTT, HTTP, or CoAP, or from a LoRaWAN or NB-IoT network for remote fields. <a href="/case-studies/seymour-ag-instruments/">Seymour Ag Instruments</a> connects its soil probes and irrigation controllers to ThingsBoard and helps growers use 20–40% less irrigation water. For storage and greenhouses, see <a href="/use-cases/smart-farming/">smart farming</a>.</p>',
+				},
+			],
+		},
+	],
 	summary: {
-		title: 'Summary of smart irrigation',
+		title: 'Smart irrigation with ThingsBoard in short',
 		text: 'The smart irrigation solution built on ThingsBoard empowers users to manage irrigation processes intelligently, reduce water waste, and maintain crop health with precision. Leveraging real-time data collection, powerful automation, and rich visualizations, it enables scalable deployments across diverse sectors—from agriculture to urban landscapes. With its flexible architecture and low-code configurability, the solution can be rapidly deployed, customized, and expanded as needs grow.',
 		icon: '/src/assets/images/usecases/health-care/summary.svg',
 		iconAlt: 'Text summary icon',

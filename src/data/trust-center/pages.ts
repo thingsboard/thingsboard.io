@@ -1,6 +1,7 @@
 import { ISO_27001, ISO_9001 } from '@data/trust-center/compliance';
 import { ACCESS, DOCS_WITH_PAGE, type TcDoc } from '@data/trust-center/documents';
 import { CLOSING, DPA_HREF, PRIVACY_POLICY_HREF, tc } from '@data/trust-center/nav';
+import type { Crumb } from '@models/breadcrumb';
 
 /**
  * Every Trust Center page in one place: its title, crumb, card line and icon, read by the layout
@@ -189,7 +190,7 @@ export const pageFor = (path: string): TcPage => {
 };
 
 /** A page's breadcrumb: Trust Center › its parent, if any › the page. */
-export const crumbsFor = (page: TcPage): { label: string; href?: string }[] => {
+export const crumbsFor = (page: TcPage): Crumb[] => {
 	const parent = page.parent ? byHref.get(page.parent) : undefined;
 	return [
 		{ label: 'Trust Center', href: tc() },

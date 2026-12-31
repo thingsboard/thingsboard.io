@@ -1,13 +1,16 @@
+import type { StarlightRouteData } from '@astrojs/starlight/route-data';
 import { Products, professionalCounterpart } from '@models/site.models.ts';
-import { allPages } from '~/content';
-import { PROD_ORIGIN } from '~/consts';
+import { allPages } from '@root/content';
+import { PROD_ORIGIN } from '@root/consts';
 import {
 	getLanguageFromSlug,
 	getLanguagePrefix,
 	getVersionFromSlug,
 	getVersionPrefix,
 	stripLanguagePrefix,
-} from '~/util/path-utils';
+} from '@util/path-utils';
+// No alias covers `config/`; relative import is the only option here.
+import { normalizeSitemapPath } from '../../config/sitemap-source-registry';
 
 /**
  * Maps "free" product versions to their "professional" canonical equivalents.
@@ -161,4 +164,24 @@ export function getProfessionalTwinPathname(id: string): string | undefined {
 	const target = professionalCounterpart[version];
 	if (!target) return undefined;
 	return resolveCounterpartPathname(id, version, target);
+}
+
+/** True when a page's computed head has no `noindex` and any canonical points at the page itself. */
+export function isIndexableSelfCanonical(head: StarlightRouteData['head'], pathname: string): boolean {
+	const selfPath = normalizeSitemapPath(pathname);
+	for (const item of head) {
+		if (item.tag === 'meta' && item.attrs?.name === 'robots') {
+			const content = item.attrs.content;
+			if (typeof content === 'string' && /\bnoindex\b/i.test(content)) return false;
+		} else if (item.tag === 'link' && item.attrs?.rel === 'canonical') {
+			const href = item.attrs.href;
+			if (typeof href !== 'string') continue;
+			try {
+				if (normalizeSitemapPath(new URL(href).pathname) !== selfPath) return false;
+			} catch {
+				// Unparseable canonical — keep the page rather than silently dropping it.
+			}
+		}
+	}
+	return true;
 }
