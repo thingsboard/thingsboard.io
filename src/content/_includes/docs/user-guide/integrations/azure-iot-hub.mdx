@@ -1,4 +1,5 @@
 import DocLink from '@components/DocLink.astro';
+import ShowFor from '@components/ShowFor.astro';
 import ImageGallery from '@components/ImageGallery.astro';
 import { Aside, Steps } from '@astrojs/starlight/components';
 import { Products } from '@models/site.models';
@@ -110,40 +111,11 @@ This guide uses the sample payload that ThingsBoard provides for Azure IoT Hub c
 
 ```json
 {
-  "deviceId": "8F4A2C6D",
-  "deviceType": "Packing machine",
-  "temperature": 25.5,
-  "pressure": 1013.25,
-  "vibration": {
-    "x": 0.02,
-    "y": 0.03,
-    "z": 0.015
-  },
-  "location": {
-    "latitude": 37.7749,
-    "longitude": -122.4194,
-    "altitude": 10
-  },
+  "deviceId": "Sensor-01",
+  "serialNumber": "SN-2026-0042",
   "timestamp": "2026-10-14T10:30:00Z",
-  "status": "ALARM",
-  "alarms": [
-    {
-      "type": "temperature",
-      "severity": "high",
-      "message": "Temperature exceeds threshold."
-    },
-    {
-      "type": "vibration",
-      "severity": "critical",
-      "message": "Excessive vibration detected."
-    }
-  ],
-  "metadata": {
-    "version": 1,
-    "batteryLevel": 100,
-    "batteryStatus": "Charging",
-    "manufacturer": "Example corporation"
-  }
+  "temperature": 24.6,
+  "humidity": 51
 }
 ```
 
@@ -152,158 +124,273 @@ This guide uses the sample payload that ThingsBoard provides for Azure IoT Hub c
 2. **Converter type** — keep **Uplink**.
 3. **Integration type** — select **Azure IoT Hub**.
 4. **Name** — enter a name, for example `Azure IoT Hub Uplink Converter`.
-5. **Main decoding configuration** — the editor opens with the default Azure IoT Hub decoder, which is the decoder below. Keep it, or write your own. It takes the device name from `deviceId` and rejects a message without it, so messages from different senders are not mixed in one device. It takes the device profile from `deviceType`; without it, the device gets the `default` profile. It maps measurements and state to telemetry and static device properties to attributes. It also reads `timestamp`, `location`, and `vibration` when the payload carries them. The editor opens in TBEL; use the **TBEL / JS** toggle to switch to JavaScript.
+5. **Main decoding configuration** — the editor is pre-filled with the default Azure IoT Hub decoder, shown below. Keep it. The editor opens in TBEL; use the **TBEL / JS** toggle to switch to JavaScript. The decoder:
+   - takes the device name from `deviceId` and the device profile from `deviceType`; without `deviceType`, it uses `default`;
+   - stores `serialNumber` as an attribute when the payload has it, and every other field except `deviceId`, `deviceType`, `ts`, and `timestamp` as telemetry; nested objects become dotted keys, such as `location.latitude`. TBEL also splits arrays, for example into `alarms.0.type`; JavaScript stores an array as one JSON value;
+   - takes the time from `ts` (Unix milliseconds), or else from `timestamp` (ISO 8601 or Unix milliseconds), or else uses the current time. Give an ISO 8601 time a time zone offset, such as `Z` or `+02:00`: TBEL and JavaScript read a time without one differently. See <DocLink product={props.product} path="user-guide/integrations/uplink-data-converter/#telemetry-attributes-and-timestamps" target="_blank">Telemetry, attributes, and timestamps</DocLink>;
+   - stops with an error, and no device is created, if `deviceId` is missing or blank, or if `timestamp` can't be parsed.
+
+   To assign new devices to a customer or an entity group, uncomment `customerName` or `groupName` in both places in the decoder (the `var` line and the line in `result`), send `customer` or `building` in the payload, and add that field to `excludeFromTelemetryList` so it is not also stored as telemetry. To create assets instead, see <DocLink product={props.product} path="user-guide/integrations/uplink-data-converter/#decoder-function" target="_blank">Adapt the decoder to your device</DocLink>.
+
    <Aside type="tip" title="TBEL">
      Use <DocLink product={props.product} path="user-guide/tbel" target="_blank">TBEL</DocLink> for converter scripts — it runs much faster than JavaScript inside ThingsBoard.
    </Aside>
    <Tabs>
      <TabItem label="TBEL (Recommended)">
        ```js maxLines=15 collapsible
+       // Decode an uplink message from a buffer
+       // payload - array of bytes
+       // metadata - key/value object
+
        /** Decoder **/
 
-       // Decode the incoming payload to a JSON object.
+       // decode payload to JSON
        var data = decodeToJson(payload);
 
-       // The device name comes from deviceId. Reject the message if it is missing or empty.
-       var deviceName = data.deviceId != null ? data.deviceId.toString().trim() : "";
-       if (deviceName.isEmpty()) {
-           raiseError("Payload has no deviceId");
-       }
-       // The device profile comes from deviceType. If it is missing or empty, the "default" profile is used.
-       var deviceType = data.deviceType != null ? data.deviceType.toString().trim() : "";
-       if (deviceType.isEmpty()) {
-           deviceType = "default";
+       // --- Device name and type ---
+       // Take the device name from deviceId and the device type from deviceType in the payload.
+       // If deviceType is not provided, it falls back to 'default'.
+       var deviceName = data.deviceId != null &&
+           data.deviceId.toString().trim() != ''
+           ? data.deviceId
+           : null;
+
+       var deviceType = data.deviceType != null &&
+           data.deviceType.toString().trim() != ''
+           ? data.deviceType
+           : 'default';
+
+       // Reject messages without a valid device name.
+       if (deviceName == null) {
+           raiseError("Payload has no deviceId. Add a deviceId field with the device name to the message body, or change the decoder to read the name from another field.");
        }
 
-       // Use the ISO 8601 timestamp if provided; otherwise, use the current server time.
-       var ts = data.timestamp != null ? new Date(data.timestamp).getTime() : Date.now();
+       // var customerName = data.customer; // e.g. "Customer C"
+       // var groupName = data.building; // e.g. "Plant 1"
 
-       // Static device properties become attributes.
-       var attributes = {};
-       if (data.location != null) {
-           attributes.latitude = data.location.latitude;
-           attributes.longitude = data.location.longitude;
-           attributes.altitude = data.location.altitude;
-       }
-       if (data.metadata != null) {
-           attributes.version = data.metadata.version;
-           attributes.manufacturer = data.metadata.manufacturer;
-       }
+       // use assetName and assetType instead of deviceName and deviceType
+       // to automatically create assets instead of devices.
+       // var assetName = 'Asset A';
+       // var assetType = 'building';
 
-       // Measurements and state become telemetry.
-       var telemetry = {
-           temperature: data.temperature,
-           pressure: data.pressure,
-           status: data.status,
-           receivedAlarms: data.alarms
-       };
-       if (data.vibration != null) {
-           telemetry.vibrationX = data.vibration.x;
-           telemetry.vibrationY = data.vibration.y;
-           telemetry.vibrationZ = data.vibration.z;
-       }
-       if (data.metadata != null) {
-           telemetry.batteryLevel = data.metadata.batteryLevel;
-           telemetry.batteryStatus = data.metadata.batteryStatus;
-       }
-
-       // Return the converted uplink message.
-       return {
-           deviceName: deviceName,
-           deviceType: deviceType,
-           attributes: attributes,
-           telemetry: {
-               ts: ts,
-               values: telemetry
+       // --- Timestamp parsing ---
+       // ts - Unix time in milliseconds (seconds are not converted).
+       // timestamp - ISO 8601 string, used only when ts is missing.
+       // If neither is provided, the current time is used.
+       var timestamp = -1;
+       if (data.ts != null) {
+           timestamp = data.ts;
+       } else if (data.timestamp instanceof Number) {
+           // Unix milliseconds
+           timestamp = data.timestamp.longValue();
+       } else if (data.timestamp != null) {
+           var timestampText = data.timestamp.toString();
+           if (timestampText.matches("[A-Za-z]{3}, .*")) {
+               // RFC 1123, for example "Tue, 13 Oct 2026 12:00:00 GMT"
+               timestampText = new Date(timestampText).toISOString();
            }
+           // JavaScript reads only milliseconds: keep exactly 3 fraction digits.
+           var iso = timestampText.replaceFirst("\\.(\\d+)", ".$100").replaceFirst("\\.(\\d{3})\\d*", ".$1");
+           // A short offset such as "+02" becomes "+02:00".
+           if (iso.matches(".*T.*[+-]\\d{2}")) {
+               iso = iso + ":00";
+           }
+           timestamp = Date.parse(iso);
+           if (timestamp == -1) {
+               raiseError("Cannot parse timestamp '" + data.timestamp + "'. Send it as ISO 8601, for example 2026-12-22T10:00:00.123Z, or send ts in Unix milliseconds.");
+           }
+       }
+       if (timestamp == -1) {
+           timestamp = Date.now();
+       }
+
+       // --- Telemetry and attributes ---
+       var telemetry = {};
+
+       // Keys from the payload that should be stored as attributes instead of telemetry
+       var attributeKeyList = ["serialNumber"];
+
+       // Add the payload keys that match the attribute key list to attributes
+       var attributes = {};
+       for (var i = 0; i < attributeKeyList.size(); i++) {
+           var attributeKey = attributeKeyList[i];
+           if (data[attributeKey] != null) {
+               attributes[attributeKey] = data[attributeKey];
+           }
+       }
+
+       // Keys to exclude from telemetry (device info, attributes and non-telemetry fields)
+       var excludeFromTelemetryList = ["deviceId", "deviceType", "ts", "timestamp"];
+       excludeFromTelemetryList.addAll(attributeKeyList);
+
+       // Parse all remaining JSON fields as telemetry
+       telemetry.putAll(toFlatMap(data, excludeFromTelemetryList, true));
+
+       // Result object with device attributes/telemetry data
+       var result = {
+          deviceName: deviceName,
+          deviceType: deviceType,
+       // customerName: customerName,
+       // groupName: groupName,
+       // assetName: assetName,
+       // assetType: assetType,
        };
+
+       // Add attributes to the result only if at least one matching key was found
+       if (attributes.size() > 0) {
+          result.put("attributes", attributes);
+       }
+
+       result.put("telemetry", {
+          ts: timestamp,
+          values: telemetry
+       });
+
+       /** Helper functions 'decodeToString', 'decodeToJson' and 'toFlatMap' are already built-in **/
+
+       return result;
        ```
      </TabItem>
      <TabItem label="JavaScript">
        ```js maxLines=15 collapsible
+       // Decode an uplink message from a buffer
+       // payload - array of bytes
+       // metadata - key/value object
+
        /** Decoder **/
 
-       // Decode the incoming payload to a JSON object.
+       // decode payload to JSON
        var data = decodeToJson(payload);
 
-       // The device name comes from deviceId. Reject the message if it is missing or empty.
-       var deviceName = data.deviceId != null ? String(data.deviceId).trim() : "";
-       if (!deviceName) {
-           throw new Error("Payload has no deviceId");
-       }
-       // The device profile comes from deviceType. If it is missing or empty, the "default" profile is used.
-       var deviceType = data.deviceType != null ? String(data.deviceType).trim() : "";
-       if (!deviceType) {
-           deviceType = "default";
+       // --- Device name and type ---
+       // Take the device name from deviceId and the device type from deviceType in the payload.
+       // If deviceType is not provided, it falls back to 'default'.
+       var deviceName = data.deviceId != null &&
+           String(data.deviceId).trim() !== ''
+           ? data.deviceId
+           : null;
+
+       var deviceType = data.deviceType != null &&
+           String(data.deviceType).trim() !== ''
+           ? data.deviceType
+           : 'default';
+
+       // Reject messages without a valid device name.
+       if (deviceName == null) {
+           throw new Error('Payload has no deviceId. Add a deviceId field with the device name to the message body, or change the decoder to read the name from another field.');
        }
 
-       // Use the ISO 8601 timestamp if provided; otherwise, use the current server time.
-       var ts = data.timestamp != null ? new Date(data.timestamp).getTime() : Date.now();
+       // var customerName = data.customer; // e.g. "Customer C"
+       // var groupName = data.building; // e.g. "Plant 1"
 
-       // Static device properties become attributes.
-       var attributes = {};
-       if (data.location != null) {
-           attributes.latitude = data.location.latitude;
-           attributes.longitude = data.location.longitude;
-           attributes.altitude = data.location.altitude;
-       }
-       if (data.metadata != null) {
-           attributes.version = data.metadata.version;
-           attributes.manufacturer = data.metadata.manufacturer;
-       }
+       // use assetName and assetType instead of deviceName and deviceType
+       // to automatically create assets instead of devices.
+       // var assetName = 'Asset A';
+       // var assetType = 'building';
 
-       // Measurements and state become telemetry.
-       var telemetry = {
-           temperature: data.temperature,
-           pressure: data.pressure,
-           status: data.status,
-           receivedAlarms: data.alarms
-       };
-       if (data.vibration != null) {
-           telemetry.vibrationX = data.vibration.x;
-           telemetry.vibrationY = data.vibration.y;
-           telemetry.vibrationZ = data.vibration.z;
-       }
-       if (data.metadata != null) {
-           telemetry.batteryLevel = data.metadata.batteryLevel;
-           telemetry.batteryStatus = data.metadata.batteryStatus;
-       }
-
-       // Build the converted uplink message.
-       var result = {
-           deviceName: deviceName,
-           deviceType: deviceType,
-           attributes: attributes,
-           telemetry: {
-               ts: ts,
-               values: telemetry
+       // --- Timestamp parsing ---
+       // ts - Unix time in milliseconds (seconds are not converted).
+       // timestamp - ISO 8601 string, used only when ts is missing.
+       // If neither is provided, the current time is used.
+       var timestamp = -1;
+       if (data.ts != null) {
+           timestamp = data.ts;
+       } else if (typeof data.timestamp === 'number') {
+           // Unix milliseconds
+           timestamp = new Date(data.timestamp).getTime();
+       } else if (data.timestamp != null) {
+           // JavaScript reads only milliseconds: keep exactly 3 fraction digits.
+           var iso = String(data.timestamp).replace(/\.(\d+)/, function (m, f) { return '.' + (f + '00').substring(0, 3); });
+           // A short offset such as "+02" becomes "+02:00".
+           if (/T.*[+-]\d{2}$/.test(iso)) {
+               iso = iso + ':00';
            }
+           timestamp = new Date(iso).getTime();
+           if (isNaN(timestamp)) {
+               throw new Error("Cannot parse timestamp '" + data.timestamp + "'. Send it as ISO 8601, for example 2026-12-22T10:00:00.123Z, or send ts in Unix milliseconds.");
+           }
+       }
+       if (timestamp == -1) {
+           timestamp = Date.now();
+       }
+
+       // --- Telemetry and attributes ---
+       var telemetry = {};
+
+       // Keys from the payload that should be stored as attributes instead of telemetry
+       var attributeKeyList = ["serialNumber"];
+
+       // Add the payload keys that match the attribute key list to attributes
+       var attributes = {};
+       for (var i = 0; i < attributeKeyList.length; i++) {
+           var attributeKey = attributeKeyList[i];
+           if (data[attributeKey] != null) {
+               attributes[attributeKey] = data[attributeKey];
+           }
+       }
+
+       // Keys to exclude from telemetry (device info, attributes and non-telemetry fields)
+       var excludeFromTelemetryList = ["deviceId", "deviceType", "ts", "timestamp"].concat(attributeKeyList);
+
+       // Parse all remaining JSON fields as telemetry
+       toFlatMap(data, telemetry, excludeFromTelemetryList);
+
+       // Result object with device attributes/telemetry data
+       var result = {
+          deviceName: deviceName,
+          deviceType: deviceType,
+       // customerName: customerName,
+       // groupName: groupName,
+       // assetName: assetName,
+       // assetType: assetType,
+       };
+
+       // Add attributes to the result only if at least one matching key was found
+       if (Object.keys(attributes).length > 0) {
+          result.attributes = attributes;
+       }
+
+       result.telemetry = {
+          ts: timestamp,
+          values: telemetry
        };
 
        /** Helper functions **/
 
-       // Convert the byte array to a string.
        function decodeToString(payload) {
-           return String.fromCharCode.apply(String, payload);
+          return String.fromCharCode.apply(String, payload);
        }
 
-       // Convert the byte array to a JSON object.
        function decodeToJson(payload) {
-           return JSON.parse(decodeToString(payload));
+          var str = decodeToString(payload);
+          return JSON.parse(str);
        }
 
-       // Return the converted uplink message.
+       function toFlatMap(obj, result, excludeList, prefix) {
+           prefix = prefix || '';
+           for (var key in obj) {
+               if (excludeList.indexOf(key) !== -1) continue;
+               var value = obj[key];
+               var fullKey = prefix ? prefix + '.' + key : key;
+               if (typeof value === 'object' && value !== null && !Array.isArray(value)) {
+                   toFlatMap(value, result, excludeList, fullKey);
+               } else {
+                   result[fullKey] = value;
+               }
+           }
+       }
+
        return result;
        ```
      </TabItem>
    </Tabs>
 
    **To adapt:**
-   - **Device name in another field** — replace `data.deviceId`, for example with `data.serialNumber`.
-   - **Optional fields** — remove the `location`, `vibration`, `status`, or `alarms` mappings your devices never send.
-   - **Other telemetry** — add keys to `telemetry`, for example `humidity: data.humidity`.
-   - **Other device properties** — add them to `attributes`, for example `model: data.model`.
-   - **Update-only keys** — for Azure IoT Hub, ThingsBoard pre-fills the **Update only keys list** in **Advanced decoding parameters** with `manufacturer`, `receivedAlarms`, `status`, `batteryLevel`, `batteryStatus`, `version`, `latitude`, `longitude`, and `altitude`. These keys are stored only when their value changes. Edit the list to match your keys.
+   - **Device name in another field** — in the device name block, replace each `data.deviceId` with your field, for example `data.imei`, and add the field to `excludeFromTelemetryList` so it is not also stored as telemetry. Update the error text to match.
+   - **Other device properties** — add a key to `attributeKeyList` to store it as an attribute, for example `"model"`. Every other field already goes to telemetry.
+   - **Update-only keys** — to store a key, such as the firmware version, only when its value changes, add it to the **Update only keys list** in **Advanced decoding parameters** (see <DocLink product={props.product} path="user-guide/integrations/uplink-data-converter/#update-only-keys-list" target="_blank">Update only keys list</DocLink>). For Azure IoT Hub, the list is empty by default.
+
+   For anything more, see <DocLink product={props.product} path="user-guide/integrations/uplink-data-converter" target="_blank">Uplink data converter</DocLink>.
 6. Click **Test decoder function** and check the result (see **[Test the Decoder](#test-the-decoder)**).
 7. Click **Add**.
 </Steps>
@@ -331,7 +418,9 @@ Built-in helpers:
 |----------|--------|
 | `decodeToJson(payload)` | Parses the bytes as JSON and returns an object. |
 | `decodeToString(payload)` | Converts the bytes to a UTF-8 string. |
-| `toFlatMap(obj, excludeKeys, flatNested)` | TBEL only. Returns a flat key–value map of `obj`, skipping `excludeKeys`. With `flatNested` set to `true`, nested objects become dot-separated keys. |
+| `toFlatMap(obj, excludeKeys, pathInKey)` | Returns a flat key–value map of `obj`, skipping `excludeKeys`. With `pathInKey` set to `true`, nested keys keep their path, such as `location.latitude`. |
+
+In JavaScript, these helpers are not built in: the JavaScript decoder defines `decodeToString`, `decodeToJson`, and `toFlatMap(obj, result, excludeList)`, which fills `result` instead of returning a map, at the end of the script.
 
 For field renaming, nested values, and non-JSON payloads, see <DocLink product={props.product} path="user-guide/integrations/uplink-data-converter/#common-scripting-patterns" target="_blank">Common scripting patterns</DocLink>.
 
@@ -341,38 +430,16 @@ Click **Test decoder function** below the editor. The **Payload** field already 
 
 ```json
 {
-  "deviceName": "8F4A2C6D",
-  "deviceType": "Packing machine",
+  "deviceName": "Sensor-01",
+  "deviceType": "default",
   "attributes": {
-    "latitude": 37.7749,
-    "longitude": -122.4194,
-    "altitude": 10,
-    "version": 1,
-    "manufacturer": "Example corporation"
+    "serialNumber": "SN-2026-0042"
   },
   "telemetry": {
     "ts": 1791973800000,
     "values": {
-      "temperature": 25.5,
-      "pressure": 1013.25,
-      "status": "ALARM",
-      "receivedAlarms": [
-        {
-          "type": "temperature",
-          "severity": "high",
-          "message": "Temperature exceeds threshold."
-        },
-        {
-          "type": "vibration",
-          "severity": "critical",
-          "message": "Excessive vibration detected."
-        }
-      ],
-      "vibrationX": 0.02,
-      "vibrationY": 0.03,
-      "vibrationZ": 0.015,
-      "batteryLevel": 100,
-      "batteryStatus": "Charging"
+      "temperature": 24.6,
+      "humidity": 51
     }
   }
 }
@@ -457,41 +524,12 @@ Send the sample payload without `timestamp`. The decoder then uses the current s
 2. Click **Message to Device**.
 3. Paste the payload into **Message Body**:
 
-   ```json maxLines=15 collapsible
+   ```json
    {
-     "deviceId": "8F4A2C6D",
-     "deviceType": "Packing machine",
-     "temperature": 25.5,
-     "pressure": 1013.25,
-     "vibration": {
-       "x": 0.02,
-       "y": 0.03,
-       "z": 0.015
-     },
-     "location": {
-       "latitude": 37.7749,
-       "longitude": -122.4194,
-       "altitude": 10
-     },
-     "status": "ALARM",
-     "alarms": [
-       {
-         "type": "temperature",
-         "severity": "high",
-         "message": "Temperature exceeds threshold."
-       },
-       {
-         "type": "vibration",
-         "severity": "critical",
-         "message": "Excessive vibration detected."
-       }
-     ],
-     "metadata": {
-       "version": 1,
-       "batteryLevel": 100,
-       "batteryStatus": "Charging",
-       "manufacturer": "Example corporation"
-     }
+     "deviceId": "Sensor-01",
+     "serialNumber": "SN-2026-0042",
+     "temperature": 24.6,
+     "humidity": 51
    }
    ```
 4. Click **Send Message**.
@@ -506,7 +544,7 @@ Install the <a href="https://learn.microsoft.com/en-us/cli/azure/iot" target="_b
 az iot device c2d-message send \
   --hub-name tb-iot-hub \
   --device-id tb-bridge-01 \
-  --data '{"deviceId":"8F4A2C6D","deviceType":"Packing machine","temperature":25.5,"pressure":1013.25,"vibration":{"x":0.02,"y":0.03,"z":0.015},"location":{"latitude":37.7749,"longitude":-122.4194,"altitude":10},"status":"ALARM","alarms":[{"type":"temperature","severity":"high","message":"Temperature exceeds threshold."},{"type":"vibration","severity":"critical","message":"Excessive vibration detected."}],"metadata":{"version":1,"batteryLevel":100,"batteryStatus":"Charging","manufacturer":"Example corporation"}}'
+  --data '{"deviceId":"Sensor-01","serialNumber":"SN-2026-0042","temperature":24.6,"humidity":51}'
 ```
 
 </TabItem>
@@ -516,7 +554,7 @@ az iot device c2d-message send \
 
 - **Integration events** — go to **Integrations &#8702; Integrations**, open the integration, and click the **Events** tab. The uplink appears with status **OK**. Click <code>&#8901;&#8901;&#8901;</code> in the **Message** column to see the payload.
 - **Converter events** — open `Azure IoT Hub Uplink Converter` in **Integrations &#8702; Data converters** and click the **Events** tab. **In** shows the received payload, **Out** shows the decoded result, and **Metadata** shows the topic and integration name.
-- **Device** — go to **Devices & assets &#8702; Devices**. The integration has created **8F4A2C6D** with the `Packing machine` profile. Open it and check the **Latest telemetry** tab for `temperature`, `pressure`, `status`, `receivedAlarms`, `vibrationX`–`vibrationZ`, `batteryLevel`, and `batteryStatus`, and the **Attributes** tab for `latitude`, `longitude`, `altitude`, `version`, and `manufacturer`.
+- **Device** — go to **Devices & assets &#8702; Devices**. The integration has created **Sensor-01** with the `default` profile. Open it and check the **Latest telemetry** tab for `temperature` and `humidity`, and the **Attributes** tab for `serialNumber`, in the **Client attributes** scope.
 
 ## Configure Downlink
 
@@ -663,12 +701,12 @@ Encoder used in this guide:
   </TabItem>
 </Tabs>
 
-To check the encoder, click **Test encoder function**. **Message type** is already `ATTRIBUTES_UPDATED`. Set **Message** to `{"temperatureUploadFrequency":60}` and **deviceName** in **Metadata** to `8F4A2C6D`, if they differ. **Integration metadata** has only `integrationName` until the converter records a downlink event, so click **Add** and enter `deviceId` with your **Device ID**, for example `tb-bridge-01`. Click **Test**. The **Output** shows:
+To check the encoder, click **Test encoder function**. **Message type** is already `ATTRIBUTES_UPDATED`. Set **Message** to `{"temperatureUploadFrequency":60}` and **deviceName** in **Metadata** to `Sensor-01`, if they differ. **Integration metadata** has only `integrationName` until the converter records a downlink event, so click **Add** and enter `deviceId` with your **Device ID**, for example `tb-bridge-01`. Click **Test**. The **Output** shows:
 
 ```json
 {
   "contentType": "JSON",
-  "data": "{\"deviceName\":\"8F4A2C6D\",\"ts\":1794478688069,\"method\":\"setSharedAttributes\",\"params\":{\"temperatureUploadFrequency\":60}}",
+  "data": "{\"deviceName\":\"Sensor-01\",\"ts\":1798546807773,\"method\":\"setSharedAttributes\",\"params\":{\"temperatureUploadFrequency\":60}}",
   "metadata": {
     "topic": "devices/tb-bridge-01/messages/events/"
   }
@@ -710,7 +748,7 @@ IoT Hub does not keep a viewable history of device-to-cloud messages, so start m
    az iot hub monitor-events --hub-name tb-iot-hub --device-id tb-bridge-01
    ```
 
-2. Go to **Devices & assets &#8702; Devices**, select **8F4A2C6D**, and open the **Attributes** tab.
+2. Go to **Devices & assets &#8702; Devices**, select **Sensor-01**, and open the **Attributes** tab.
 3. Select **Shared attributes** and click **+**.
 4. Set **Key** to `temperatureUploadFrequency`, **Type** to **Integer**, **Value** to `60`, and click **Add**. ThingsBoard publishes the downlink.
 </Steps>
@@ -726,7 +764,7 @@ IoT Hub does not keep a viewable history of device-to-cloud messages, so start m
       "module": "",
       "interface": "",
       "component": "",
-      "payload": "{\"deviceName\":\"8F4A2C6D\",\"ts\":1794478688069,\"method\":\"setSharedAttributes\",\"params\":{\"temperatureUploadFrequency\":60}}"
+      "payload": "{\"deviceName\":\"Sensor-01\",\"ts\":1798546807773,\"method\":\"setSharedAttributes\",\"params\":{\"temperatureUploadFrequency\":60}}"
     }
   }
   ```
@@ -745,7 +783,9 @@ IoT Hub does not keep a viewable history of device-to-cloud messages, so start m
 | No messages received | The topic filter does not match. | Use `devices/{deviceId}/messages/devicebound/#`, ending in `#`. |
 | Messages sent while the integration was disabled or offline never arrive | When the integration reconnects with a clean session, IoT Hub discards the messages queued while it was disconnected. | Send the messages again after the integration is connected. |
 | Device telemetry never arrives | Devices send device-to-cloud messages, which this integration does not receive. | Use the <DocLink product={props.product} path="user-guide/integrations/azure-event-hub" target="_blank">Azure Event Hub Integration</DocLink>. |
-| Device not created, the converter event has the error `Payload has no deviceId` | The message has no `deviceId`, or the value is empty. | Add `deviceId` to the message, or change the decoder to read the device name from another field. |
+| Device not created, the converter event has the error `Payload has no deviceId. Add a deviceId field ...` | The message has no `deviceId`, or the value is `null`, empty, or blank. | Add `deviceId` with the device name to the message, or change the decoder to read the device name from another field. |
+| No data saved, the converter event has the error `Cannot parse timestamp '<value>'. ...` | The payload has no `ts`, and `timestamp` is a string that can't be read as a date, for example `yesterday`. | Send `timestamp` as ISO 8601, for example `2026-12-22T10:00:00.123Z`, or send `ts` in Unix milliseconds. To use the current server time, remove both fields. |
+| Telemetry is saved, but not shown in recent time windows; its time is in 1970 | `ts` or a numeric `timestamp` is in seconds. The decoder does not convert seconds. | Send the time in Unix milliseconds or as an ISO 8601 string, or multiply it by 1000 in the decoder: for `ts`, change `timestamp = data.ts;` to `timestamp = data.ts * 1000;`; for a numeric `timestamp`, change the line under `// Unix milliseconds` to `timestamp = data.timestamp * 1000;`. |
 | Device not created, no converter error | **Allow create devices or assets** is off. | Turn it on in the integration settings. |
 | Large messages never arrive, no event | The message, with its topic, exceeds **Max bytes in message**. The integration closes the connection and reconnects, and IoT Hub drops the message (`Purged` in delivery feedback). | Set **Max bytes in message** to `131072` in **Advanced settings**. |
 | Downlink produces no event | The rule chain does not reach the **integration downlink** node. | Check the Root Rule Chain wiring and turn on debug mode for its nodes. |
@@ -753,7 +793,7 @@ IoT Hub does not keep a viewable history of device-to-cloud messages, so start m
 | Downlink not sent, the downlink converter event has the error `Integration metadata has no deviceId` | The integration's **Metadata** has no `deviceId`. | Add `deviceId` with the integration's **Device ID**. See **[Create and Assign the Downlink Converter](#create-and-assign-the-downlink-converter)**. |
 | Downlink sent, nothing in the monitor | The monitor started after the downlink. | Start `az iot hub monitor-events` first, then trigger the downlink. |
 
-To read debug events, open the integration or converter, click **Events**, and select an event: **In** is the received data, **Out** is the converter result, and **Error** holds the error text.
+To read debug events, open the integration or converter, click **Events**, and select an event: **In** is the received data, **Out** is the converter result, and **Error** holds the error text.<ShowFor product={props.product} show={[Products.PE]}> If **Error** shows `Please contact system administrator`, the server hides the reason; see <DocLink product={props.product} path="user-guide/integrations/uplink-data-converter/#debug-events" target="_blank">Debug Events</DocLink>.</ShowFor>
 
 ## See Also
 
