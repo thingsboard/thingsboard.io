@@ -1,4 +1,5 @@
 import DocLink from '@components/DocLink.astro';
+import ShowFor from '@components/ShowFor.astro';
 import ImageGallery from '@components/ImageGallery.astro';
 import { Aside, Code, Steps } from '@astrojs/starlight/components';
 import { Products } from '@models/site.models';
@@ -89,23 +90,28 @@ The uplink converter receives each MQTT message as a byte array plus its topic, 
        // tb/sensors/{deviceType}/{deviceName}/telemetry
        //
        // Adjust these prefixes to match your MQTT topic layout.
-       // Each prefix must consist of exactly two topic levels, e.g. "factory/devices":
+       // A prefix can have any number of topic levels, e.g. "factory/line1/devices":
        // {prefix}/{deviceType}/{deviceName}[/telemetry]
        var topicPrefixes = ["tb/devices", "tb/sensors"];
 
        // --- Device name and type ---
 
-       var topicParts = metadata != null && metadata['topic'] != null
-           ? metadata['topic'].split('/')
-           : null;
+       var topic = metadata != null && metadata['topic'] != null ? metadata['topic'].toString() : null;
 
-       // Validate the supported topic structure.
-       var validTopic = topicParts != null &&
-           (topicParts.length == 4 || topicParts.length == 5) &&
-           topicPrefixes.indexOf(topicParts[0] + "/" + topicParts[1]) >= 0 &&
-           topicParts[2] != '' &&
-           topicParts[3] != '' &&
-           (topicParts.length == 4 || topicParts[4] == 'telemetry');
+       // Read the device type and name from a topic in a supported format.
+       var topicDeviceType = null;
+       var topicDeviceName = null;
+       for (var p = 0; p < topicPrefixes.size(); p++) {
+           var prefix = topicPrefixes[p] + "/";
+           if (topicDeviceName == null && topic != null && topic.startsWith(prefix)) {
+               var levels = topic.substring(prefix.length()).split('/', -1);
+               if ((levels.length == 2 || (levels.length == 3 && levels[2] == 'telemetry')) &&
+                       levels[0] != '' && levels[1] != '') {
+                   topicDeviceType = levels[0];
+                   topicDeviceName = levels[1];
+               }
+           }
+       }
 
        // Prefer device information from the payload.
        // Otherwise, extract it from the MQTT topic.
@@ -113,20 +119,20 @@ The uplink converter receives each MQTT message as a byte array plus its topic, 
        var deviceName = data.deviceName != null &&
            data.deviceName.toString().trim() != ''
            ? data.deviceName
-           : (validTopic ? topicParts[3] : null);
+           : topicDeviceName;
 
        var deviceType = data.deviceType != null &&
            data.deviceType.toString().trim() != ''
            ? data.deviceType
-           : (validTopic ? topicParts[2] : 'default');
+           : (topicDeviceType != null ? topicDeviceType : 'default');
 
        // Reject messages without a valid device name.
        if (deviceName == null || deviceName.toString().trim() == '') {
-           raiseError("Device name is missing. Provide deviceName in the payload or use a supported MQTT topic format.");
+           raiseError("Device name is missing for topic '" + (topic != null ? topic : 'not set') + "'. Add deviceName to the payload, or publish to {prefix}/{deviceType}/{deviceName} or {prefix}/{deviceType}/{deviceName}/telemetry, where {prefix} is one of topicPrefixes in this decoder (default: tb/devices, tb/sensors).");
        }
 
-       // var customerName = 'Customer C';
-       // var groupName = 'thermostat devices';
+       // var customerName = data.customer; // e.g. "Customer C"
+       // var groupName = data.building; // e.g. "Building 1"
 
        // use assetName and assetType instead of deviceName and deviceType
        // to automatically create assets instead of devices.
@@ -140,8 +146,25 @@ The uplink converter receives each MQTT message as a byte array plus its topic, 
        var timestamp = -1;
        if (data.ts != null) {
            timestamp = data.ts;
+       } else if (data.timestamp instanceof Number) {
+           // Unix milliseconds
+           timestamp = data.timestamp.longValue();
        } else if (data.timestamp != null) {
-           timestamp = new Date(data.timestamp).getTime();
+           var timestampText = data.timestamp.toString();
+           if (timestampText.matches("[A-Za-z]{3}, .*")) {
+               // RFC 1123, for example "Tue, 13 Oct 2026 12:00:00 GMT"
+               timestampText = new Date(timestampText).toISOString();
+           }
+           // JavaScript reads only milliseconds: keep exactly 3 fraction digits.
+           var iso = timestampText.replaceFirst("\\.(\\d+)", ".$100").replaceFirst("\\.(\\d{3})\\d*", ".$1");
+           // A short offset such as "+02" becomes "+02:00".
+           if (iso.matches(".*T.*[+-]\\d{2}")) {
+               iso = iso + ":00";
+           }
+           timestamp = Date.parse(iso);
+           if (timestamp == -1) {
+               raiseError("Cannot parse timestamp '" + data.timestamp + "'. Send it as ISO 8601, for example 2026-12-22T10:00:00.123Z, or send ts in Unix milliseconds.");
+           }
        }
        if (timestamp == -1) {
            timestamp = Date.now();
@@ -214,25 +237,28 @@ The uplink converter receives each MQTT message as a byte array plus its topic, 
        // tb/sensors/{deviceType}/{deviceName}/telemetry
        //
        // Adjust these prefixes to match your MQTT topic layout.
-       // Each prefix must consist of exactly two topic levels, e.g. "factory/devices":
+       // A prefix can have any number of topic levels, e.g. "factory/line1/devices":
        // {prefix}/{deviceType}/{deviceName}[/telemetry]
        var topicPrefixes = ["tb/devices", "tb/sensors"];
 
        // --- Device name and type ---
 
-       var topic = metadata != null ? metadata['topic'] : null;
+       var topic = metadata != null && metadata['topic'] != null ? String(metadata['topic']) : null;
 
-       var topicParts = typeof topic === 'string'
-           ? topic.split('/')
-           : null;
-
-       // Validate the supported topic structure.
-       var validTopic = topicParts != null &&
-           (topicParts.length === 4 || topicParts.length === 5) &&
-           topicPrefixes.indexOf(topicParts[0] + "/" + topicParts[1]) !== -1 &&
-           topicParts[2] !== '' &&
-           topicParts[3] !== '' &&
-           (topicParts.length === 4 || topicParts[4] === 'telemetry');
+       // Read the device type and name from a topic in a supported format.
+       var topicDeviceType = null;
+       var topicDeviceName = null;
+       for (var p = 0; p < topicPrefixes.length; p++) {
+           var prefix = topicPrefixes[p] + '/';
+           if (topicDeviceName == null && topic != null && topic.indexOf(prefix) === 0) {
+               var levels = topic.substring(prefix.length).split('/');
+               if ((levels.length === 2 || (levels.length === 3 && levels[2] === 'telemetry')) &&
+                       levels[0] !== '' && levels[1] !== '') {
+                   topicDeviceType = levels[0];
+                   topicDeviceName = levels[1];
+               }
+           }
+       }
 
        // Prefer device information from the payload.
        // Otherwise, extract it from the MQTT topic.
@@ -240,20 +266,20 @@ The uplink converter receives each MQTT message as a byte array plus its topic, 
        var deviceName = data.deviceName != null &&
            String(data.deviceName).trim() !== ''
            ? data.deviceName
-           : (validTopic ? topicParts[3] : null);
+           : topicDeviceName;
 
        var deviceType = data.deviceType != null &&
            String(data.deviceType).trim() !== ''
            ? data.deviceType
-           : (validTopic ? topicParts[2] : 'default');
+           : (topicDeviceType != null ? topicDeviceType : 'default');
 
        // Reject messages without a valid device name.
        if (deviceName == null || String(deviceName).trim() === '') {
-           throw new Error('Device name is missing. Provide deviceName in the payload or use a supported MQTT topic format.');
+           throw new Error("Device name is missing for topic '" + (topic != null ? topic : 'not set') + "'. Add deviceName to the payload, or publish to {prefix}/{deviceType}/{deviceName} or {prefix}/{deviceType}/{deviceName}/telemetry, where {prefix} is one of topicPrefixes in this decoder (default: tb/devices, tb/sensors).");
        }
 
-       // var customerName = 'Customer C';
-       // var groupName = 'thermostat devices';
+       // var customerName = data.customer; // e.g. "Customer C"
+       // var groupName = data.building; // e.g. "Building 1"
 
        // use assetName and assetType instead of deviceName and deviceType
        // to automatically create assets instead of devices.
@@ -267,8 +293,20 @@ The uplink converter receives each MQTT message as a byte array plus its topic, 
        var timestamp = -1;
        if (data.ts != null) {
            timestamp = data.ts;
-       } else if (data.timestamp != null) {
+       } else if (typeof data.timestamp === 'number') {
+           // Unix milliseconds
            timestamp = new Date(data.timestamp).getTime();
+       } else if (data.timestamp != null) {
+           // JavaScript reads only milliseconds: keep exactly 3 fraction digits.
+           var iso = String(data.timestamp).replace(/\.(\d+)/, function (m, f) { return '.' + (f + '00').substring(0, 3); });
+           // A short offset such as "+02" becomes "+02:00".
+           if (/T.*[+-]\d{2}$/.test(iso)) {
+               iso = iso + ':00';
+           }
+           timestamp = new Date(iso).getTime();
+           if (isNaN(timestamp)) {
+               throw new Error("Cannot parse timestamp '" + data.timestamp + "'. Send it as ISO 8601, for example 2026-12-22T10:00:00.123Z, or send ts in Unix milliseconds.");
+           }
        }
        if (timestamp == -1) {
            timestamp = Date.now();
@@ -350,26 +388,9 @@ The uplink converter receives each MQTT message as a byte array plus its topic, 
 
 <h4>Decoder Inputs</h4>
 
-The decoder signature is `function decoder(payload, metadata): object | object[]`.
+For the decoder signature, the `payload` and `metadata` inputs, the output format, and the built-in helpers, see <DocLink product={props.product} path="user-guide/integrations/uplink-data-converter" target="_blank">Uplink data converter</DocLink>.
 
-| Variable | Type | Content |
-|----------|------|---------|
-| `payload` | byte array | The MQTT message body. |
-| `metadata` | `{[key: string]: string}` | `topic` — the topic the message arrived on, for example `tb/devices/thermostat/Thermostat-01/telemetry`. Also `integrationName` and the key–value pairs from the integration's **Metadata** field. |
-
-With a wildcard topic filter, `topic` holds the actual topic of the message, not the filter. Split it with `metadata['topic'].split('/')` to read a device name or type from the path.
-
-Built-in helpers:
-
-| Function | Result |
-|----------|--------|
-| `decodeToJson(payload)` | Parses the bytes as JSON and returns an object. |
-| `decodeToString(payload)` | Converts the bytes to a UTF-8 string. |
-| `toFlatMap(obj, excludeKeys, flatNested)` | TBEL only. Returns a flat key–value map of `obj`, skipping `excludeKeys`. With `flatNested` set to `true`, nested objects become dot-separated keys. Add the result with `putAll(...)`. The JavaScript template defines its own `toFlatMap(obj, result, excludeList)`, which writes into `result`. |
-
-<Aside type="note">
-  A nested object in `telemetry` or `attributes` is saved as a single JSON value. To store each nested field as its own key, flatten the object with `toFlatMap` or extract the fields explicitly.
-</Aside>
+MQTT adds `topic` to `metadata`: the topic the message arrived on, for example `tb/devices/thermostat/Thermostat-01/telemetry`. With a wildcard topic filter, `topic` holds the actual topic of the message, not the filter. Split it with `metadata['topic'].split('/', -1)` to read a device name or type from the path. Without `-1`, TBEL drops empty levels at the end, so a topic with a trailing `/` looks the same as one without it.
 
 For field renaming, nested values, and non-JSON payloads, see <DocLink product={props.product} path="user-guide/integrations/uplink-data-converter/#common-scripting-patterns" target="_blank">Common scripting patterns</DocLink> and the **[converter examples](#converter-examples-by-payload-type)** below.
 
@@ -387,9 +408,22 @@ Supported topic formats:
 - `tb/devices/{deviceType}/{deviceName}`, optionally followed by `/telemetry`
 - `tb/sensors/{deviceType}/{deviceName}`, optionally followed by `/telemetry`
 
-If neither the payload nor the topic provides the device name, the decoder fails with `Device name is missing. Provide deviceName in the payload or use a supported MQTT topic format.`
+If neither the payload nor the topic provides the device name, the decoder fails with:
 
-If your devices publish to other topics, change `topicPrefixes` at the start of the decoder, for example to `["factory/devices"]`. Each prefix must have exactly two topic levels: the decoder reads `{prefix}/{deviceType}/{deviceName}`, optionally followed by `/telemetry`.
+```text
+Device name is missing for topic '<topic>'. Add deviceName to the payload, or publish to {prefix}/{deviceType}/{deviceName} or {prefix}/{deviceType}/{deviceName}/telemetry, where {prefix} is one of topicPrefixes in this decoder (default: tb/devices, tb/sensors).
+```
+
+`<topic>` is the topic of the message, or `not set` if `metadata` has no `topic`, for example when you delete the `topic` row from **Metadata** in the test dialog.
+
+If your devices publish to other topics, add their prefix to `topicPrefixes` at the start of the decoder. A prefix can have any number of topic levels. Write it exactly as it appears in your topics, without a trailing `/`. After the prefix, the decoder accepts only `{deviceType}/{deviceName}`, optionally followed by `/telemetry`. With any other topic, the payload must have `deviceName`, and the device type comes from the payload or is `default`. For example, with `["factory/line1/devices"]` and a payload without `deviceName` or `deviceType`:
+
+| Topic | Result |
+|-------|--------|
+| `factory/line1/devices/meter/m-7` | Device `m-7`, type `meter` |
+| `factory/line1/devices/meter/m-7/telemetry` | Device `m-7`, type `meter` |
+| `factory/line1/devices/meter/m-7/commands` | Error |
+| `factory/line1/devices/m-7` | Error |
 
 <h4 id="test-the-decoder">Test the Decoder</h4>
 
@@ -432,7 +466,7 @@ Click **Test**. The payload has no `deviceName` or `deviceType`, so the decoder 
 
 Check that `deviceName` is set and `telemetry.values` holds the expected keys. If the output is empty or shows an error, fix the decoder and test again.
 
-To see how the template handles a topic in another format, change `topic` to `sensors/Thermostat-01` and click **Test** again. The decoder fails with `Device name is missing. Provide deviceName in the payload or use a supported MQTT topic format.` Add `"deviceName": "Thermostat-01"` to the payload, and the test passes with the device type `default`.
+To see how the template handles a topic in another format, change `topic` to `sensors/Thermostat-01` and click **Test** again. The decoder fails with `Device name is missing for topic 'sensors/Thermostat-01'`, followed by the hint shown in **[Device Name and Type](#device-name-and-type)**. Add `"deviceName": "Thermostat-01"` to the payload, and the test passes with the device type `default`.
 
 ### Create the Integration
 
@@ -1150,7 +1184,7 @@ return result;
 **To adapt:**
 
 - **Another delimiter** — replace `';'`, for example with `','` or `'|'`.
-- **Device name from the topic** — replace `parts[0]` with `metadata['topic'].split('/').pop()`.
+- **Device name from the topic** — replace `parts[0]` with `metadata['topic'].split('/')[3]`.
 - **Timestamp in the string** — parse it into `ts` and convert seconds to milliseconds.
 - **Fewer or more fields** — edit the `values` object and the index comments.
 
@@ -1163,17 +1197,18 @@ return result;
 | Same, with TLS | **Enable SSL** does not match the broker. | Match **Enable SSL** and the port to the broker (`1883` plain, `8883` TLS). |
 | `Usage of local network host ... is not allowed` | ThingsBoard Cloud cannot connect to a private-network host. | Use a public broker address or a <DocLink product={props.product} path="user-guide/integrations/remote" target="_blank">Remote Integration</DocLink>. |
 | No messages received | No topic filter matches the published topic. | Check the topic filters and wildcard syntax. |
-| Device not created, the converter event has an error | The payload has no `deviceName`, and the topic does not match a format that the default decoder supports. The decoder fails with `Device name is missing. Provide deviceName in the payload or use a supported MQTT topic format.` | Add `deviceName` to the payload, publish to `tb/devices/{deviceType}/{deviceName}/telemetry`, or change `topicPrefixes` in the decoder to match your topics. |
+| Device not created, the converter event has the error `Device name is missing for topic '...'` | The payload has no `deviceName`, and the topic does not match a format that the default decoder supports. | Add `deviceName` to the payload, publish to `tb/devices/{deviceType}/{deviceName}/telemetry`, or add your topic prefix to `topicPrefixes` in the decoder. |
 | Telemetry not saved | The decoder returns `{}`, `[]`, or empty `values`. | Make sure `values` holds at least one key. |
 | Decoder error | The TBEL or JavaScript code throws an exception. | Open the converter's **Events** tab and read the **Error** column. |
-| Wrong timestamp | The device sends `ts` in seconds. | Convert it: `ts: data.ts * 1000`. |
+| Wrong timestamp | The device sends `ts`, or a numeric `timestamp`, in seconds. | In a custom decoder, convert it, for example `ts: data.ts * 1000`. In the default template, replace `timestamp = data.ts;` with `timestamp = data.ts * 1000;`; for a numeric `timestamp`, change the line under `// Unix milliseconds` to `timestamp = data.timestamp * 1000;`. |
+| Message not saved, the converter event has the error `Cannot parse timestamp '...'` | The payload has no `ts`, and its `timestamp` is in a format that the default decoder can't read, for example `yesterday`. | Send `timestamp` as ISO 8601, for example `2026-12-22T10:00:00.123Z`, or send `ts` in Unix milliseconds. |
 | Duplicate messages after reconnect | QoS 1 or 2 with **Clean session** off. | Turn on **Clean session**. |
 | Connection keeps dropping | Another client uses the same **Client ID**. | Clear **Client ID** to get a generated one, or make it unique. |
 | Downlink not received | The rule chain does not reach the **integration downlink** node, or the topic differs from the subscription. | Check the Root Rule Chain wiring and the topic in the downlink converter's **Events**. |
 | Downlink not sent, the downlink converter event has an error `Message metadata has no deviceName` or `Message metadata has no deviceType` | The message metadata has no `deviceName` or `deviceType`, or the value is empty. | Map **Name &#8702; deviceName** and **Profile name &#8702; deviceType** in the **originator fields** node of the Root Rule Chain. |
 | Downlink not sent, the downlink converter event has an error `Invalid MQTT downlink topic: ...` | The device name or device profile name contains `/`, `+`, `#`, or the null character. MQTT does not allow these characters in a topic level. | Rename the device or device profile. |
 
-To read debug events, open the integration or converter, click **Events**, and select an event: **In** is the received data, **Out** is the converter result, and **Error** holds the error text.
+To read debug events, open the integration or converter, click **Events**, and select an event: **In** is the received data, **Out** is the converter result, and **Error** holds the error text.<ShowFor product={props.product} show={[Products.PE]}> If **Error** shows `Please contact system administrator`, the server hides the reason; see <DocLink product={props.product} path="user-guide/integrations/uplink-data-converter/#debug-events" target="_blank">Debug Events</DocLink>.</ShowFor>
 
 ## See Also
 
