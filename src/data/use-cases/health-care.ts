@@ -117,8 +117,10 @@ export const data: UseCaseData = {
 				title: 'Resident alarm configuration',
 				description:
 					'Allows administrators to set customized alarm rules for resident health parameters like heart rate and body temperature. Major and critical thresholds can be configured to trigger appropriate alerts in case of abnormalities.',
-				image: '/src/assets/images/usecases/health-care/resident-alarm.webp',
-				imageAlt: 'Resident alarm history with severity levels and timestamps',
+				// room-configuration.webp and resident-alarm.webp are named the wrong way round.
+				image: '/src/assets/images/usecases/health-care/room-configuration.webp',
+				imageAlt:
+					'Resident alarm rules with major and critical limits for the panic button, heart rate, body temperature, and noise level',
 			},
 			{
 				title: 'Real-time resident alarms',
@@ -166,8 +168,8 @@ export const data: UseCaseData = {
 				title: 'Room configuration',
 				description:
 					'Provides a tool to edit room details and positions within the facility layout, enabling accurate mapping and customization of room assignments.',
-				image: '/src/assets/images/usecases/health-care/room-configuration.webp',
-				imageAlt: 'Room configuration panel with sensor assignments and thresholds',
+				image: '/src/assets/images/usecases/health-care/resident-alarm.webp',
+				imageAlt: 'Edit room dialog with the room name, label, and position on the floor plan',
 			},
 		],
 		demoUrl:
@@ -189,36 +191,36 @@ export const data: UseCaseData = {
 				imageTitle: 'Hospitals and healthcare facilities',
 			},
 			{
-				title: 'Rehabilitation centers',
-				description:
-					'Monitoring the condition of patients undergoing rehabilitation after surgery or injuries. The system can track recovery progress, transmit data to doctors, and set reminders for physical therapy.',
-				desktopImage: '/src/assets/images/usecases/health-care/sport-complex-1.svg',
-				imageAlt: 'Rehabilitation center',
-				imageTitle: 'Rehabilitation centers',
-			},
-			{
-				title: 'Prisons and correctional facilities',
-				description:
-					'Monitoring the health of inmates with vital sign tracking, smoke detectors, and access control systems. The system can also monitor movements and support facility security.',
-				desktopImage: '/src/assets/images/usecases/health-care/rehabilitation-center-1.svg',
-				imageAlt: 'Correctional facility',
-				imageTitle: 'Prisons and correctional facilities',
-			},
-			{
 				title: 'Sports complexes and fitness centers',
 				description:
 					"Maintaining optimal conditions in gyms and locker rooms, monitoring the health of visitors (e.g., heart rate), and setting up emergency alerts if someone's health deteriorates during workouts.",
-				desktopImage: '/src/assets/images/usecases/health-care/factories-1.svg',
+				desktopImage: '/src/assets/images/usecases/health-care/sport-complex-1.svg',
 				imageAlt: 'Sports complex',
 				imageTitle: 'Sports complexes and fitness centers',
+			},
+			{
+				title: 'Rehabilitation centers',
+				description:
+					'Monitoring the condition of patients undergoing rehabilitation after surgery or injuries. The system can track recovery progress, transmit data to doctors, and set reminders for physical therapy.',
+				desktopImage: '/src/assets/images/usecases/health-care/rehabilitation-center-1.svg',
+				imageAlt: 'Rehabilitation center',
+				imageTitle: 'Rehabilitation centers',
 			},
 			{
 				title: 'Factories and industrial sites',
 				description:
 					'Ensuring employee safety by monitoring working conditions (temperature, gas emissions, noise, humidity) and controlling equipment status to respond promptly to emergency situations.',
-				desktopImage: '/src/assets/images/usecases/health-care/prison-1.svg',
+				desktopImage: '/src/assets/images/usecases/health-care/factories-1.svg',
 				imageAlt: 'Factory',
 				imageTitle: 'Factories and industrial sites',
+			},
+			{
+				title: 'Prisons and correctional facilities',
+				description:
+					'Monitoring the health of inmates with vital sign tracking, smoke detectors, and access control systems. The system can also monitor movements and support facility security.',
+				desktopImage: '/src/assets/images/usecases/health-care/prison-1.svg',
+				imageAlt: 'Correctional facility',
+				imageTitle: 'Prisons and correctional facilities',
 			},
 		],
 	},

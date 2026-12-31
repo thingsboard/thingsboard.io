@@ -19,7 +19,7 @@ export const data: UseCaseData = {
 		shortText:
 			'A smart office solution shows facility managers what is happening in every room: temperature, air quality and CO₂, and energy and water use. With ThingsBoard, they adjust HVAC settings from a floor plan and get alerts when conditions go out of range.',
 		longText: [
-			'Dashboards are split by role: administrators see consumption reports for the whole building, and occupants get a simple view of their own space.',
+			'Dashboards can be split by role: administrators see consumption reports for the whole building, and occupants get a simple view of their own space.',
 			'Building management companies such as <a href="/case-studies/e2cbms/">E2CBMS</a> use ThingsBoard to roll out smart building solutions for their customers.',
 		],
 		demoUrl:
@@ -33,7 +33,7 @@ export const data: UseCaseData = {
 				src: '/src/assets/images/usecases/smart-office/smart-office-1-v2.webp',
 				alt: 'HVAC switch, temperature and power chart, device list, and floor plan with sensor locations',
 				title:
-					'HVAC system dashboard: includes temperature control knob, power chart, connected devices, and interactive floor plan in ThingsBoard',
+					'HVAC system dashboard: includes temperature control, power chart, connected devices, and interactive floor plan in ThingsBoard',
 				width: 2048,
 				height: 951,
 			},
@@ -87,17 +87,17 @@ export const data: UseCaseData = {
 	dashboardStructure: {
 		title: 'Smart office dashboard',
 		subtitle:
-			'Dashboards show energy and water use, air quality, temperature, humidity, and HVAC status, with alarms for anything out of range.',
+			'The dashboard shows energy and water use, air quality, temperature, humidity, and HVAC status, with an alarm for high temperature.',
 		panels: [
 			{
 				title: 'Smart office overview state',
 				description:
-					'This state provides a general overview of all connected devices, displaying the status of the HVAC system, current temperature, energy consumption, and active alarms. It also includes a 3D office floor plan indicating the locations of the Energy Meter, Smart Sensor, HVAC, and Water Meter.',
+					'This state provides a general overview of all connected devices, displaying the status of the HVAC system, current temperature, energy consumption, and active alarms. It also includes an office floor plan indicating the locations of the Energy Meter, Smart Sensor, HVAC, and Water Meter.',
 				image: '/src/assets/images/usecases/smart-office/smart-office-1-v2.webp',
 				imageAlt:
 					'HVAC switch, temperature and power chart, device list, and floor plan with sensor locations',
 				imageTitle:
-					'HVAC system dashboard: includes temperature control knob, power chart, connected devices, and interactive floor plan in ThingsBoard',
+					'HVAC system dashboard: includes temperature control, power chart, connected devices, and interactive floor plan in ThingsBoard',
 			},
 			{
 				title: 'Energy meter state',
@@ -195,7 +195,7 @@ export const data: UseCaseData = {
 				color: 'red',
 				title: 'Floor-plan dashboards',
 				description:
-					'See temperature, CO₂, and energy and water use room by room on interactive floor plans.',
+					'Find every device on an interactive floor plan and open it to see its temperature, CO₂, energy, or water readings.',
 				href: '/iot-hub/solution-templates/smart-office/',
 				linkText: 'See the Smart office template',
 			},
@@ -213,7 +213,7 @@ export const data: UseCaseData = {
 				color: 'green',
 				title: 'Remote HVAC control',
 				description:
-					'Change setpoints and modes from the dashboard, and let rules react to CO₂ or temperature automatically.',
+					'Switch HVAC units on or off and set target temperatures from the dashboard, and let rules react to CO₂ or temperature automatically.',
 				href: '/docs/pe/user-guide/rule-engine/',
 				linkText: 'Learn more about data processing',
 			},
@@ -244,7 +244,7 @@ export const data: UseCaseData = {
 					id: 'can-i-control-hvac-remotely',
 					question: 'Can I control HVAC remotely?',
 					answer:
-						'<p>Yes. The <a href="/iot-hub/solution-templates/smart-office/">Smart office template</a> includes an HVAC device whose setpoint and mode you change directly from the dashboard.</p>',
+						'<p>Yes. The <a href="/iot-hub/solution-templates/smart-office/">Smart office template</a> includes an HVAC device. You switch it on or off and set its target temperature directly from the dashboard.</p>',
 				},
 				{
 					id: 'how-do-hvac-units-and-building',
