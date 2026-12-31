@@ -4007,6 +4007,7 @@ export const licenseSidebar: SidebarConfig = [
 			'docs/license-server/subscription',
 			'docs/license-server/perpetual',
 			'docs/license-server/legacy-licenses',
+			'docs/license-server/change-license-key',
 			'docs/license-server/instance',
 		],
 	},

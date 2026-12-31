@@ -1,22 +1,15 @@
 ---
+import css from '@components/Breadcrumbs.scss?inline';
 import Chevron from '@components/Chevron.astro';
+import type { Crumb } from '@models/breadcrumb';
 import { serializeJsonForScript } from '@util/json-ld';
 
 // Shared breadcrumb row used across the site (IoT Hub, blog, case studies,
 // partners, device library, …). The component owns only the inline row
 // (links + chevron separators) and, optionally, the matching BreadcrumbList
 // JSON-LD. Parents own the surrounding layout (header clearance, gaps to
-// sibling sections) so each page keeps its own vertical rhythm.
-
-interface Crumb {
-	label: string;
-	/** Render as `<a href>` when set; otherwise as the current-page span. */
-	href?: string;
-	/** Emitted as `data-crumb-id` on the link, so a page script can find this
-	 *  one crumb and retarget it. Links only — the current crumb goes
-	 *  nowhere, so nothing needs to address it. */
-	dataId?: string;
-}
+// sibling sections) so each page keeps its own vertical rhythm; only the
+// compact row clears the docs menu button on phones by itself.
 
 interface Props {
 	items: Crumb[];
@@ -24,48 +17,53 @@ interface Props {
 	 *  small screen). Also disables truncation of the current crumb so long
 	 *  titles wrap instead of being clipped. */
 	wrap?: boolean;
+	/** For a row right above the page's title: small text, and on phones no current crumb, as the title says it. */
+	compact?: boolean;
 	/** Emit BreadcrumbList JSON-LD. Prepends a Home crumb (site origin) to
 	 *  match the schema pattern used elsewhere on the site. Off by default so
 	 *  pages that already emit their own BreadcrumbList don't double up. */
 	jsonLd?: boolean;
 }
 
-const { items, wrap = false, jsonLd = false } = Astro.props;
+const { items, wrap = false, compact = false, jsonLd = false } = Astro.props;
+const last = items.length - 1;
 
 const breadcrumbSchema = jsonLd
 	? {
 			'@context': 'https://schema.org',
 			'@type': 'BreadcrumbList',
-			itemListElement: [
-				{
+			// Google requires `item` on every entry but the last, so a crumb without a link is left out before that.
+			itemListElement: [{ label: 'Home', href: '/' }, ...items]
+				.filter((crumb, i, all) => crumb.href || i === all.length - 1)
+				.map((crumb, i) => ({
 					'@type': 'ListItem',
-					position: 1,
-					name: 'Home',
-					item: new URL('/', Astro.site).href,
-				},
-				...items.map((crumb, i) => ({
-					'@type': 'ListItem',
-					position: i + 2,
+					position: i + 1,
 					name: crumb.label,
-					// The current page (last crumb, no href) omits `item` per schema.
 					...(crumb.href ? { item: new URL(crumb.href, Astro.site).href } : {}),
 				})),
-			],
 		}
 	: null;
 ---
 
-<nav class:list={['breadcrumbs', wrap && 'breadcrumbs--wrap']} aria-label="Breadcrumb">
-	{items.map((crumb, i) => (
-		<Fragment>
-			{i > 0 && <Chevron direction="right" class="breadcrumbs__sep" />}
-			{crumb.href ? (
-				<a class="breadcrumbs__link" href={crumb.href} data-crumb-id={crumb.dataId}>{crumb.label}</a>
-			) : (
-				<span class="breadcrumbs__current" aria-current="page">{crumb.label}</span>
-			)}
-		</Fragment>
-	))}
+<style is:inline set:html={css} />
+<nav
+	class:list={['breadcrumbs', wrap && 'breadcrumbs--wrap', compact && 'breadcrumbs--compact']}
+	aria-label="Breadcrumb"
+>
+	<ol class="breadcrumbs__list">
+		{items.map((crumb, i) => (
+			<li class:list={['breadcrumbs__item', i === last && 'breadcrumbs__item--current']}>
+				{crumb.href ? (
+					<a class="breadcrumbs__link" href={crumb.href} data-crumb-id={crumb.dataId}>
+						{crumb.label}
+					</a>
+				) : (
+					<span aria-current={i === last ? 'page' : undefined}>{crumb.label}</span>
+				)}
+				{i < last && <Chevron direction="right" size={compact ? 16 : undefined} class="breadcrumbs__sep" />}
+			</li>
+		))}
+	</ol>
 </nav>
 
 {
@@ -73,54 +71,3 @@ const breadcrumbSchema = jsonLd
 		<script is:inline type="application/ld+json" set:html={serializeJsonForScript(breadcrumbSchema)} />
 	)
 }
-
-<style lang="scss">
-	@use '../styles/_variables.scss' as *;
-
-	.breadcrumbs {
-		display: flex;
-		align-items: center;
-		gap: 8px;
-		@include text-breadcrumb;
-		color: var(--color-text-secondary);
-	}
-
-	.breadcrumbs--wrap {
-		flex-wrap: wrap;
-	}
-
-	.breadcrumbs__link {
-		color: var(--color-primary);
-		text-decoration: none;
-		transition: color $transition-fast;
-
-		&:hover,
-		&:focus-visible {
-			text-decoration: underline;
-		}
-
-		:global([data-theme='dark']) & {
-			// Light lavender on dark — matches the brand indigo's dark value.
-			color: var(--color-brand);
-		}
-	}
-
-	.breadcrumbs__sep {
-		color: var(--color-text-muted);
-		flex-shrink: 0;
-	}
-
-	.breadcrumbs__current {
-		color: var(--color-text-secondary);
-		font-weight: $font-weight-normal;
-	}
-
-	// Truncate a long current crumb on single-line rows; wrapping rows keep
-	// the full label and let it flow onto the next line instead.
-	.breadcrumbs:not(.breadcrumbs--wrap) .breadcrumbs__current {
-		overflow: hidden;
-		text-overflow: ellipsis;
-		white-space: nowrap;
-		max-width: 500px;
-	}
-</style>
