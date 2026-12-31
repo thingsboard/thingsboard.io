@@ -13,14 +13,15 @@ export const caseStudyCategories = [
 	'Telecom',
 ] as const;
 
-// ── Display order: page 1 is a curated lineup; later pages run newest first. ──
+// ── Display order: a new study goes first unless asked otherwise. ──
 // Adding a case study?
 //   1. Drop a {slug}.ts data file in this folder (export const data: CaseStudyData = …).
-//   2. Add the slug to this array in the position you want it displayed.
+//   2. Add the slug at the top of this array; the last card of page 1 moves to page 2.
 //   3. (Optional) Logo already light-on-dark? Set `logoIsLightOnDark: true` in the data file.
 //   4. (Optional) Colour logo? Put it in public/images/case-studies/color-logos/ and set `logoColor`;
 //      without it the card and the contact block show the white logo on a dark plate.
 export const caseStudyOrder: string[] = [
+	'wem-energy',
 	'mcregem',
 	'ibt-systems',
 	'acte-technology',
@@ -30,8 +31,6 @@ export const caseStudyOrder: string[] = [
 	'kiotera',
 	'onedata',
 	'lumen',
-	// Page 1 above is curated, not newest-first: a study joins it only when picked
-	// for a slot, and the card it replaces moves down here. Below runs newest-first.
 	'seymour-ag-instruments',
 	'cuba-iot-platform',
 	'solandtec',
