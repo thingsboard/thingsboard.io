@@ -1,4 +1,5 @@
 import DocLink from '@components/DocLink.astro';
+import ShowFor from '@components/ShowFor.astro';
 import ImageGallery from '@components/ImageGallery.astro';
 import { Aside, Steps } from '@astrojs/starlight/components';
 import { Products } from '@models/site.models';
@@ -125,11 +126,11 @@ This guide uses the sample payload that ThingsBoard provides for Azure IoT Hub c
 4. **Name** — enter a name, for example `Azure IoT Hub Uplink Converter`.
 5. **Main decoding configuration** — the editor is pre-filled with the default Azure IoT Hub decoder, shown below. Keep it. The editor opens in TBEL; use the **TBEL / JS** toggle to switch to JavaScript. The decoder:
    - takes the device name from `deviceId` and the device profile from `deviceType`; without `deviceType`, it uses `default`;
-   - stores `serialNumber` as an attribute when the payload has it, and every other field except `deviceId`, `deviceType`, `ts`, and `timestamp` as telemetry; nested objects become dotted keys, such as `location.latitude`;
+   - stores `serialNumber` as an attribute when the payload has it, and every other field except `deviceId`, `deviceType`, `ts`, and `timestamp` as telemetry; nested objects become dotted keys, such as `location.latitude`. TBEL also splits arrays, for example into `alarms.0.type`; JavaScript stores an array as one JSON value;
    - takes the time from `ts` (Unix milliseconds), or else from `timestamp` (ISO 8601 or Unix milliseconds), or else uses the current time. Give an ISO 8601 time a time zone offset, such as `Z` or `+02:00`: TBEL and JavaScript read a time without one differently. See <DocLink product={props.product} path="user-guide/integrations/uplink-data-converter/#telemetry-attributes-and-timestamps" target="_blank">Telemetry, attributes, and timestamps</DocLink>;
    - stops with an error, and no device is created, if `deviceId` is missing or blank, or if `timestamp` can't be parsed.
 
-   To add a customer, group, or asset, see <DocLink product={props.product} path="user-guide/integrations/uplink-data-converter/#decoder-function" target="_blank">Adapt the decoder to your device</DocLink>.
+   To assign new devices to a customer or an entity group, uncomment `customerName` or `groupName` in both places in the decoder (the `var` line and the line in `result`), send `customer` or `building` in the payload, and add that field to `excludeFromTelemetryList` so it is not also stored as telemetry. To create assets instead, see <DocLink product={props.product} path="user-guide/integrations/uplink-data-converter/#decoder-function" target="_blank">Adapt the decoder to your device</DocLink>.
 
    <Aside type="tip" title="TBEL">
      Use <DocLink product={props.product} path="user-guide/tbel" target="_blank">TBEL</DocLink> for converter scripts — it runs much faster than JavaScript inside ThingsBoard.
@@ -387,7 +388,7 @@ This guide uses the sample payload that ThingsBoard provides for Azure IoT Hub c
    **To adapt:**
    - **Device name in another field** — in the device name block, replace each `data.deviceId` with your field, for example `data.imei`, and add the field to `excludeFromTelemetryList` so it is not also stored as telemetry. Update the error text to match.
    - **Other device properties** — add a key to `attributeKeyList` to store it as an attribute, for example `"model"`. Every other field already goes to telemetry.
-   - **Update-only keys** — if your payload has fields that rarely change, such as the firmware version, add them to the **Update only keys list** in **Advanced decoding parameters** (see <DocLink product={props.product} path="user-guide/integrations/uplink-data-converter/#update-only-keys-list" target="_blank">Update only keys list</DocLink>). For Azure IoT Hub, the list is empty by default.
+   - **Update-only keys** — to store a key, such as the firmware version, only when its value changes, add it to the **Update only keys list** in **Advanced decoding parameters** (see <DocLink product={props.product} path="user-guide/integrations/uplink-data-converter/#update-only-keys-list" target="_blank">Update only keys list</DocLink>). For Azure IoT Hub, the list is empty by default.
 
    For anything more, see <DocLink product={props.product} path="user-guide/integrations/uplink-data-converter" target="_blank">Uplink data converter</DocLink>.
 6. Click **Test decoder function** and check the result (see **[Test the Decoder](#test-the-decoder)**).
@@ -784,7 +785,7 @@ IoT Hub does not keep a viewable history of device-to-cloud messages, so start m
 | Device telemetry never arrives | Devices send device-to-cloud messages, which this integration does not receive. | Use the <DocLink product={props.product} path="user-guide/integrations/azure-event-hub" target="_blank">Azure Event Hub Integration</DocLink>. |
 | Device not created, the converter event has the error `Payload has no deviceId. Add a deviceId field ...` | The message has no `deviceId`, or the value is `null`, empty, or blank. | Add `deviceId` with the device name to the message, or change the decoder to read the device name from another field. |
 | No data saved, the converter event has the error `Cannot parse timestamp '<value>'. ...` | The payload has no `ts`, and `timestamp` is a string that can't be read as a date, for example `yesterday`. | Send `timestamp` as ISO 8601, for example `2026-12-22T10:00:00.123Z`, or send `ts` in Unix milliseconds. To use the current server time, remove both fields. |
-| Telemetry is saved, but not shown in recent time windows; its time is in 1970 | `ts` or a numeric `timestamp` is in seconds. The decoder does not convert seconds. | Send the time in Unix milliseconds or as an ISO 8601 string, or multiply it by 1000 in the decoder, for example `timestamp = data.ts * 1000;`. |
+| Telemetry is saved, but not shown in recent time windows; its time is in 1970 | `ts` or a numeric `timestamp` is in seconds. The decoder does not convert seconds. | Send the time in Unix milliseconds or as an ISO 8601 string, or multiply it by 1000 in the decoder: for `ts`, change `timestamp = data.ts;` to `timestamp = data.ts * 1000;`; for a numeric `timestamp`, change the line under `// Unix milliseconds` to `timestamp = data.timestamp * 1000;`. |
 | Device not created, no converter error | **Allow create devices or assets** is off. | Turn it on in the integration settings. |
 | Large messages never arrive, no event | The message, with its topic, exceeds **Max bytes in message**. The integration closes the connection and reconnects, and IoT Hub drops the message (`Purged` in delivery feedback). | Set **Max bytes in message** to `131072` in **Advanced settings**. |
 | Downlink produces no event | The rule chain does not reach the **integration downlink** node. | Check the Root Rule Chain wiring and turn on debug mode for its nodes. |
@@ -792,7 +793,7 @@ IoT Hub does not keep a viewable history of device-to-cloud messages, so start m
 | Downlink not sent, the downlink converter event has the error `Integration metadata has no deviceId` | The integration's **Metadata** has no `deviceId`. | Add `deviceId` with the integration's **Device ID**. See **[Create and Assign the Downlink Converter](#create-and-assign-the-downlink-converter)**. |
 | Downlink sent, nothing in the monitor | The monitor started after the downlink. | Start `az iot hub monitor-events` first, then trigger the downlink. |
 
-To read debug events, open the integration or converter, click **Events**, and select an event: **In** is the received data, **Out** is the converter result, and **Error** holds the error text.
+To read debug events, open the integration or converter, click **Events**, and select an event: **In** is the received data, **Out** is the converter result, and **Error** holds the error text.<ShowFor product={props.product} show={[Products.PE]}> If **Error** shows `Please contact system administrator`, the server hides the reason; see <DocLink product={props.product} path="user-guide/integrations/uplink-data-converter/#debug-events" target="_blank">Debug Events</DocLink>.</ShowFor>
 
 ## See Also
 
