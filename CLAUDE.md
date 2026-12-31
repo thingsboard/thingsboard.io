@@ -33,9 +33,33 @@ These run in no pipeline, so run them by hand when the change touches what they 
 
 Run the checks for what you changed once, not again after they pass, unless a later edit could have changed the result.
 
+## Product names
+
+In page text, and when talking about the site, use the names in the first column. The `Products` values, docs folders and URLs keep older names, so do not take a product's name from them: `PE` and `pe/` mean the current product, not a separate edition.
+
+| Name | What it is | `Products` value | Docs folder |
+|---|---|---|---|
+| ThingsBoard | the current self-managed platform; one product since 4.4 | `PE` | `pe/` |
+| ThingsBoard CE (legacy) | the old Community Edition; 4.3 is its last release line | `CE` | the docs root |
+| ThingsBoard Cloud | ThingsBoard hosted by us, North America | `PAAS` | `paas/` |
+| ThingsBoard Cloud (EU) | the same, in the EU region | `PAAS_EU` | `paas/eu/` |
+| ThingsBoard Private Cloud | a dedicated ThingsBoard hosted by us | none | `private-cloud/` |
+| ThingsBoard Edge | the current Edge; one product since 4.4 | `EDGE_PE` | `edge/pe/` |
+| ThingsBoard Edge CE (legacy) | the old Community Edge; 4.3 is its last release line | `EDGE` | `edge/` |
+| ThingsBoard App | the current mobile app | `MOBILE_PE` | `mobile/pe/` |
+| ThingsBoard Mobile Application (legacy) | the old Community mobile app | `MOBILE` | `mobile/` |
+| ThingsBoard IoT Gateway | connects devices that use other protocols | `GW` | `iot-gateway/` |
+| ThingsBoard Trendz | analytics | `TRENDZ` | `trendz/` |
+| ThingsBoard IoT Hub | catalog of ready-made items | `IOT_HUB` | `iot-hub/` |
+| ThingsBoard CLI | command-line tool | `CLI` | `cli/` |
+| ThingsBoard License Server | where customers buy and manage license keys | `LICENSE` | `license-server/` |
+| TBMQ | MQTT broker; its docs are on tbmq.io (`src/models/tbmq.ts`) | `TBMQ`, `TBMQ_PE` | none here |
+
+Legacy docs stay published. Do not rename identifiers, folders or URLs to match this table. Keep the edition names where the difference is the subject: upgrades from a legacy product, releases before 4.4, and legal text. Page titles and labels the site already generates stay as they are.
+
 ## Where things are
 
-- `src/content/docs/docs/` holds the docs pages, with one directory per product prefix (`pe/`, `paas/`, `edge/`, …) and CE at the root. The prefixes are in `productDocsPrefix` in `src/models/site.models.ts`. `private-cloud/` has no product and resolves as CE; TBMQ has a prefix but no content directory yet.
+- `src/content/docs/docs/` holds the docs pages, with one directory per product prefix (`pe/`, `paas/`, `edge/`, …) and ThingsBoard CE (legacy) at the root. The prefixes are in `productDocsPrefix` in `src/models/site.models.ts`. `private-cloud/` has no product and resolves as CE; TBMQ has a prefix but no content directory yet.
 - Most docs pages are thin stubs whose text is in `src/content/_includes/docs/`, shared between products. The rest hold their text themselves.
 - `src/pages/docs/` holds the data-driven docs routes the collection can't express: the per-family releases tables and upgrade instructions.
 - A new marketing landing gets its own social card only if `MARKETING_ALLOWLIST` (`src/util/ogContext.ts`) covers its pathname; add it if no `/*` entry does.
