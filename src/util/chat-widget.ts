@@ -152,6 +152,8 @@ export function wireChatLauncher(launcher: HTMLButtonElement, status: HTMLElemen
 		if (state === open) return;
 		open = state;
 		launcher.setAttribute('aria-expanded', String(state));
+		// Read by the styles of the launcher and the cookie card.
+		document.documentElement.toggleAttribute('data-chat-open', state);
 		// Closed by its own header button, the window leaves focus nowhere: back to the launcher.
 		if (!state && document.activeElement?.closest(`#${ROOT_ID}`)) launcher.focus();
 		syncHues();
@@ -160,12 +162,12 @@ export function wireChatLauncher(launcher: HTMLButtonElement, status: HTMLElemen
 	// Right after the boot the bot can still apply its own initial state, closed, over an open; so the command is
 	// repeated until the window is in the state asked for. Their hidden launcher's label says which state that is.
 	const windowOpen = () =>
-		document.querySelector(`#${ROOT_ID} .ygpts-widgetBtn`)?.getAttribute('aria-label')?.startsWith('Close');
+		document.querySelector(`#${ROOT_ID} .ygpts-widgetBtn`)?.getAttribute('aria-label')?.startsWith('Close') ?? false;
 	const settle = async (api: YourGptApi, want: boolean) => {
 		for (let tries = 0; tries < 20; tries++) {
 			if (tries % 5 === 0) api.execute(want ? 'widget:open' : 'widget:close');
 			await new Promise((r) => setTimeout(r, 200));
-			if (Boolean(windowOpen()) === want) return true;
+			if (windowOpen() === want) return true;
 		}
 		return false;
 	};
@@ -187,7 +189,8 @@ export function wireChatLauncher(launcher: HTMLButtonElement, status: HTMLElemen
 			ready = true;
 			if (open) requestAnimationFrame(() => document.querySelector<HTMLElement>(`#${ROOT_ID} textarea`)?.focus());
 		} catch {
-			// Blocked, offline, or booted nowhere: the next click tries again.
+			// Blocked, offline, or booted nowhere: the next click starts from the state the window is really in.
+			reflect(windowOpen());
 			report('error');
 		} finally {
 			busy = false;

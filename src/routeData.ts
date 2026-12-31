@@ -17,11 +17,11 @@ import {
 	stripLanguagePrefix,
 	type SupportedLanguage,
 } from '@util/path-utils';
-import { getCanonicalPathname, getProfessionalTwinPathname } from '@util/canonical';
+import { getCanonicalPathname, getProfessionalTwinPathname, isIndexableSelfCanonical } from '@util/canonical';
 import { DOCS_SUFFIX, formatDocsTitle, TITLE_SEPARATOR } from '@root/consts';
 import { getOgImageUrl } from '@util/getOgImageUrl';
 import { getTutorialPages } from '@util/getTutorialPages';
-import { hasCurrentEntry, type SidebarEntry } from '@util/sidebar';
+import { hasCurrentEntry, type SidebarEntry, type SidebarLink } from '@util/sidebar';
 import { isAnnouncementExpired, type Announcement } from '@models/announcement';
 import { docsAnnouncements, docsPathAnnouncement } from '@data/docsAnnouncements';
 // No alias covers `config/`; relative import is the only option here.
@@ -176,32 +176,12 @@ function recordSitemapSources(context: APIContext, starlightRoute: StarlightRout
 	// Synthetic StarlightPage entries point at a non-existent file; record only
 	// when the content file actually exists on disk.
 	if (!wrapperRel || !existsSync(join(getRepoRoot(), wrapperRel))) return;
-	if (!isIndexableSelfCanonical(context, starlightRoute)) return;
+	if (!isIndexableSelfCanonical(starlightRoute.head, context.url.pathname)) return;
 
 	const sources = [wrapperRel];
 	const includeRel = getStubIncludeRel(filePath);
 	if (includeRel) sources.push(`src/content/_includes/${includeRel}`);
 	setSitemapSources(normalizeSitemapPath(context.url.pathname), sources);
-}
-
-/** True when the computed head has no `noindex` and any canonical points at the page itself. */
-function isIndexableSelfCanonical(context: APIContext, starlightRoute: StarlightRouteData): boolean {
-	const selfPath = normalizeSitemapPath(context.url.pathname);
-	for (const item of starlightRoute.head) {
-		if (item.tag === 'meta' && item.attrs?.name === 'robots') {
-			const content = item.attrs.content;
-			if (typeof content === 'string' && /\bnoindex\b/i.test(content)) return false;
-		} else if (item.tag === 'link' && item.attrs?.rel === 'canonical') {
-			const href = item.attrs.href;
-			if (typeof href !== 'string') continue;
-			try {
-				if (normalizeSitemapPath(new URL(href).pathname) !== selfPath) return false;
-			} catch {
-				// Unparseable canonical — keep the page rather than silently dropping it.
-			}
-		}
-	}
-	return true;
 }
 
 /**
@@ -315,8 +295,6 @@ function linkMatchesVersion(href: string, version: Products): boolean {
 		!path.startsWith('cli/')
 	);
 }
-
-type SidebarLink = Extract<SidebarEntry, { type: 'link' }>;
 
 /**
  * When the current page is not a sidebar link (e.g. a dynamic sub-page like
