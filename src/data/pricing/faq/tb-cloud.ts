@@ -1,5 +1,5 @@
 import { mobileAppServiceFaqCategory } from '@data/pricing/mobile-app-service';
-import type { FaqCategory } from '../types';
+import type { FaqCategory } from '@data/pricing/types';
 
 export const tbCloudFaq: FaqCategory[] = [
 	{
