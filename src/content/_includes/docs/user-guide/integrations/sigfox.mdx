@@ -72,7 +72,7 @@ The uplink converter parses the callback body, resolves the device, and decodes 
 2. **Converter type** — keep **Uplink**.
 3. **Integration type** — select **SigFox**.
 4. **Name** — enter a name, for example `SigFox Uplink Converter`.
-5. **Main decoding configuration** — in TBEL, the editor opens with the default SigFox decoder below. It names the device `Sigfox-` plus the Sigfox device ID, puts it in the `Control room devices` group, decodes the **[payload format used in this guide](#payload-format-used-in-this-guide)**, and takes the timestamp from `time`. The JavaScript editor opens with a generic decoder that does not read the Sigfox body: if you use JavaScript, replace it with the JavaScript version below. Use the **TBEL / JS** toggle to switch.
+5. **Main decoding configuration** — the editor opens with the default SigFox decoder below. Keep it: it names the device `Sigfox-` plus the Sigfox device ID, puts it in the `Control room devices` group, decodes the **[payload format used in this guide](#payload-format-used-in-this-guide)**, and takes the timestamp from `time`. Use the **TBEL / JS** toggle to switch to JavaScript.
    <Aside type="tip" title="TBEL">
      Use <DocLink product={props.product} path="user-guide/tbel" target="_blank">TBEL</DocLink> for converter scripts — it runs much faster than JavaScript inside ThingsBoard.
    </Aside>
@@ -84,8 +84,23 @@ The uplink converter parses the callback body, resolves the device, and decodes 
        // Decode payload to json
        var json = decodeToJson(payload);
 
+       // Sigfox device ID: the field named in the integration metadata key SigFoxDeviceIdAttributeName, or "device" / "Device"
+       var deviceIdField = metadata.SigFoxDeviceIdAttributeName;
+       if (deviceIdField == null) {
+           deviceIdField = json.device == null && json.Device != null ? "Device" : "device";
+       }
+       var deviceId = json[deviceIdField];
+       if (deviceId == null || deviceId == "") {
+           raiseError('The callback body has no Sigfox device ID. Add "' + deviceIdField + '": "{device}" to the callback body in the Sigfox Backend.');
+       }
+
+       var data = json.data;
+       if (data == null) {
+           raiseError('The callback body has no data field. Add "data": "{data}" to the callback body, and use a DATA callback.');
+       }
+
        // Set general device information
-       var deviceName = 'Sigfox-' + json.device;
+       var deviceName = 'Sigfox-' + deviceId;
        var deviceType = 'Sigfox device';
        var groupName = 'Control room devices';
        // var customerName = 'Customer A';
@@ -94,39 +109,49 @@ The uplink converter parses the callback body, resolves the device, and decodes 
        // var assetName = 'Asset A';
        // var assetType = 'building';
 
+       // A Sigfox message can have no data (0 bytes), for example when the device only requests a downlink.
+       // Return the device without values, so that the queued downlink is still sent.
+       if (data == "") {
+           return {
+               deviceName: deviceName,
+               deviceType: deviceType,
+               groupName: groupName,
+               attributes: {
+                   sigfoxId: deviceId,
+                   deviceTypeId: json.deviceTypeId
+               }
+           };
+       }
+
        // Parse specific device information, it may be different, depends on device type
-       var attrByte = parseInt(json.data.substring(0, 2), 16); // force TBEL to convert to INT
+       var attrByte = parseInt(data.substring(0, 2), 16); // force TBEL to convert to INT
        var autoCalibration = (attrByte & 0x1) === 1 ? "on" : "off"; // bitmask for first bit
        var zeroPointAdjusted = ((attrByte & 0x2) >> 1) === 1 ? true : false; // bitmask for second bit; right shift one bit to get second bit to the LSB position
        var transmitPower = ((attrByte & 0x4) >> 2) === 1 ? "full" : "low"; // bitmask for third bit; right shift two bits to get third bit to the LSB position
        var powerControl = ((attrByte & 0x8) >> 3) === 1 ? "on" : "off"; // bitmask for third bit; right shift three bits to get fourth bit to the LSB position
        var firmwareVersion = attrByte >> 4; // shift right to bring the nibble down to the first four bits; result is INT
 
-       var data = json.data;
-
        var temperature = null;
        var humidity = null;
        var co2 = null;
        var co2Baseline = null;
 
-       if (data != null) {
-         if (data.length() >= 6) {
-           temperature = toFixed(parseInt(json.data.substring(2, 6), 16) / 10.0 - 40, 1);
-         }
-         if (data.length() >= 8) {
-           humidity = parseInt(json.data.substring(6, 8), 16);
-         }
-         if (data.length() >= 12) {
-           co2 = parseInt(json.data.substring(8, 12), 16);
-         }
+       if (data.length() >= 6) {
+         temperature = toFixed(parseInt(data.substring(2, 6), 16) / 10.0 - 40, 1);
+       }
+       if (data.length() >= 8) {
+         humidity = parseInt(data.substring(6, 8), 16);
+       }
+       if (data.length() >= 12) {
+         co2 = parseInt(data.substring(8, 12), 16);
+       }
 
-         if (data.length() >= 14) {
-           var co2BaselineN = parseInt(json.data.substring(12, 14), 16);
-           if (co2BaselineN === 0) {
-               co2Baseline = 400;
-           } else {
-               co2Baseline = co2BaselineN * 10;
-           }
+       if (data.length() >= 14) {
+         var co2BaselineN = parseInt(data.substring(12, 14), 16);
+         if (co2BaselineN === 0) {
+             co2Baseline = 400;
+         } else {
+             co2Baseline = co2BaselineN * 10;
          }
        }
 
@@ -139,7 +164,7 @@ The uplink converter parses the callback body, resolves the device, and decodes 
        //  customerName: customerName,
            groupName: groupName,
            attributes: {
-               sigfoxId: json.device,
+               sigfoxId: deviceId,
                deviceTypeId: json.deviceTypeId,
                autoCalibration: autoCalibration,
                zeroPointAdjusted: zeroPointAdjusted,
@@ -170,8 +195,23 @@ The uplink converter parses the callback body, resolves the device, and decodes 
        // Decode payload to json
        var json = decodeToJson(payload);
 
+       // Sigfox device ID: the field named in the integration metadata key SigFoxDeviceIdAttributeName, or "device" / "Device"
+       var deviceIdField = metadata.SigFoxDeviceIdAttributeName;
+       if (deviceIdField == null) {
+           deviceIdField = json.device == null && json.Device != null ? "Device" : "device";
+       }
+       var deviceId = json[deviceIdField];
+       if (deviceId == null || deviceId == "") {
+           throw new Error('The callback body has no Sigfox device ID. Add "' + deviceIdField + '": "{device}" to the callback body in the Sigfox Backend.');
+       }
+
+       var data = json.data;
+       if (data == null) {
+           throw new Error('The callback body has no data field. Add "data": "{data}" to the callback body, and use a DATA callback.');
+       }
+
        // Set general device information
-       var deviceName = 'Sigfox-' + json.device;
+       var deviceName = 'Sigfox-' + deviceId;
        var deviceType = 'Sigfox device';
        var groupName = 'Control room devices';
        // var customerName = 'Customer A';
@@ -180,39 +220,49 @@ The uplink converter parses the callback body, resolves the device, and decodes 
        // var assetName = 'Asset A';
        // var assetType = 'building';
 
+       // A Sigfox message can have no data (0 bytes), for example when the device only requests a downlink.
+       // Return the device without values, so that the queued downlink is still sent.
+       if (data == "") {
+           return {
+               deviceName: deviceName,
+               deviceType: deviceType,
+               groupName: groupName,
+               attributes: {
+                   sigfoxId: deviceId,
+                   deviceTypeId: json.deviceTypeId
+               }
+           };
+       }
+
        // Byte 0: configuration flags and firmware version
-       var attrByte = parseInt(json.data.substring(0, 2), 16);
+       var attrByte = parseInt(data.substring(0, 2), 16);
        var autoCalibration = (attrByte & 0x1) === 1 ? "on" : "off";
        var zeroPointAdjusted = ((attrByte & 0x2) >> 1) === 1;
        var transmitPower = ((attrByte & 0x4) >> 2) === 1 ? "full" : "low";
        var powerControl = ((attrByte & 0x8) >> 3) === 1 ? "on" : "off";
        var firmwareVersion = attrByte >> 4;
 
-       var data = json.data;
-
        var temperature = null;
        var humidity = null;
        var co2 = null;
        var co2Baseline = null;
 
-       if (data != null) {
-         // Bytes 1–2: temperature, value / 10 - 40 °C
-         if (data.length >= 6) {
-           temperature = Math.round((parseInt(data.substring(2, 6), 16) / 10.0 - 40) * 10) / 10;
-         }
-         // Byte 3: humidity
-         if (data.length >= 8) {
-           humidity = parseInt(data.substring(6, 8), 16);
-         }
-         // Bytes 4–5: CO2
-         if (data.length >= 12) {
-           co2 = parseInt(data.substring(8, 12), 16);
-         }
-         // Byte 6: CO2 baseline, 0 means 400 ppm
-         if (data.length >= 14) {
-           var co2BaselineN = parseInt(data.substring(12, 14), 16);
-           co2Baseline = co2BaselineN === 0 ? 400 : co2BaselineN * 10;
-         }
+       // Bytes 1–2: temperature, value / 10 - 40 °C
+       if (data.length >= 6) {
+         temperature = Math.round((parseInt(data.substring(2, 6), 16) / 10.0 - 40) * 10) / 10;
+       }
+       // Byte 3: humidity
+       if (data.length >= 8) {
+         humidity = parseInt(data.substring(6, 8), 16);
+       }
+       // Bytes 4–5: CO2
+       if (data.length >= 12) {
+         co2 = parseInt(data.substring(8, 12), 16);
+       }
+       // Byte 6: CO2 baseline, 0 means 400 ppm
+       if (data.length >= 14) {
+         var co2BaselineN = parseInt(data.substring(12, 14), 16);
+         co2Baseline = co2BaselineN === 0 ? 400 : co2BaselineN * 10;
        }
 
        var result = {
@@ -224,7 +274,7 @@ The uplink converter parses the callback body, resolves the device, and decodes 
        //  customerName: customerName,
            groupName: groupName,
            attributes: {
-               sigfoxId: json.device,
+               sigfoxId: deviceId,
                deviceTypeId: json.deviceTypeId,
                autoCalibration: autoCalibration,
                zeroPointAdjusted: zeroPointAdjusted,
@@ -263,7 +313,7 @@ The uplink converter parses the callback body, resolves the device, and decodes 
    </Tabs>
 
    **To adapt:**
-   - **Device name** — change `'Sigfox-' + json.device`. Keep the Sigfox device ID in the name or in the `sigfoxId` attribute, so you can match ThingsBoard devices to the Sigfox Backend.
+   - **Device name** — change `'Sigfox-' + deviceId`. Keep the Sigfox device ID in the name or in the `sigfoxId` attribute, so you can match ThingsBoard devices to the Sigfox Backend.
    - **Payload layout** — change the `substring` ranges, scaling, and offsets to your device's byte layout. A Sigfox uplink carries up to 12 bytes, so `data` holds up to 24 hex characters.
    - **Other callback variables** — add them to the **[callback body](#create-the-sigfox-callback)** and read them from `json`, for example `json.seqNumber`.
    - **Custom variables** — `customData1` and `customData2` read `customData#int1` and `customData#int2`, which the Sigfox Backend fills from the callback's **Custom payload config**. Remove them if you do not use it.
@@ -281,30 +331,38 @@ The uplink converter parses the callback body, resolves the device, and decodes 
 
 Fields that are missing from the body read as `null`. ThingsBoard skips telemetry and attributes whose value is `null`, so the default decoder works without `deviceTypeId` or the custom variables.
 
+The default decoder needs two fields and stops with an error if one is missing:
+
+- **Device ID** — read from `device`, or from `Device` if `device` is missing. If the integration's **Metadata** has the key `SigFoxDeviceIdAttributeName`, the decoder reads the field with that name instead.
+- **`data`** — may be empty, for example when the device only requests a downlink. The decoder then returns the device without telemetry, so a queued downlink is still sent.
+
 <h4 id="test-the-decoder">Test the Decoder</h4>
 
-Click **Test decoder function** below the editor. The dialog opens with a generic sample payload that has no `device` or `data` field, so the SigFox decoder fails on it. Keep **Payload content type** set to **JSON**, replace the payload with a callback body, and click **Test**:
+Click **Test decoder function** below the editor. The dialog opens with this sample callback body:
 
 ```json
 {
-  "device": "1CB0F1",
-  "time": "1661868952",
+  "device": "2203961",
+  "time": "1686298419",
   "data": "2502af2102462a",
-  "seqNumber": "3737",
-  "deviceTypeId": "5e5e9d4c2b3a1f0012345678"
+  "seqNumber": "570",
+  "deviceTypeId": "630ceaea10d051194ec0246e",
+  "ack": "false",
+  "customData#int1": "37",
+  "customData#int2": "2"
 }
 ```
 
-The **Output** panel shows:
+Click **Test**. The **Output** panel shows:
 
 ```json
 {
-  "deviceName": "Sigfox-1CB0F1",
+  "deviceName": "Sigfox-2203961",
   "deviceType": "Sigfox device",
   "groupName": "Control room devices",
   "attributes": {
-    "sigfoxId": "1CB0F1",
-    "deviceTypeId": "5e5e9d4c2b3a1f0012345678",
+    "sigfoxId": "2203961",
+    "deviceTypeId": "630ceaea10d051194ec0246e",
     "autoCalibration": "on",
     "zeroPointAdjusted": false,
     "transmitPower": "full",
@@ -312,14 +370,14 @@ The **Output** panel shows:
     "fwVersion": 2
   },
   "telemetry": {
-    "ts": "1661868952000",
+    "ts": "1686298419000",
     "values": {
       "temperature": 28.7,
       "humidity": 33,
       "co2": 582,
       "co2Baseline": 420,
-      "customData1": null,
-      "customData2": null
+      "customData1": "37",
+      "customData2": "2"
     }
   }
 }
@@ -368,9 +426,9 @@ The integration answers each callback request with one of these statuses:
 |--------|------|
 | `200 OK` | A downlink is queued for the device. The body is `{"<Sigfox device ID>":{"downlinkData":"<data>"}}` with `Content-Type: application/json`. |
 | `204 No Content` | No downlink is queued, or the decoder returned an empty result. |
-| `400 Bad Request` | The decoder failed, or it returned data for more than one device. In the second case, the data is saved anyway. |
+| `400 Bad Request` | The decoder failed, for example because the body has no device ID or no `data` field, or it returned data for more than one device. In the second case, the data is saved anyway. |
 | `403 Forbidden` | **Enable security** is on, and a required header is missing or has another value. The decoder does not run. |
-| `500 Internal Server Error` | No enabled integration has this `integrationKey`. Or processing failed after decoding, for example because the body has no `device` field; in that case, the data is saved anyway. |
+| `500 Internal Server Error` | No enabled integration has this `integrationKey`. Or processing failed after decoding, for example because a custom decoder accepted a body without a device ID field; in that case, the data is saved anyway. |
 
 The integration reads the Sigfox device ID for the response from the body field `device`, or `Device` if `device` is missing. To read it from another field, add the key `SigFoxDeviceIdAttributeName` to the integration's **Metadata** with that field's name as the value. Every request must carry this field, even if you do not use downlink.
 
@@ -483,17 +541,27 @@ The downlink converter turns a <DocLink product={props.product} path="user-guide
 1. Open the integration in **Integrations &#8702; Integrations** and click **Toggle edit mode** (pencil icon).
 2. In the **Downlink data converter** field, click **Create new**. The **Downlink** converter type and **SigFox** integration type are preselected.
 3. Enter a name, for example `SigFox Downlink Converter`.
-4. **Main encoding configuration** opens with a generic encoder that builds a JSON object. Sigfox needs a hex string, so replace it with the encoder below.
+4. **Main encoding configuration** opens with the default SigFox encoder below. Keep it, or change it for your device. Use the **TBEL / JS** toggle to switch to JavaScript.
 5. To record downlink events, click the debug icon next to the name, select **All messages**, and click **Apply**.
 6. Click **Add**, then **Apply changes**.
 </Steps>
 
-Encoder used in this guide. It sends the value of the shared attribute `downlink`:
+The default encoder sends the value of the shared attribute `downlink`. The value must be 1–16 hex characters; a shorter value is padded with leading zeros. The encoder skips server and client attributes, and attributes that the device reported itself.
 
 <Tabs>
   <TabItem label="TBEL (Recommended)">
     ```js maxLines=15 collapsible
     /** Encoder **/
+
+    // The integration downlink node passes every message you connect to it in the rule chain.
+    // This template is an example: it sends the shared attribute "downlink" to the device.
+    // To send other messages (RPC, telemetry, your own), connect them to the node and change this script.
+
+    // Do not send server or client attributes, or attributes the device reported itself.
+    if (msgType == "POST_ATTRIBUTES_REQUEST"
+            || metadata.scope == "SERVER_SCOPE" || metadata.scope == "CLIENT_SCOPE") {
+        return [];
+    }
 
     // Sigfox downlink: 8 bytes as 16 hexadecimal characters.
     // msg.downlink holds the value of the shared attribute "downlink".
@@ -502,13 +570,13 @@ Encoder used in this guide. It sends the value of the shared attribute `downlink
     if (msg.downlink != null) {
         var payload = "" + msg.downlink;
 
+        if (!payload.matches("[0-9a-fA-F]{1,16}")) {
+            raiseError("Set the shared attribute downlink to 1-16 hex characters (0-9, A-F), for example 0000780001900000.");
+        }
+
         // A value saved as a number loses its leading zeros. Restore them.
         while (payload.length() < 16) {
             payload = "0" + payload;
-        }
-
-        if (payload.length() > 16) {
-            raiseError("Sigfox downlink payload must not exceed 16 hexadecimal characters.");
         }
 
         result = {
@@ -526,6 +594,16 @@ Encoder used in this guide. It sends the value of the shared attribute `downlink
     ```js maxLines=15 collapsible
     /** Encoder **/
 
+    // The integration downlink node passes every message you connect to it in the rule chain.
+    // This template is an example: it sends the shared attribute "downlink" to the device.
+    // To send other messages (RPC, telemetry, your own), connect them to the node and change this script.
+
+    // Do not send server or client attributes, or attributes the device reported itself.
+    if (msgType == "POST_ATTRIBUTES_REQUEST"
+            || metadata.scope == "SERVER_SCOPE" || metadata.scope == "CLIENT_SCOPE") {
+        return [];
+    }
+
     // Sigfox downlink: 8 bytes as 16 hexadecimal characters.
     // msg.downlink holds the value of the shared attribute "downlink".
     var result = [];
@@ -533,13 +611,13 @@ Encoder used in this guide. It sends the value of the shared attribute `downlink
     if (msg.downlink != null) {
         var payload = String(msg.downlink);
 
+        if (!/^[0-9a-fA-F]{1,16}$/.test(payload)) {
+            throw new Error("Set the shared attribute downlink to 1-16 hex characters (0-9, A-F), for example 0000780001900000.");
+        }
+
         // A value saved as a number loses its leading zeros. Restore them.
         while (payload.length < 16) {
             payload = "0" + payload;
-        }
-
-        if (payload.length > 16) {
-            throw new Error("Sigfox downlink payload must not exceed 16 hexadecimal characters.");
         }
 
         result = {
@@ -565,7 +643,7 @@ The integration reads these fields from the encoder result:
 
 The encoder must return exactly one result. An empty array, or more than one result, sends no downlink: the endpoint returns `204` and the queued message is dropped.
 
-To test the encoder, click **Test encoder function**, replace the message with `{"downlink": "0000780001900000"}`, and click **Test**. **Output** shows `data` = `0000780001900000`.
+To test the encoder, click **Test encoder function**. The dialog opens with the message `{"downlink": "0000780001900000"}`. Click **Test**. **Output** shows `data` = `0000780001900000`.
 
 **To adapt:**
 - **Another attribute** — replace `msg.downlink` with your attribute key, for example `msg.config`.
@@ -634,12 +712,14 @@ The command format is device-specific. Take it from your device's datasheet.
 | The callback fails, and the integration has no events | Wrong **Url pattern**, ThingsBoard is unreachable, or the request is not JSON. | Copy the **HTTP endpoint URL** again. Check that ThingsBoard is reachable from the internet. Set **Content type** to `application/json` and check the body syntax. |
 | Callback returns `500`, and the integration has no new events | Wrong integration key in the URL, or the integration is disabled. | Copy the **HTTP endpoint URL** from the integration again, and check that the integration is enabled. |
 | Callback returns `403` | **Enable security** is on, and the callback does not send the header with the exact value. | Add the header to the callback's **Headers**, and check that its value matches the integration's, including case. |
-| Callback returns `500`, error `Incoming message should contain either 'device' or 'Device' field!` | The callback body has no `device` field. | Add `"device": "{device}"` to the body, or set `SigFoxDeviceIdAttributeName` in the integration's **Metadata**. |
-| Callback returns `400` | The decoder failed, for example because `data` is missing. | Check the **Error** column in the converter events. Make sure the body has the fields the decoder reads. |
-| Device named `Sigfox-null` or `Sigfox-undefined` | The body has no `device` field, or the field name differs. | Use the **[callback body](#create-the-sigfox-callback)** from this guide. Variable names are case-sensitive. |
+| Callback returns `500`, error `Incoming message should contain either 'device' or 'Device' field!` | The callback body has no `device` field, and a custom decoder accepted it. | Add `"device": "{device}"` to the body, or set `SigFoxDeviceIdAttributeName` in the integration's **Metadata**. |
+| Callback returns `400`, converter error `The callback body has no Sigfox device ID. ...` | The body has no `device` field, or the field name differs. | Use the **[callback body](#create-the-sigfox-callback)** from this guide, or set `SigFoxDeviceIdAttributeName` in the integration's **Metadata**. Variable names are case-sensitive. |
+| Callback returns `400`, converter error `The callback body has no data field. ...` | The body has no `data` field, or the callback type is not `DATA`. | Add `"data": "{data}"` to the body and use a `DATA` callback. |
+| Callback returns `400` with another error | The decoder or encoder failed. | Check the **Error** column in the events of the uplink and downlink converters. |
 | Telemetry values look wrong | The decoder does not match the device's byte layout. | Check the layout in the datasheet and adjust the `substring` ranges and scaling. |
 | Callback returns `204` although a downlink is queued | No downlink converter is assigned, the encoder returned an empty array, or the queued message was replaced by another attribute update. | Assign the converter. Set the `downlink` attribute again, and check that only the **Attributes Updated** relation leads to the **integration downlink** node. |
 | ThingsBoard returned the downlink, but the device did not get it | The device did not request a downlink in that message, **Downlink mode** is not `CALLBACK`, or the callback is not the active downlink callback. | Set **Downlink mode** to `CALLBACK`, use subtype `BIDIR`, and fill the circle in the **Downlink** column. Set the attribute again, then let the device send an uplink that requests a downlink. |
+| Downlink converter error `Set the shared attribute downlink to 1-16 hex characters ...` | The `downlink` value is empty, longer than 16 characters, or has characters other than `0-9` and `A-F`. | Set the shared attribute `downlink` to a valid hex string, for example `0000780001900000`. |
 | The Sigfox Backend rejects the downlink | `downlinkData` is not 16 hex characters. | Return exactly 8 bytes as hex from the encoder. |
 
 To read debug events, open the integration or converter, click **Events**, and select an event: **In** is the received data, **Out** is the converter result, and **Error** holds the error text.
