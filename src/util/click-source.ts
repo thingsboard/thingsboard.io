@@ -15,7 +15,7 @@ import {
 	type ElementFacts,
 	type SourceKind,
 } from '@util/button-id';
-import { hasAnalyticsConsent, hasClickSourceConsent } from '@util/consent';
+import { hasAnalyticsConsent, hasClickSourceConsent, onConsentChange } from '@util/consent';
 import { isSignUpLink } from '@util/sign-up-links';
 import { SOURCE_KEYS } from '@util/tracking-fields';
 
@@ -40,18 +40,26 @@ function checked(page: unknown, button: unknown): ClickSource | null {
 	return { tb_page: page, tb_button: button };
 }
 
+function keepArrival(source: ClickSource | null, address?: string): void {
+	const tbSource = (hasClickSourceConsent() && source) || undefined;
+	window.history.replaceState({ ...(window.history.state as object | null), tbSource }, '', address);
+}
+
 function readArrival(): ClickSource | null {
 	const { origin, pathname, search, hash } = window.location;
 	const params = new URLSearchParams(search);
-	if (!SOURCE_KEYS.some((key) => params.has(key))) {
-		const kept = (window.history.state as { tbSource?: Partial<ClickSource> } | null)?.tbSource;
-		return checked(kept?.tb_page, kept?.tb_button);
+	if (SOURCE_KEYS.some((key) => params.has(key))) {
+		const source = checked(params.get('tb_page'), params.get('tb_button'));
+		keepArrival(source, origin + withoutSource(pathname + search) + hash);
+		return source;
 	}
-	const source = checked(params.get('tb_page'), params.get('tb_button'));
-	const tbSource = (hasClickSourceConsent() && source) || undefined;
-	const state = { ...(window.history.state as object | null), tbSource };
-	window.history.replaceState(state, '', origin + withoutSource(pathname + search) + hash);
-	return source;
+	const kept = (window.history.state as { tbSource?: Partial<ClickSource> } | null)?.tbSource;
+	if (!kept) return null;
+	if (!hasClickSourceConsent()) {
+		keepArrival(null);
+		return null;
+	}
+	return checked(kept.tb_page, kept.tb_button);
 }
 
 const facts = (el: HTMLElement): ElementFacts => ({
@@ -120,6 +128,9 @@ function onClick(event: Event) {
 
 export function trackClickSources(): void {
 	for (const type of ['click', 'auxclick', 'contextmenu']) document.addEventListener(type, onClick, true);
+	onConsentChange(() => {
+		if (arrivedWith) keepArrival(arrivedWith);
+	});
 }
 
 export function clickSourceQuery(): string {
