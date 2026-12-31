@@ -5,16 +5,16 @@ Use this node to pull configuration or policy data from the customer who owns th
 
 ## Configuration
 
-- **Mapping type** — what to fetch from the customer:
-  - `Attributes` — fetches server-side attributes.
-  - `Latest telemetry` — fetches the latest time series value.
-- **Attributes/Latest telemetry mapping** — a list of source → target key pairs:
-  - **Source key** — the attribute or telemetry key on the Customer entity. Supports <DocLink product={props.product} path="reference/rule-engine/templatization">templatization</DocLink> — use `${metadataKey}` or `$[dataKey]`.
+- **Mapping of customer's** — what to fetch from the customer:
+  - **Attributes** — server attributes.
+  - **Latest telemetry** — the latest time series values.
+- **Attributes mapping** / **Latest telemetry mapping** — a list of key pairs:
+  - **Source attribute key** / **Source telemetry key** — the key on the customer. Supports <DocLink product={props.product} path="reference/rule-engine/templatization">templatization</DocLink> — use `${metadataKey}` or `$[dataKey]`.
   - **Target key** — the key to write the value under in the outgoing message. Also supports templatization.
-- **Add mapped data to** — destination for the fetched values:
-  - `Message` — adds to message data. Fails if message data is not a valid JSON object.
-  - `Metadata` — adds to message metadata.
-- **Fetch originator's attributes if originator is customer** — when enabled, and the message originator is a Customer entity itself, the node fetches data from that Customer directly. When disabled, the node tries to find the parent customer of the Customer originator and fails since a customer has no parent customer.
+- **Add mapped attributes to** / **Add mapped latest telemetry to** — where to add the fetched values:
+  - **Message** — adds them to message data, with their types. Fails if message data is not a JSON object.
+  - **Metadata** — adds them to message metadata, as strings.
+- **Fetch originator's attributes if originator is customer** — applies when the message originator is a customer. If enabled, the node fetches the data from that customer. If disabled, it fetches the data from the customer's parent customer; for a top-level customer, the message goes to `Failure`. Default: disabled. Rule nodes created before this option was added have it enabled.
 
 <Aside type="note">
   If any requested key is not found on the customer, it is silently ignored. Processing continues with whatever was found.
@@ -22,9 +22,15 @@ Use this node to pull configuration or policy data from the customer who owns th
 
 ## Message processing algorithm
 
-1. Identify the Customer associated with the message originator. If no customer is found (and originator is not a Customer with the self-fetch flag enabled), route via `Failure`.
+1. Find the customer to fetch the data from:
+   - If the originator is a customer and **Fetch originator's attributes if originator is customer** is enabled: the originator itself.
+   - If the originator is a customer and the option is disabled: its parent customer.
+   - If the originator is an entity group: the customer that owns the group.
+   - Otherwise: the customer that owns the originator.
+
+   If the originator is not found or has no such customer, route via `Failure`.
 2. Resolve templates in source and target key names using message data and metadata.
-3. Fetch the specified attributes or latest telemetry values from the Customer entity asynchronously.
+3. Fetch the specified attributes or latest telemetry values from the customer asynchronously.
 4. Add the fetched key–value pairs to message data or metadata per the destination setting.
 5. Forward via `Success`. Route via `Failure` on error (e.g., data destination is `Message` but payload is not a JSON object).
 
@@ -33,7 +39,7 @@ Use this node to pull configuration or policy data from the customer who owns th
 | Connection | Condition |
 |------------|-----------|
 | `Success` | Message enriched successfully. |
-| `Failure` | No customer found for the originator, or an error occurred during processing. |
+| `Failure` | The originator is not found or doesn't belong to a customer, message data is not a JSON object when adding to **Message**, or another error occurred. |
 
 ## Examples
 
@@ -88,7 +94,7 @@ Device `Boiler-B2` (type: `boiler`). The customer has a server attribute `boiler
     },
     "preserveOriginatorIfCustomer": {
       "type": "boolean",
-      "description": "If originator is a Customer, fetch from that Customer directly."
+      "description": "If the originator is a customer, fetch from that customer instead of its parent customer."
     }
   }
 }
