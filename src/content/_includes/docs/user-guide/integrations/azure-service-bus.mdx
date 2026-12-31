@@ -115,179 +115,274 @@ The uplink converter receives each message body as a byte array, finds the targe
    <Tabs>
      <TabItem label="TBEL (Recommended)">
        ```js maxLines=15 collapsible
+       // Decode an uplink message from a buffer
+       // payload - array of bytes
+       // metadata - key/value object
+
        /** Decoder **/
 
-       // Decode the incoming payload to a JSON object.
+       // The default encoder marks the commands it sends with the custom property source = "thingsboard".
+       // Reject such a message: the uplink reads the queue or subscription that the downlink writes to.
+       if (metadata["sysProp:source"] == "thingsboard") {
+           raiseError("This is a ThingsBoard command read back from the downlink topic. Read uplink messages from another queue or subscription.");
+       }
+
+       // decode payload to JSON
        var data = decodeToJson(payload);
 
-       // The device name comes from deviceId in the payload.
+       // --- Device name and type ---
+
+       // The device name comes from deviceId in the message body.
        // Otherwise, it comes from the custom message property deviceId (sysProp:deviceId).
-       // Reject the message if neither is present.
        var deviceName = data.deviceId != null ? data.deviceId.toString().trim() : "";
-       var propertyId = metadata["sysProp:deviceId"];
-       if (deviceName.isEmpty() && propertyId != null) {
-           deviceName = propertyId.trim();
+       var propertyDeviceId = metadata["sysProp:deviceId"];
+       if (deviceName.isEmpty() && propertyDeviceId != null) {
+           deviceName = propertyDeviceId.trim();
        }
+
+       // Reject messages without a valid device name.
        if (deviceName.isEmpty()) {
-           raiseError("Payload has no deviceId and the message has no deviceId property");
-       }
-       // The device profile comes from deviceType. If it is missing or empty, the "default" profile is used.
-       var deviceType = data.deviceType != null ? data.deviceType.toString().trim() : "";
-       if (deviceType.isEmpty()) {
-           deviceType = "default";
+           raiseError("Device name is missing. Add deviceId to the message body or the custom property deviceId to the message, or change this decoder to read the device name from your own field.");
        }
 
-       // Use the timestamp if provided; otherwise, use the current server time.
-       // An invalid timestamp rejects the message.
-       var ts = data.timestamp != null && !data.timestamp.toString().trim().isEmpty() ? new Date(data.timestamp).getTime() : Date.now();
+       // If deviceType is missing or empty, the "default" profile is used.
+       var deviceType = data.deviceType != null &&
+           data.deviceType.toString().trim() != ''
+           ? data.deviceType
+           : 'default';
 
-       // Static device properties become attributes.
-       var attributes = {};
-       if (data.location != null) {
-           attributes.latitude = data.location.latitude;
-           attributes.longitude = data.location.longitude;
-           attributes.altitude = data.location.altitude;
+       // var customerName = data.customer; // e.g. "Customer C"
+       // var groupName = data.building; // e.g. "Building 1"
+
+       // use assetName and assetType instead of deviceName and deviceType
+       // to automatically create assets instead of devices.
+       // var assetName = 'Asset A';
+       // var assetType = 'building';
+
+       // --- Timestamp parsing ---
+       // ts - Unix time in milliseconds (seconds are not converted).
+       // timestamp - ISO 8601 string, used only when ts is missing.
+       // If neither is provided, the current time is used.
+       var timestamp = -1;
+       if (data.ts != null) {
+           timestamp = data.ts;
+       } else if (data.timestamp instanceof Number) {
+           // Unix milliseconds
+           timestamp = data.timestamp.longValue();
+       } else if (data.timestamp != null) {
+           var timestampText = data.timestamp.toString();
+           if (timestampText.matches("[A-Za-z]{3}, .*")) {
+               // RFC 1123, for example "Tue, 13 Oct 2026 12:00:00 GMT"
+               timestampText = new Date(timestampText).toISOString();
+           }
+           // JavaScript reads only milliseconds: keep exactly 3 fraction digits.
+           var iso = timestampText.replaceFirst("\\.(\\d+)", ".$100").replaceFirst("\\.(\\d{3})\\d*", ".$1");
+           // A short offset such as "+02" becomes "+02:00".
+           if (iso.matches(".*T.*[+-]\\d{2}")) {
+               iso = iso + ":00";
+           }
+           timestamp = Date.parse(iso);
+           if (timestamp == -1) {
+               raiseError("Cannot parse timestamp '" + data.timestamp + "'. Send it as ISO 8601, for example 2026-12-22T10:00:00.123Z, or send ts in Unix milliseconds.");
+           }
        }
-       if (data.metadata != null) {
-           attributes.version = data.metadata.version;
-           attributes.manufacturer = data.metadata.manufacturer;
+       if (timestamp == -1) {
+           timestamp = Date.now();
        }
 
-       // All other top-level fields (temperature, pressure, status, humidity, ...) become telemetry as they are.
-       var handled = ["deviceId", "deviceType", "timestamp", "location", "metadata", "vibration", "alarms"];
+       // --- Telemetry and attributes ---
        var telemetry = {};
-       foreach (key : data.keySet()) {
-           if (!handled.contains(key)) {
-               telemetry[key] = data[key];
+
+       // Keys from the payload that should be stored as attributes instead of telemetry
+       var attributeKeyList = ["serialNumber"];
+
+       // Add the payload keys that match the attribute key list to attributes
+       var attributes = {};
+       for (var i = 0; i < attributeKeyList.size(); i++) {
+           var attributeKey = attributeKeyList[i];
+           if (data[attributeKey] != null) {
+               attributes[attributeKey] = data[attributeKey];
            }
-       }
-       if (data.alarms != null) {
-           telemetry.receivedAlarms = data.alarms;
-       }
-       if (data.vibration != null) {
-           telemetry.vibrationX = data.vibration.x;
-           telemetry.vibrationY = data.vibration.y;
-           telemetry.vibrationZ = data.vibration.z;
-       }
-       if (data.metadata != null) {
-           telemetry.batteryLevel = data.metadata.batteryLevel;
-           telemetry.batteryStatus = data.metadata.batteryStatus;
        }
 
-       // Return the converted uplink message.
-       return {
-           deviceName: deviceName,
-           deviceType: deviceType,
-           attributes: attributes,
-           telemetry: {
-               ts: ts,
-               values: telemetry
-           }
+       // Keys to exclude from telemetry (device info, attributes and non-telemetry fields)
+       var excludeFromTelemetryList = ["deviceId", "deviceType", "ts", "timestamp"];
+       excludeFromTelemetryList.addAll(attributeKeyList);
+
+       // Parse all remaining JSON fields as telemetry
+       telemetry.putAll(toFlatMap(data, excludeFromTelemetryList, true));
+
+       // Result object with device attributes/telemetry data
+       var result = {
+          deviceName: deviceName,
+          deviceType: deviceType,
+       // customerName: customerName,
+       // groupName: groupName,
+       // assetName: assetName,
+       // assetType: assetType,
        };
+
+       // Add attributes to the result only if at least one matching key was found
+       if (attributes.size() > 0) {
+          result.put("attributes", attributes);
+       }
+
+       result.put("telemetry", {
+          ts: timestamp,
+          values: telemetry
+       });
+
+       /** Helper functions 'decodeToString', 'decodeToJson' and 'toFlatMap' are already built-in **/
+
+       return result;
        ```
      </TabItem>
      <TabItem label="JavaScript">
        ```js maxLines=15 collapsible
+       // Decode an uplink message from a buffer
+       // payload - array of bytes
+       // metadata - key/value object
+
        /** Decoder **/
 
-       // Decode the incoming payload to a JSON object.
+       // The default encoder marks the commands it sends with the custom property source = "thingsboard".
+       // Reject such a message: the uplink reads the queue or subscription that the downlink writes to.
+       if (metadata["sysProp:source"] == "thingsboard") {
+           throw new Error("This is a ThingsBoard command read back from the downlink topic. Read uplink messages from another queue or subscription.");
+       }
+
+       // decode payload to JSON
        var data = decodeToJson(payload);
 
-       // The device name comes from deviceId in the payload.
+       // --- Device name and type ---
+
+       // The device name comes from deviceId in the message body.
        // Otherwise, it comes from the custom message property deviceId (sysProp:deviceId).
-       // Reject the message if neither is present.
        var deviceName = data.deviceId != null ? String(data.deviceId).trim() : "";
-       var propertyId = metadata["sysProp:deviceId"];
-       if (!deviceName && propertyId) {
-           deviceName = String(propertyId).trim();
+       var propertyDeviceId = metadata["sysProp:deviceId"];
+       if (!deviceName && propertyDeviceId != null) {
+           deviceName = String(propertyDeviceId).trim();
        }
+
+       // Reject messages without a valid device name.
        if (!deviceName) {
-           throw new Error("Payload has no deviceId and the message has no deviceId property");
-       }
-       // The device profile comes from deviceType. If it is missing or empty, the "default" profile is used.
-       var deviceType = data.deviceType != null ? String(data.deviceType).trim() : "";
-       if (!deviceType) {
-           deviceType = "default";
+           throw new Error("Device name is missing. Add deviceId to the message body or the custom property deviceId to the message, or change this decoder to read the device name from your own field.");
        }
 
-       // Use the timestamp if provided; otherwise, use the current server time.
-       // An invalid timestamp rejects the message.
-       var ts = data.timestamp != null && String(data.timestamp).trim() !== "" ? new Date(data.timestamp).getTime() : Date.now();
-       if (isNaN(ts)) {
-           throw new Error("Invalid timestamp: " + data.timestamp);
+       // If deviceType is missing or empty, the "default" profile is used.
+       var deviceType = data.deviceType != null &&
+           String(data.deviceType).trim() != ''
+           ? data.deviceType
+           : 'default';
+
+       // var customerName = data.customer; // e.g. "Customer C"
+       // var groupName = data.building; // e.g. "Building 1"
+
+       // use assetName and assetType instead of deviceName and deviceType
+       // to automatically create assets instead of devices.
+       // var assetName = 'Asset A';
+       // var assetType = 'building';
+
+       // --- Timestamp parsing ---
+       // ts - Unix time in milliseconds (seconds are not converted).
+       // timestamp - ISO 8601 string, used only when ts is missing.
+       // If neither is provided, the current time is used.
+       var timestamp = -1;
+       if (data.ts != null) {
+           timestamp = data.ts;
+       } else if (typeof data.timestamp === 'number') {
+           // Unix milliseconds
+           timestamp = new Date(data.timestamp).getTime();
+       } else if (data.timestamp != null) {
+           // JavaScript reads only milliseconds: keep exactly 3 fraction digits.
+           var iso = String(data.timestamp).replace(/\.(\d+)/, function (m, f) { return '.' + (f + '00').substring(0, 3); });
+           // A short offset such as "+02" becomes "+02:00".
+           if (/T.*[+-]\d{2}$/.test(iso)) {
+               iso = iso + ':00';
+           }
+           timestamp = new Date(iso).getTime();
+           if (isNaN(timestamp)) {
+               throw new Error("Cannot parse timestamp '" + data.timestamp + "'. Send it as ISO 8601, for example 2026-12-22T10:00:00.123Z, or send ts in Unix milliseconds.");
+           }
+       }
+       if (timestamp == -1) {
+           timestamp = Date.now();
        }
 
-       // Static device properties become attributes.
-       var attributes = {};
-       if (data.location != null) {
-           attributes.latitude = data.location.latitude;
-           attributes.longitude = data.location.longitude;
-           attributes.altitude = data.location.altitude;
-       }
-       if (data.metadata != null) {
-           attributes.version = data.metadata.version;
-           attributes.manufacturer = data.metadata.manufacturer;
-       }
-
-       // All other top-level fields (temperature, pressure, status, humidity, ...) become telemetry as they are.
-       var handled = ["deviceId", "deviceType", "timestamp", "location", "metadata", "vibration", "alarms"];
+       // --- Telemetry and attributes ---
        var telemetry = {};
-       for (var key in data) {
-           if (handled.indexOf(key) < 0) {
-               telemetry[key] = data[key];
+
+       // Keys from the payload that should be stored as attributes instead of telemetry
+       var attributeKeyList = ["serialNumber"];
+
+       // Add the payload keys that match the attribute key list to attributes
+       var attributes = {};
+       for (var i = 0; i < attributeKeyList.length; i++) {
+           var attributeKey = attributeKeyList[i];
+           if (data[attributeKey] != null) {
+               attributes[attributeKey] = data[attributeKey];
            }
-       }
-       if (data.alarms != null) {
-           telemetry.receivedAlarms = data.alarms;
-       }
-       if (data.vibration != null) {
-           telemetry.vibrationX = data.vibration.x;
-           telemetry.vibrationY = data.vibration.y;
-           telemetry.vibrationZ = data.vibration.z;
-       }
-       if (data.metadata != null) {
-           telemetry.batteryLevel = data.metadata.batteryLevel;
-           telemetry.batteryStatus = data.metadata.batteryStatus;
        }
 
+       // Keys to exclude from telemetry (device info, attributes and non-telemetry fields)
+       var excludeFromTelemetryList = ["deviceId", "deviceType", "ts", "timestamp"].concat(attributeKeyList);
+
+       // Parse all remaining JSON fields as telemetry
+       toFlatMap(data, telemetry, excludeFromTelemetryList);
+
+       // Result object with device attributes/telemetry data
        var result = {
-           deviceName: deviceName,
-           deviceType: deviceType,
-           attributes: attributes,
-           telemetry: {
-               ts: ts,
-               values: telemetry
-           }
+          deviceName: deviceName,
+          deviceType: deviceType,
+       // customerName: customerName,
+       // groupName: groupName,
+       // assetName: assetName,
+       // assetType: assetType,
+       };
+
+       // Add attributes to the result only if at least one matching key was found
+       if (Object.keys(attributes).length > 0) {
+          result.attributes = attributes;
+       }
+
+       result.telemetry = {
+          ts: timestamp,
+          values: telemetry
        };
 
        /** Helper functions **/
 
-       // Convert the byte array to a string.
        function decodeToString(payload) {
-           return String.fromCharCode.apply(String, payload);
+          return String.fromCharCode.apply(String, payload);
        }
 
-       // Convert the byte array to a JSON object.
        function decodeToJson(payload) {
-           return JSON.parse(decodeToString(payload));
+          var str = decodeToString(payload);
+          return JSON.parse(str);
        }
 
-       // Return the converted uplink message.
+       function toFlatMap(obj, result, excludeList, prefix) {
+           prefix = prefix || '';
+           for (var key in obj) {
+               if (excludeList.indexOf(key) !== -1) continue;
+               var value = obj[key];
+               var fullKey = prefix ? prefix + '.' + key : key;
+               if (typeof value === 'object' && value !== null && !Array.isArray(value)) {
+                   toFlatMap(value, result, excludeList, fullKey);
+               } else {
+                   result[fullKey] = value;
+               }
+           }
+       }
+
        return result;
        ```
      </TabItem>
    </Tabs>
 
-   The decoder:
-   - takes the device name from `deviceId` in the payload, or from the custom message property `deviceId`, and rejects the message if both are missing;
-   - takes the device profile from `deviceType`, or uses `default`;
-   - uses `timestamp` as the time of the data, or the server time if the payload has no `timestamp`;
-   - stores `location` and `metadata.version` / `metadata.manufacturer` as attributes, and all other fields as telemetry.
+   The decoder takes the device name from `deviceId` in the message body or from the custom message property `deviceId`, stores `serialNumber` as an attribute, and stores every other field as telemetry. To change the attribute list, assign a customer or a group, or create assets instead of devices, see <DocLink product={props.product} path="user-guide/integrations/uplink-data-converter/#decoder-function" target="_blank">Adapt the decoder to your device</DocLink>.
 
-   **To adapt:**
-   - **Device name in another field** — replace `data.deviceId`, for example with `data.serialNumber`.
-   - **Fields that are not telemetry** — add them to `handled`, then map them yourself.
-   - **Update-only keys** — for Azure Service Bus, ThingsBoard pre-fills the **Update only keys list** in **Advanced decoding parameters** with `manufacturer`, `receivedAlarms`, `status`, `batteryLevel`, `batteryStatus`, and `version`. These keys are stored only when their value changes. Edit the list to match your keys.
+   If your payload has fields that rarely change, such as the firmware version, add them to the **Update only keys list** (see <DocLink product={props.product} path="user-guide/integrations/uplink-data-converter/#update-only-keys-list" target="_blank">Update only keys list</DocLink>).
 6. Click **Test decoder function** and check the result (see **[Test the Decoder](#test-the-decoder)**).
 7. Click **Add**.
 </Steps>
@@ -307,15 +402,21 @@ Built-in helpers:
 |----------|--------|
 | `decodeToJson(payload)` | Parses the bytes as JSON and returns an object. |
 | `decodeToString(payload)` | Converts the bytes to a UTF-8 string. |
+| `toFlatMap(obj, excludeList, pathInKey)` | TBEL only. Returns a flat key–value map of all values of `obj`, including nested ones, skipping the keys in `excludeList` at any level. With `pathInKey` set to `true`, keys are dot-separated paths, such as `vibration.x`; with `false`, only the last key is kept, so values with the same key overwrite each other. The JavaScript template defines its own `toFlatMap(obj, result, excludeList)`, which writes into `result`. |
 
 For field renaming, nested values, and non-JSON payloads, see <DocLink product={props.product} path="user-guide/integrations/uplink-data-converter/#common-scripting-patterns" target="_blank">Common scripting patterns</DocLink>.
 
 <h4 id="test-the-decoder">Test the Decoder</h4>
 
-Click **Test decoder function** below the editor. **Metadata** holds `integrationName`, and **Payload** already holds a sample message, the same one that you send in **[Test Uplink](#test-uplink)**:
+Click **Test decoder function** below the editor. **Metadata** holds `integrationName`, and **Payload** already holds a sample message:
 
 ```json
-{"deviceId": "sb-sensor-01", "temperature": 24.6, "humidity": 51}
+{
+  "deviceId": "sb-sensor-01",
+  "serialNumber": "SN-24001",
+  "temperature": 24.6,
+  "humidity": 51
+}
 ```
 
 Click **Test**. The **Output** panel shows:
@@ -324,9 +425,11 @@ Click **Test**. The **Output** panel shows:
 {
   "deviceName": "sb-sensor-01",
   "deviceType": "default",
-  "attributes": {},
+  "attributes": {
+    "serialNumber": "SN-24001"
+  },
   "telemetry": {
-    "ts": 1795099761202,
+    "ts": 1798711401952,
     "values": {
       "temperature": 24.6,
       "humidity": 51
@@ -335,9 +438,11 @@ Click **Test**. The **Output** panel shows:
 }
 ```
 
-The payload has no `timestamp`, so `ts` is the time of the test, in milliseconds, and differs in your output. Neither `temperature` nor `humidity` is named in the decoder: like every other top-level field that is not in `handled`, they become telemetry as they are.
+The payload has no `ts` or `timestamp`, so `ts` is the time of the test, in milliseconds, and differs in your output. `serialNumber` is in `attributeKeyList`, so it becomes an attribute. `temperature` and `humidity` are not named in the decoder: like every other field, they become telemetry as they are.
 
 Check that `deviceName` is set and `telemetry` holds the expected keys. If the output is empty or shows an error, fix the decoder and test again.
+
+To see how the decoder handles a message without a device name, remove `deviceId` from the payload and click **Test** again. The decoder fails with `Device name is missing. Add deviceId to the message body or the custom property deviceId to the message, or change this decoder to read the device name from your own field.`
 
 ### Create the Integration
 
@@ -409,7 +514,7 @@ Send a message to `tb-uplink`, then confirm that ThingsBoard decoded it and crea
   { src: '/src/assets/images/user-guide/integrations/azure-service-bus/service-bus-send-uplink.png', alt: 'Service Bus Explorer for topic tb-uplink with the Send messages panel open, content type application/json, and a JSON body with deviceId sb-sensor-01', caption: 'Send the payload to tb-uplink in Service Bus Explorer' },
 ]} />
 
-The payload has no `timestamp`, so the decoder uses the server time.
+The payload has no `ts` or `timestamp`, so the decoder uses the server time.
 
 To add a custom property, expand **Custom Properties** in the **Send messages** panel. The decoder receives it as `sysProp:<name>`.
 
@@ -467,26 +572,41 @@ The encoder must set `metadata.deviceId`. Without it, the integration skips the 
 8. Click **Apply changes**.
 </Steps>
 
+The encoder below is an example that sends shared attribute changes. The integration downlink node passes any message you connect to it, see <DocLink product={props.product} path="user-guide/integrations/downlink-data-converter" target="_blank">Downlink data converter</DocLink>.
+
 <Tabs>
   <TabItem label="TBEL (Recommended)">
     ```js maxLines=15 collapsible
     /** Encoder **/
 
+    // The integration downlink node passes every message you connect to it in the rule chain.
+    // This template is an example: it sends shared attribute changes to the device.
+    // To send other messages (RPC, telemetry, your own), connect them to the node and change this script.
+
+    // Do not send server or client attributes, or attributes the device reported itself.
+    if (msgType == "POST_ATTRIBUTES_REQUEST"
+            || metadata.scope == "SERVER_SCOPE" || metadata.scope == "CLIENT_SCOPE") {
+        return [];
+    }
+
     // Publish the ThingsBoard message as JSON to the downlink topic.
     // metadata.deviceId becomes the To property and the custom property deviceId of the message;
     // the integration skips messages without it. This template uses the ThingsBoard device name.
-    // Add it to the message metadata with the "originator fields" rule node (Name -> deviceName).
-    var deviceId = metadata.deviceName != null ? metadata.deviceName.trim() : null;
-    if (deviceId == null || deviceId.isEmpty()) {
-        raiseError("Message metadata has no deviceName");
+    // The device name comes from an Originator fields node in the rule chain: map Name to deviceName (target: Metadata).
+    var deviceId = metadata.deviceName != null ? metadata.deviceName.trim() : "";
+    if (deviceId.isEmpty()) {
+        raiseError("Message metadata has no deviceName. Add an Originator fields node before the integration downlink node and map Name to deviceName.");
     }
 
     var result = {
         // Payload content type: JSON, TEXT, or BINARY (Base64).
         contentType: "JSON",
         data: JSON.stringify(msg),
+        // Every metadata key becomes a custom property of the message.
+        // source marks the message as a ThingsBoard command, so the default decoder rejects it if it is read back.
         metadata: {
-            deviceId: deviceId
+            deviceId: deviceId,
+            source: "thingsboard"
         }
     };
 
@@ -497,21 +617,34 @@ The encoder must set `metadata.deviceId`. Without it, the integration skips the 
     ```js maxLines=15 collapsible
     /** Encoder **/
 
+    // The integration downlink node passes every message you connect to it in the rule chain.
+    // This template is an example: it sends shared attribute changes to the device.
+    // To send other messages (RPC, telemetry, your own), connect them to the node and change this script.
+
+    // Do not send server or client attributes, or attributes the device reported itself.
+    if (msgType == "POST_ATTRIBUTES_REQUEST"
+            || metadata.scope == "SERVER_SCOPE" || metadata.scope == "CLIENT_SCOPE") {
+        return [];
+    }
+
     // Publish the ThingsBoard message as JSON to the downlink topic.
     // metadata.deviceId becomes the To property and the custom property deviceId of the message;
     // the integration skips messages without it. This template uses the ThingsBoard device name.
-    // Add it to the message metadata with the "originator fields" rule node (Name -> deviceName).
+    // The device name comes from an Originator fields node in the rule chain: map Name to deviceName (target: Metadata).
     var deviceId = typeof metadata.deviceName === "string" ? metadata.deviceName.trim() : "";
     if (!deviceId) {
-        throw new Error("Message metadata has no deviceName");
+        throw new Error("Message metadata has no deviceName. Add an Originator fields node before the integration downlink node and map Name to deviceName.");
     }
 
     var result = {
         // Payload content type: JSON, TEXT, or BINARY (Base64).
         contentType: "JSON",
         data: JSON.stringify(msg),
+        // Every metadata key becomes a custom property of the message.
+        // source marks the message as a ThingsBoard command, so the default decoder rejects it if it is read back.
         metadata: {
-            deviceId: deviceId
+            deviceId: deviceId,
+            source: "thingsboard"
         }
     };
 
@@ -520,17 +653,25 @@ The encoder must set `metadata.deviceId`. Without it, the integration skips the 
   </TabItem>
 </Tabs>
 
-To check the encoder, click **Test encoder function**. **Message type** (`ATTRIBUTES_UPDATED`), **Message** (`{"temperatureUploadFrequency": 60}`), and `deviceName` `sb-sensor-01` in **Metadata** are already filled in. Click **Test**. The **Output** shows:
+The encoder:
+- sends nothing for server and client attribute changes (`scope` `SERVER_SCOPE` or `CLIENT_SCOPE`) and for attributes that the device reported itself (`POST_ATTRIBUTES_REQUEST`);
+- stops with `Message metadata has no deviceName. Add an Originator fields node before the integration downlink node and map Name to deviceName.` if the message metadata has no `deviceName`. The error is shown in the converter **Events**;
+- adds the custom property `source` `thingsboard`, so the default decoder rejects the message if the integration reads it back.
+
+To check the encoder, click **Test encoder function**. **Message type** (`ATTRIBUTES_UPDATED`), **Message** (`{"temperatureUploadFrequency": 60}`), and `deviceName` `sb-sensor-01` and `scope` `SHARED_SCOPE` in **Metadata** are already filled in. Click **Test**. The **Output** shows:
 
 ```json
 {
   "contentType": "JSON",
   "data": "{\"temperatureUploadFrequency\":60}",
   "metadata": {
-    "deviceId": "sb-sensor-01"
+    "deviceId": "sb-sensor-01",
+    "source": "thingsboard"
   }
 }
 ```
+
+Change `scope` to `SERVER_SCOPE` and click **Test** again: the **Output** is `[]`, and the integration sends nothing.
 
 **To adapt:**
 - **Another envelope** — build `data` in the structure your consumer expects, for example `{ "device": deviceId, "config": msg }`.
@@ -548,7 +689,7 @@ The encoder reads `deviceName` from the message metadata, so the rule chain firs
    - **Name &#8702; deviceName**
    - **Add mapped originator fields to &#8702; Metadata**
    - Click **Add**.
-4. Connect the **message type switch** node to the **originator fields** node with the **Attributes Updated** relation.
+4. Connect the **message type switch** node to the **originator fields** node with the **Attributes Updated** relation. In this example, the device gets its shared attributes when they change. Connect other relation types (for example **RPC Request to Device**) to send other messages.
 5. From the **Action** section, drag an **integration downlink** node onto the canvas.
 6. Enter a **Name**, for example `Downlink to Azure Service Bus`, select `Azure Service Bus integration`, and click **Add**.
 7. Connect the **originator fields** node to the **integration downlink** node with the **Success** relation.
@@ -566,7 +707,7 @@ The encoder reads `deviceName` from the message metadata, so the rule chain firs
 ### Verify the Downlink
 
 - **Integration events** — the integration's **Events** tab shows a **Downlink** event with `deviceId` `sb-sensor-01`, `payload` `{"temperatureUploadFrequency":60}`, and `properties`.
-- **Service Bus Explorer** — open `tb-downlink`, click **Service Bus Explorer**, select the subscription `device-commands`, and click **Peek from start**. Select the message: **Message Body** shows `{"temperatureUploadFrequency":60}`; **Message Properties** shows **contentType** `JSON`, **to** `sb-sensor-01`, and the custom property `deviceId` `sb-sensor-01`.
+- **Service Bus Explorer** — open `tb-downlink`, click **Service Bus Explorer**, select the subscription `device-commands`, and click **Peek from start**. Select the message: **Message Body** shows `{"temperatureUploadFrequency":60}`; **Message Properties** shows **contentType** `JSON`, **to** `sb-sensor-01`, and the custom properties `deviceId` `sb-sensor-01` and `source` `thingsboard`.
 
 <ImageGallery images={[
   { src: '/src/assets/images/user-guide/integrations/azure-service-bus/service-bus-peek-downlink.png', alt: 'Service Bus Explorer for tb-downlink with subscription device-commands, the peeked messages, and the selected message with body temperatureUploadFrequency 60', caption: 'Peek the downlink in the subscription device-commands' },
@@ -576,7 +717,7 @@ The encoder reads `deviceName` from the message metadata, so the rule chain firs
 **Peek from start** leaves the message in the subscription.
 
 <Aside type="caution">
-  Do not set **Downlink topic name** to the topic that ThingsBoard reads uplink messages from. Every downlink carries the custom property `deviceId`, so the decoder would accept it as data from that device.
+  Do not set **Downlink topic name** to the topic that ThingsBoard reads uplink messages from. The default decoder rejects each downlink that comes back this way with `This is a ThingsBoard command read back from the downlink topic. Read uplink messages from another queue or subscription.` A decoder without this check would store the command as data of the device.
 </Aside>
 
 ## Troubleshooting
@@ -588,11 +729,11 @@ The encoder reads `deviceName` from the message metadata, so the rule chain firs
 | Same, from a private network | Outbound port `5671` is blocked. | Open TCP `5671` to `*.servicebus.windows.net`, or use a <DocLink product={props.product} path="user-guide/integrations/remote" target="_blank">Remote Integration</DocLink>. |
 | Messages go to another consumer | Another application reads the same subscription. | Create a dedicated subscription for ThingsBoard. |
 | Topics are not available | The namespace is on the Basic tier. | Use the Standard or Premium tier. |
-| **Uplink** event with status **ERROR** | The converter failed on the message. The message is removed from the subscription and lost. | Check **Error** in the converter events, fix the decoder, and send the message again. |
-| Device not created | `deviceName` is empty, or **Allow create devices or assets** is off. | Check **Out** in the converter events and the integration settings. |
-| **Downlink: ATTRIBUTES_UPDATED** is **OK**, but no **Downlink** event and nothing in the downlink subscription | The encoder does not set `metadata.deviceId`, so the integration skips the message. | Check **Out** in the downlink converter events for `deviceId`. Use the encoder from this guide. |
+| **Uplink** event with status **ERROR** | The converter failed on the message. The message is removed from the subscription and lost. The default decoder fails with `Device name is missing. …` when the message has no device name, with `Cannot parse timestamp '…'` when it cannot read `timestamp`, and with `This is a ThingsBoard command read back from the downlink topic. …` when it reads a downlink. | Check **Error** in the converter events. Fix the message or the decoder, and send the message again. For a command read back, read uplink messages from another topic or subscription. |
+| Device not created, the converter events show no error | **Allow create devices or assets** is off. | Turn it on in the integration settings, or create the device first. |
+| **Downlink: ATTRIBUTES_UPDATED** is **OK**, but no **Downlink** event and nothing in the downlink subscription | The encoder returned no message: the default encoder skips server and client attributes. Or the encoder does not set `metadata.deviceId`, so the integration skips the message. | Update a shared attribute. Check **Out** in the downlink converter events for `deviceId`. |
 | No downlink events at all | The rule chain does not reach the **integration downlink** node. | Check the Root Rule Chain wiring. |
-| **Downlink** event with status **ERROR** | The encoder found no `deviceName` in the message metadata, or the **Downlink connection string**, **Downlink topic name**, or **Send** permission is wrong. | Read the error text in the event. Check the **originator fields** node in the Root Rule Chain, and compare the downlink settings with `tb-send` and `tb-downlink` in the Azure portal. |
+| **Downlink** event with status **ERROR** | The encoder found no `deviceName` in the message metadata (`Message metadata has no deviceName. …`), or the **Downlink connection string**, **Downlink topic name**, or **Send** permission is wrong. | Read the error text in the event. Check the **originator fields** node in the Root Rule Chain, and compare the downlink settings with `tb-send` and `tb-downlink` in the Azure portal. |
 | **Downlink** event is **OK**, nothing in the downlink subscription | The downlink topic had no subscription when the message arrived, or a subscription filter rejected it. | Create the subscription before you trigger the downlink. Check its filter rules. |
 
 To read debug events, open the integration or converter, click **Events**, and select an event: **In** is the received data, **Out** is the converter result, and **Error** holds the error text.
