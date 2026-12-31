@@ -33,9 +33,20 @@ These run in no pipeline, so run them by hand when the change touches what they 
 
 Run the checks for what you changed once, not again after they pass, unless a later edit could have changed the result.
 
+## Product names
+
+Since 4.4 there is one ThingsBoard product. In page text, and when talking about the site, use these names, not "PE" and "CE":
+
+| Name | What it is | In code |
+|---|---|---|
+| ThingsBoard | the current product | `Products.PE`, `PE_*` constants, `pe/` folders, `/docs/pe/` |
+| ThingsBoard CE (legacy) | the old Community Edition; 4.3 is its last release line, and its docs stay published | `Products.CE`, `CE_*` constants, the docs root |
+
+The code names stay as they are: do not rename identifiers, folders or URLs. Keep the edition names where the difference is the subject: upgrades from ThingsBoard CE (legacy), releases before 4.4, and legal text. Page titles and labels the site already generates stay as they are.
+
 ## Where things are
 
-- `src/content/docs/docs/` holds the docs pages, with one directory per product prefix (`pe/`, `paas/`, `edge/`, …) and CE at the root. The prefixes are in `productDocsPrefix` in `src/models/site.models.ts`. `private-cloud/` has no product and resolves as CE; TBMQ has a prefix but no content directory yet.
+- `src/content/docs/docs/` holds the docs pages, with one directory per product prefix (`pe/`, `paas/`, `edge/`, …) and ThingsBoard CE (legacy) at the root. The prefixes are in `productDocsPrefix` in `src/models/site.models.ts`. `private-cloud/` has no product and resolves as CE; TBMQ has a prefix but no content directory yet.
 - Most docs pages are thin stubs whose text is in `src/content/_includes/docs/`, shared between products. The rest hold their text themselves.
 - `src/pages/docs/` holds the data-driven docs routes the collection can't express: the per-family releases tables and upgrade instructions.
 - A new marketing landing gets its own social card only if `MARKETING_ALLOWLIST` (`src/util/ogContext.ts`) covers its pathname; add it if no `/*` entry does.
