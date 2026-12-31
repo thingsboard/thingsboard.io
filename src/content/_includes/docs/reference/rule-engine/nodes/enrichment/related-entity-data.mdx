@@ -1,7 +1,7 @@
 import DocLink from '@components/DocLink.astro';
 import { Aside } from '@astrojs/starlight/components';
 
-Use this node to pull attributes, latest telemetry, or entity fields from a related entity and add them to the message — for example, adding the `location` attribute of a parent building asset to a device telemetry message, or adding the latest `batteryLevel` reading from a managed sensor to a gateway health check message. The source-to-target key mapping supports <DocLink product={props.product} path="reference/rule-engine/templatization">templatization</DocLink>.
+Use this node to pull attributes, latest telemetry, or entity fields from a related entity and add them to the message — for example, adding the `location` attribute of a parent building asset to a device telemetry message, or adding the latest `batteryLevel` reading from a managed sensor to a gateway health check message. The target keys in the mapping support <DocLink product={props.product} path="reference/rule-engine/templatization">templatization</DocLink>, and so do the source keys for attributes and latest telemetry.
 
 ## Configuration
 
@@ -10,49 +10,52 @@ Use this node to pull attributes, latest telemetry, or entity fields from a rela
 Defines how to find the related entity starting from the message originator:
 
 - **Direction** — `From originator` or `To originator`.
-- **Max relation level** — maximum depth to traverse (e.g., `1` for directly related entities only).
+- **Max relation level** — maximum depth to traverse (e.g., `1` for directly related entities only). Leave it empty for unlimited depth.
+- **Fetch last level relation only** — shown when **Max relation level** is greater than 1. When enabled, only the entities at the max relation level are considered, plus the last entity of any relation chain that ends sooner.
 - **Relation filters** — a list of criteria, each with:
   - **Relation type** — type of relation to match (e.g., `Contains`).
   - **Entity types** — entity types to accept (e.g., `ASSET`, `DEVICE`). Empty = any type.
 
-If multiple entities match the query, only the **first** result is used.
+If multiple entities match the query, only one of them is used, and which one is not guaranteed. Narrow the query so that it matches a single entity.
 
 ### Data to fetch
 
-- `ATTRIBUTES` — fetches server-side attributes.
-- `LATEST_TELEMETRY` — fetches the latest time-series values.
-- `FIELDS` — fetches entity object fields (`Name`, `Profile name`, `Label`, `Created time`).
+- **Attributes** (`ATTRIBUTES`) — fetches server attributes.
+- **Latest telemetry** (`LATEST_TELEMETRY`) — fetches the latest time series values.
+- **Fields** (`FIELDS`) — fetches entity fields, such as **Name**, **Profile name**, **Label**, **Created time**, and contact fields such as **Email** or **Phone**. A field that the related entity doesn't have, or that is empty, is skipped. The related entity must be a tenant, customer, user, asset, device, alarm, rule chain, entity view, or edge; otherwise, the message goes to `Failure`.
 
 ### Data mapping
 
-A key→value map where:
-- **Key** — the source attribute key, telemetry key, or field name on the related entity. Supports `${metadataKey}` and `$[dataKey]` templatization.
-- **Value** — the target key name to add to the message. Also supports templatization.
+**Attributes mapping**, **Latest telemetry mapping** or **Fields mapping** — a list of key pairs:
+- **Source attribute key**, **Source telemetry key** or **Source field** — the key or field on the related entity. For attributes and latest telemetry, it supports `${metadataKey}` and `$[messageKey]` templatization. For fields, you pick the field from a list.
+- **Target key** — the key name to add to the message data or metadata. Supports templatization.
 
 Missing source keys are silently ignored.
 
 ### Add mapped data to
 
-- `Message` — adds to message data payload (must be a valid JSON object).
-- `Metadata` — adds to message metadata.
+**Add mapped attributes to**, **Add mapped latest telemetry to** or **Add mapped fields to**:
+- **Message** — adds to message data (must be a JSON object). Attribute and telemetry values keep their types; field values are added as strings.
+- **Metadata** — adds to message metadata, as strings.
 
 ## Message processing algorithm
 
-1. Execute the Relations query starting from the originator.
-2. If no related entity is found, route via `Failure`.
-3. If multiple entities are found, use only the first result.
-4. Asynchronously fetch the data specified by the mapping using the configured `dataToFetch` mode.
-5. Apply source-to-target key mapping, resolving any templates.
-6. Missing source keys are silently skipped.
-7. Add the resulting key-value pairs to message data or metadata.
-8. Route via `Success`.
+1. If the mapped data goes to **Message** and the message data is not a JSON object, route via `Failure`.
+2. Execute the Relations query starting from the originator.
+3. If no related entity is found, route via `Failure`.
+4. If multiple entities are found, use only one of them.
+5. Resolve templates in the mapping keys.
+6. Fetch the mapped data from the related entity according to **Data to fetch**. If **Fields** is selected and the related entity is not one of the supported types, route via `Failure`.
+7. Missing source keys are silently skipped.
+8. Add the resulting key-value pairs to message data or metadata.
+9. Route via `Success`.
 
 ## Output connections
 
 | Connection | Condition |
 |------------|-----------|
 | `Success` | Message enriched with data from the related entity. |
-| `Failure` | No related entity found, or an unexpected error occurred. |
+| `Failure` | No related entity found, message data is not a JSON object when adding to **Message**, **Fields** is selected and the related entity is not one of the types listed under **Fields**, or an unexpected error occurred. |
 
 ## Examples
 
