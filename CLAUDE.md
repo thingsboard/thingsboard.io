@@ -35,14 +35,27 @@ Run the checks for what you changed once, not again after they pass, unless a la
 
 ## Product names
 
-Since 4.4 there is one ThingsBoard product. In page text, and when talking about the site, use these names, not "PE" and "CE":
+In page text, and when talking about the site, use the names in the first column. The `Products` values, docs folders and URLs keep older names, so do not take a product's name from them: `PE` and `pe/` mean the current product, not a separate edition.
 
-| Name | What it is | In code |
-|---|---|---|
-| ThingsBoard | the current product | `Products.PE`, `PE_*` constants, `pe/` folders, `/docs/pe/` |
-| ThingsBoard CE (legacy) | the old Community Edition; 4.3 is its last release line, and its docs stay published | `Products.CE`, `CE_*` constants, the docs root |
+| Name | What it is | `Products` value | Docs folder |
+|---|---|---|---|
+| ThingsBoard | the current self-managed platform; one product since 4.4 | `PE` | `pe/` |
+| ThingsBoard CE (legacy) | the old Community Edition; 4.3 is its last release line | `CE` | the docs root |
+| ThingsBoard Cloud | ThingsBoard hosted by us, North America | `PAAS` | `paas/` |
+| ThingsBoard Cloud (EU) | the same, in the EU region | `PAAS_EU` | `paas/eu/` |
+| ThingsBoard Private Cloud | a dedicated ThingsBoard hosted by us | none | `private-cloud/` |
+| ThingsBoard Edge | the current Edge; one product since 4.4 | `EDGE_PE` | `edge/pe/` |
+| ThingsBoard Edge CE (legacy) | the old Community Edge; 4.3 is its last release line | `EDGE` | `edge/` |
+| ThingsBoard App | the current mobile app | `MOBILE_PE` | `mobile/pe/` |
+| ThingsBoard Mobile Application (legacy) | the old Community mobile app | `MOBILE` | `mobile/` |
+| ThingsBoard IoT Gateway | connects devices that use other protocols | `GW` | `iot-gateway/` |
+| ThingsBoard Trendz | analytics | `TRENDZ` | `trendz/` |
+| ThingsBoard IoT Hub | catalog of ready-made items | `IOT_HUB` | `iot-hub/` |
+| ThingsBoard CLI | command-line tool | `CLI` | `cli/` |
+| ThingsBoard License Server | where customers buy and manage license keys | `LICENSE` | `license-server/` |
+| TBMQ | MQTT broker; its docs are on tbmq.io (`src/models/tbmq.ts`) | `TBMQ`, `TBMQ_PE` | none here |
 
-The code names stay as they are: do not rename identifiers, folders or URLs. Keep the edition names where the difference is the subject: upgrades from ThingsBoard CE (legacy), releases before 4.4, and legal text. Page titles and labels the site already generates stay as they are.
+Legacy docs stay published. Do not rename identifiers, folders or URLs to match this table. Keep the edition names where the difference is the subject: upgrades from a legacy product, releases before 4.4, and legal text. Page titles and labels the site already generates stay as they are.
 
 ## Where things are
 
