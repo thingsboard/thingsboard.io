@@ -122,6 +122,7 @@ The uplink converter receives the tag values as a JSON byte array and returns th
                opcUaNamespaceIndex: metadata['opcUaNode_namespaceIndex'],
                opcUaIdentifier: metadata['opcUaNode_identifier']
            },
+           // OPC-UA value times are not passed to the converter: telemetry is saved with the time the message is received.
            telemetry: telemetry
        };
        ```
@@ -155,6 +156,7 @@ The uplink converter receives the tag values as a JSON byte array and returns th
                opcUaNamespaceIndex: metadata['opcUaNode_namespaceIndex'],
                opcUaIdentifier: metadata['opcUaNode_identifier']
            },
+           // OPC-UA value times are not passed to the converter: telemetry is saved with the time the message is received.
            telemetry: telemetry
        };
        ```
@@ -203,7 +205,7 @@ After that, each message holds only the tag that changed, plus every tag marked 
 
 <h4 id="test-the-decoder">Test the Decoder</h4>
 
-Click **Test decoder function** below the editor. Replace the payload with `{"level": "42.17", "switchState": "true"}`, and in **Metadata** add `opcUaNode_name` = `MyDevice`, `opcUaNode_fqn` = `Objects.MyObjects.MyDevice`, `opcUaNode_namespaceIndex` = `6`, and `opcUaNode_identifier` = `MyDevice`. Click **Test**. The **Output** panel shows:
+Click **Test decoder function** below the editor. The dialog opens with a sample payload, `{"level": "42.17", "switchState": "true"}`, and the metadata of the example device. Click **Test**. The **Output** panel shows:
 
 ```json
 {
@@ -320,7 +322,7 @@ The downlink converter turns a Rule Engine message into a JSON object with two a
 7. Click **Apply changes**.
 </Steps>
 
-The default encoder writes the `switchState` value to the `MySwitch` node of the device. The rule chain adds the namespace index of the device to the metadata as `cs_opcUaNamespaceIndex`.
+The default encoder writes the `switchState` value to the `MySwitch` node of the device. It skips server and client attributes, and attributes that the device reported itself. The rule chain adds the namespace index of the device to the metadata as `cs_opcUaNamespaceIndex`; without it, the encoder fails with an error.
 
 <Tabs>
 <TabItem label="TBEL (Recommended)">
@@ -328,16 +330,30 @@ The default encoder writes the `switchState` value to the `MySwitch` node of the
 ```js
 /** Encoder **/
 
+// The integration downlink node passes every message you connect to it in the rule chain.
+// This template is an example: it writes the shared attribute switchState to the node MySwitch.
+// To send other messages (RPC, telemetry, your own), connect them to the node and change this script.
+
+// Do not send server or client attributes, or attributes the device reported itself.
+if (msgType == 'POST_ATTRIBUTES_REQUEST'
+        || metadata.scope == 'SERVER_SCOPE' || metadata.scope == 'CLIENT_SCOPE') {
+    return [];
+}
+
 var data = {
     writeValues: [],
     callMethods: []
 };
 
-// A shared attribute update, for example {"switchState": true}.
-if (msgType == 'ATTRIBUTES_UPDATED' && msg.switchState != null) {
+if (msg.switchState != null) {
+    // The client attribute opcUaNamespaceIndex, added by an originator attributes node.
+    var namespaceIndex = metadata.cs_opcUaNamespaceIndex;
+    if (namespaceIndex == null) {
+        raiseError("No cs_opcUaNamespaceIndex in metadata: add an originator attributes node with the client attribute opcUaNamespaceIndex to the rule chain.");
+    }
     data.writeValues.push({
         // For the example device: ns=6;s=MySwitch.
-        nodeId: 'ns=' + metadata['cs_opcUaNamespaceIndex'] + ';s=MySwitch',
+        nodeId: 'ns=' + namespaceIndex + ';s=MySwitch',
         value: msg.switchState,
         dataType: 'Boolean'
     });
@@ -356,16 +372,30 @@ return {
 ```js
 /** Encoder **/
 
+// The integration downlink node passes every message you connect to it in the rule chain.
+// This template is an example: it writes the shared attribute switchState to the node MySwitch.
+// To send other messages (RPC, telemetry, your own), connect them to the node and change this script.
+
+// Do not send server or client attributes, or attributes the device reported itself.
+if (msgType == 'POST_ATTRIBUTES_REQUEST'
+        || metadata.scope == 'SERVER_SCOPE' || metadata.scope == 'CLIENT_SCOPE') {
+    return [];
+}
+
 var data = {
     writeValues: [],
     callMethods: []
 };
 
-// A shared attribute update, for example {"switchState": true}.
-if (msgType === 'ATTRIBUTES_UPDATED' && msg.switchState !== undefined && msg.switchState !== null) {
+if (msg.switchState != null) {
+    // The client attribute opcUaNamespaceIndex, added by an originator attributes node.
+    var namespaceIndex = metadata.cs_opcUaNamespaceIndex;
+    if (namespaceIndex == null) {
+        throw new Error("No cs_opcUaNamespaceIndex in metadata: add an originator attributes node with the client attribute opcUaNamespaceIndex to the rule chain.");
+    }
     data.writeValues.push({
         // For the example device: ns=6;s=MySwitch.
-        nodeId: 'ns=' + metadata['cs_opcUaNamespaceIndex'] + ';s=MySwitch',
+        nodeId: 'ns=' + namespaceIndex + ';s=MySwitch',
         value: msg.switchState,
         dataType: 'Boolean'
     });
@@ -381,7 +411,7 @@ return {
 </TabItem>
 </Tabs>
 
-To check the encoder, click **Test encoder function**. Set **Message type** to `ATTRIBUTES_UPDATED`, replace the **Message** with `{"switchState": true}`, add `cs_opcUaNamespaceIndex` = `6` to **Metadata**, and click **Test**. The **Output** panel shows:
+To check the encoder, click **Test encoder function**. The dialog opens with the message `{"switchState": true}` of the type `ATTRIBUTES_UPDATED`, and with `cs_opcUaNamespaceIndex` = `6` in **Metadata**. Click **Test**. The **Output** panel shows:
 
 ```json
 {
@@ -461,7 +491,7 @@ The encoder needs the namespace index of the device. Add it to the metadata with
 | Device named `Unknown Device` | The converter has a decoder that reads `deviceName` from the payload, for example a decoder copied from another integration. OPC UA payloads have no `deviceName`. | Use the default OPC-UA decoder: it reads the device name from `opcUaNode_name` in the metadata. |
 | `switchState` is stored as the string `"true"` | The decoder does not convert boolean strings. | Use the default OPC-UA decoder, or convert `"true"` and `"false"` to booleans in your decoder. |
 | Downlink **FAILURE**: `Cannot process downlink message because of connection was lost.` | The integration was not connected. Downlinks are not queued. | Check the **CONNECT** events, fix the connection, and send the downlink again. |
-| No downlink event, and the converter **Out** has `ns=null` (TBEL) or `ns=undefined` (JavaScript) in `nodeId` | The rule chain did not add `cs_opcUaNamespaceIndex`, so the NodeId is invalid and the write is skipped. | Connect `Add Namespace Index` between the **message type switch** and the **integration downlink** node, and check that the device has the `opcUaNamespaceIndex` client attribute. |
+| Converter error `No cs_opcUaNamespaceIndex in metadata: ...` | The rule chain did not add `cs_opcUaNamespaceIndex`, so the encoder cannot build the NodeId. | Connect `Add Namespace Index` between the **message type switch** and the **integration downlink** node, and check that the device has the `opcUaNamespaceIndex` client attribute. |
 | No downlink and no error | No downlink converter is assigned, the rule chain does not route attribute updates, or the encoder returned empty arrays. | Assign the converter, check the **Attributes Updated** relation, and check **Out** in the downlink converter events. |
 | Downlink error `Bad_TypeMismatch` | The value type does not match the node type, for example a string for a `Boolean` node. | Set `dataType` in the encoder. Add the shared attribute with the matching type. |
 | Downlink error `Bad_NodeIdUnknown`, `Bad_NotWritable`, or `Bad_UserAccessDenied` | The NodeId is wrong, or the server does not allow the write. | Check the NodeId and the **AccessLevel** of the node in an OPC UA client. |

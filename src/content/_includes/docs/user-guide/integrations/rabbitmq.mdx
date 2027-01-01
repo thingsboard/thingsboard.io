@@ -560,7 +560,7 @@ Add a downlink converter to the integration and set the **Downlink topic**, the 
 1. Open the integration in **Integrations &#8702; Integrations** and click **Toggle edit mode** (pencil icon).
 2. In the **Downlink data converter** field, click **Create new**. The **Downlink** converter type and **RabbitMQ** integration type are preselected.
 3. Enter a name, for example `RabbitMQ Downlink Converter`.
-4. In **Main encoding configuration**, replace the default encoder with the encoder below.
+4. **Main encoding configuration** opens with the default RabbitMQ encoder below. Keep it: it sends shared attribute changes together with the device name. Use the **TBEL / JS** toggle to switch to JavaScript.
 5. To record downlink events, click the debug icon next to the name, select **All messages**, and click **Apply**.
 6. Click **Add**.
 7. **Advanced settings** — expand it and set the downlink queue:
@@ -569,36 +569,90 @@ Add a downlink converter to the integration and set the **Downlink topic**, the 
 8. Click **Apply changes**.
 </Steps>
 
-Encoder used in this guide (TBEL and JavaScript):
+All devices share one routing key, so the default encoder puts the device name in the message body. It reads the name from `deviceName` in the message metadata, which the **[rule chain](#configure-the-root-rule-chain)** adds. It skips server and client attributes, and attributes that the device reported itself.
+
+<Tabs>
+<TabItem label="TBEL (Recommended)">
 
 ```js
-/** Encoder **/
+// The integration downlink node passes every message you connect to it in the rule chain.
+// This template is an example: it sends shared attribute changes to the device.
+// To send other messages (RPC, telemetry, your own), connect them to the node and change this script.
 
-// Publish the message data as is.
-var result = {
+// Do not send server or client attributes, or attributes the device reported itself.
+if (msgType == "POST_ATTRIBUTES_REQUEST"
+        || metadata.scope == "SERVER_SCOPE" || metadata.scope == "CLIENT_SCOPE") {
+    return [];
+}
+
+// The routing key is the same for all devices, so the message body carries the device name.
+// The name comes from an Originator fields node (Name mapped to deviceName).
+if (metadata.deviceName == null || metadata.deviceName == "") {
+    raiseError("deviceName is missing: add an Originator fields node before the integration downlink node and map Name to deviceName.");
+}
+
+return {
     // Payload content type: JSON, TEXT, or BINARY (Base64).
     contentType: "JSON",
-    data: JSON.stringify(msg),
+    data: JSON.stringify({deviceName: metadata.deviceName, data: msg}),
     // The integration does not use the downlink metadata.
     metadata: {}
 };
-
-return result;
 ```
 
+</TabItem>
+<TabItem label="JavaScript">
+
+```js
+// The integration downlink node passes every message you connect to it in the rule chain.
+// This template is an example: it sends shared attribute changes to the device.
+// To send other messages (RPC, telemetry, your own), connect them to the node and change this script.
+
+// Do not send server or client attributes, or attributes the device reported itself.
+if (msgType == "POST_ATTRIBUTES_REQUEST"
+        || metadata.scope == "SERVER_SCOPE" || metadata.scope == "CLIENT_SCOPE") {
+    return [];
+}
+
+// The routing key is the same for all devices, so the message body carries the device name.
+// The name comes from an Originator fields node (Name mapped to deviceName).
+if (metadata.deviceName == null || metadata.deviceName == "") {
+    throw new Error("deviceName is missing: add an Originator fields node before the integration downlink node and map Name to deviceName.");
+}
+
+return {
+    // Payload content type: JSON, TEXT, or BINARY (Base64).
+    contentType: "JSON",
+    data: JSON.stringify({deviceName: metadata.deviceName, data: msg}),
+    // The integration does not use the downlink metadata.
+    metadata: {}
+};
+```
+
+</TabItem>
+</Tabs>
+
 **To adapt:**
-- **Selected fields** — build `data` from the fields you need, for example `JSON.stringify({ interval: msg.temperatureUploadFrequency })`.
+- **Selected fields** — build `data` from the fields you need, for example `JSON.stringify({ deviceName: metadata.deviceName, interval: msg.temperatureUploadFrequency })`.
 - **Binary payload** — set `contentType` to `BINARY` and return the bytes in `data` as a Base64 string.
 - **Other message types** — branch on `msgType`, for example `RPC_CALL_FROM_SERVER_TO_DEVICE`. See <DocLink product={props.product} path="reference/rule-engine/message-types" target="_blank">Rule Engine message types</DocLink>.
 
 ### Configure the Root Rule Chain
 
+The encoder reads `deviceName` from the message metadata, so the rule chain first adds the device name.
+
 <Steps>
 1. Go to **Data processing &#8702; Rule chains** and open the **Root Rule Chain**.
-2. From the **Action** section, drag an **integration downlink** node onto the canvas.
-3. Enter a **Name** (for example, `Downlink to RabbitMQ`), select your RabbitMQ integration, and click **Add**.
-4. Connect the **message type switch** node to the **integration downlink** node with the **Attributes Updated** relation.
-5. Click **Apply changes**.
+2. From the **Enrichment** section, drag an **originator fields** node onto the canvas.
+3. Enter a **Name**, for example `Add device name`, and map the source fields:
+   - **Name &#8702; deviceName**
+   - **Add mapped originator fields to &#8702; Metadata**
+   - Click **Add**.
+4. Connect the **message type switch** node to the **originator fields** node with the **Attributes Updated** relation.
+5. From the **Action** section, drag an **integration downlink** node onto the canvas.
+6. Enter a **Name** (for example, `Downlink to RabbitMQ`), select your RabbitMQ integration, and click **Add**.
+7. Connect the **originator fields** node to the **integration downlink** node with the **Success** relation.
+8. Click **Apply changes**.
 </Steps>
 
 ### Test Downlink
@@ -611,13 +665,13 @@ return result;
 
 ### Verify the Downlink
 
-- **RabbitMQ** — in the management UI, open the `tb-downlink` queue and expand **Get messages**. Set **Ack Mode** to **Nack message requeue true**, so the message stays in the queue, and click **Get Message(s)**. The result shows **Exchange** `(AMQP default)`, **Routing Key** `tb-downlink`, and **Payload** `{"temperatureUploadFrequency":60}`.
+- **RabbitMQ** — in the management UI, open the `tb-downlink` queue and expand **Get messages**. Set **Ack Mode** to **Nack message requeue true**, so the message stays in the queue, and click **Get Message(s)**. The result shows **Exchange** `(AMQP default)`, **Routing Key** `tb-downlink`, and **Payload** `{"deviceName":"Thermometer-01","data":{"temperatureUploadFrequency":60}}`.
 - **Converter events** — open the downlink converter's **Events** tab. **In** shows the Rule Engine message, and **Out** shows the encoded payload.
 
 <ImageGallery images={[
   {
     src: '/src/assets/images/user-guide/integrations/rabbitmq/rabbitmq-downlink-get-messages.png',
-    alt: 'RabbitMQ management UI, tb-downlink queue, Get messages result with Exchange (AMQP default), Routing Key tb-downlink, and Payload {"temperatureUploadFrequency":60}',
+    alt: 'RabbitMQ management UI, tb-downlink queue, Get messages result with Exchange (AMQP default), Routing Key tb-downlink, and Payload {"deviceName":"Thermometer-01","data":{"temperatureUploadFrequency":60}}',
     caption: 'Get messages shows the downlink in the tb-downlink queue.',
   },
 ]} />
@@ -635,6 +689,7 @@ return result;
 | Converter error; the message is gone | The body is not valid JSON, or the decoder fails on it. The integration has already acknowledged the message. | Check **In** and **Error** in the converter events, fix the decoder, and publish again. |
 | Device not created | `deviceName` is empty, or **Allow create devices or assets** is off. | Check **Out** in the converter events and the integration settings. |
 | Downlink event is **OK**, but the queue is empty | **Downlink topic** is empty, or it does not match a queue name or binding. | With an empty **Exchange name**, set **Downlink topic** to the queue name. |
+| Converter error `deviceName is missing: add an Originator fields node before the integration downlink node and map Name to deviceName.` | The message metadata has no `deviceName`. | Add the **originator fields** node before the **integration downlink** node, map **Name** to `deviceName`, and write it to **Metadata**. |
 | No downlink event | No downlink converter is assigned, or the rule chain does not reach the **integration downlink** node. | Check the integration settings and the **Attributes Updated** relation. |
 
 To read debug events, open the integration or converter, click **Events**, and select an event: **In** is the received data, **Out** is the converter result, and **Error** holds the error text.

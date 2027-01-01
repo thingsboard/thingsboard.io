@@ -86,6 +86,7 @@ The firmware below publishes example values every 30 seconds. Replace them with 
         // Replace these values with data from your sensors/application.
         Variant data;
         data.set("deviceType", Variant("Particle device"));
+        data.set("firmwareVersion", Variant(3));
         data.set("temperature", Variant(23.5));
         data.set("humidity", Variant(60));
         data.set("battery", Variant(87));
@@ -119,7 +120,7 @@ The firmware below publishes example values every 30 seconds. Replace them with 
         // Replace these values with data from your sensors/application.
         char payload[160];
         snprintf(payload, sizeof(payload),
-          "{\"deviceType\":\"Particle device\",\"temperature\":23.5,\"humidity\":60,\"battery\":87}");
+          "{\"deviceType\":\"Particle device\",\"firmwareVersion\":3,\"temperature\":23.5,\"humidity\":60,\"battery\":87}");
 
         Particle.publish("tb/telemetry", payload);
       }
@@ -134,7 +135,7 @@ The webhook sends ThingsBoard a body like this. The event data arrives as a JSON
 ```json
 {
   "event": "tb/telemetry",
-  "data": "{\"deviceType\":\"Particle device\",\"temperature\":23.5,\"humidity\":60,\"battery\":87}",
+  "data": "{\"deviceType\":\"Particle device\",\"firmwareVersion\":3,\"temperature\":23.5,\"humidity\":60,\"battery\":87}",
   "coreid": "3c003c000f51373331333230",
   "published_at": "2026-08-10T12:04:33.940Z"
 }
@@ -148,20 +149,20 @@ Create the uplink converter and the integration, then point a Particle webhook a
 
 The uplink converter parses the webhook body, then parses the event data inside it. Particle Integration uses the **Generic** converter: you write the decoder in TBEL or JavaScript. For converter types and the full decoder reference, see <DocLink product={props.product} path="user-guide/integrations/uplink-data-converter/#converter-types" target="_blank">Uplink data converter</DocLink>.
 
-The decoder in this guide maps:
+The default decoder maps:
 
-- `coreid` &#8702; device name.
+- `coreid` &#8702; device name and the attribute `particleDeviceId`.
 - `deviceType` from the event data &#8702; device profile. Default: `Particle`.
 - `published_at` &#8702; telemetry timestamp.
+- `firmwareVersion` from the event data &#8702; attribute.
 - Other event data fields &#8702; telemetry.
-- `coreid` and the integration name &#8702; attributes `particleDeviceId` and `integrationName`.
 
 <Steps>
 1. Go to **Integrations &#8702; Data converters** and click **+ Add data converter &#8702; Create new converter**.
 2. **Converter type** — keep **Uplink**.
 3. **Integration type** — select **Particle**.
 4. **Name** — enter a name, for example `Particle Uplink Converter`.
-5. **Main decoding configuration** — the editor opens with the generic decoder template, which does not read the Particle webhook format. Replace it with the decoder below. The editor opens in TBEL; use the **TBEL / JS** toggle to switch to JavaScript.
+5. **Main decoding configuration** — the editor opens with the default Particle decoder below. Keep it. The editor opens in TBEL; use the **TBEL / JS** toggle to switch to JavaScript.
    <Aside type="tip" title="TBEL">
      Use <DocLink product={props.product} path="user-guide/tbel" target="_blank">TBEL</DocLink> for converter scripts — it runs much faster than JavaScript inside ThingsBoard.
    </Aside>
@@ -173,50 +174,60 @@ The decoder in this guide maps:
        // Particle webhook body
        var data = decodeToJson(payload);
 
-       // Particle event data must contain valid JSON.
+       // Particle sets coreid to the Device ID. Events published through the Cloud API or CLI have coreid "api".
+       if (data.coreid == null || data.coreid == "" || data.coreid == "api") {
+           raiseError("coreid is missing or is 'api'. Send events from a device, and keep coreid in the Particle webhook fields.");
+       }
+
+       // The event data is a string that must contain a JSON object.
+       if (data.data == null || !data.data.toString().trim().startsWith("{")) {
+           raiseError("Event data is not a JSON object. Publish JSON such as {\"temperature\":23.5}, or change the decoder to store data.data as it is.");
+       }
        var eventData = decodeToJson(data.data);
 
+       // --- Device name and type ---
        var deviceName = data.coreid;
        var deviceType = eventData.deviceType != null ? eventData.deviceType : "Particle";
-       var groupName = "Particle devices";
+       // var customerName = "Customer C";
+       // var groupName = "Particle devices";
 
+       // --- Timestamp parsing ---
        var timestamp = Date.now();
        if (data.published_at != null) {
-         timestamp = new Date(data.published_at).getTime();
+           timestamp = new Date(data.published_at).getTime();
        }
 
+       // --- Telemetry and attributes ---
        var attributes = {
-         integrationName: metadata["integrationName"],
-         particleDeviceId: data.coreid
+           particleDeviceId: data.coreid
        };
 
-       // Move known non-telemetry fields into attributes when present.
-       if (eventData.firmwareVersion != null) {
-         attributes.firmwareVersion = eventData.firmwareVersion;
-       }
-       if (eventData.hardwareModel != null) {
-         attributes.hardwareModel = eventData.hardwareModel;
+       // Keys from the event data that should be stored as attributes instead of telemetry
+       var attributeKeyList = ["firmwareVersion"];
+       for (var i = 0; i < attributeKeyList.size(); i++) {
+           var attributeKey = attributeKeyList[i];
+           if (eventData[attributeKey] != null) {
+               attributes[attributeKey] = eventData[attributeKey];
+           }
        }
 
-       // Exclude fields already used for device metadata/attributes.
-       var excludeFromTelemetryList = [
-         "deviceType",
-         "deviceName",
-         "firmwareVersion",
-         "hardwareModel"
-       ];
+       // Keys to exclude from telemetry (device info and attributes)
+       var excludeFromTelemetryList = ["deviceName", "deviceType"];
+       excludeFromTelemetryList.addAll(attributeKeyList);
 
+       // All remaining event data fields are saved as telemetry
        var telemetry = toFlatMap(eventData, excludeFromTelemetryList, true);
 
        return {
-         deviceName: deviceName,
-         deviceType: deviceType,
-         groupName: groupName,
-         attributes: attributes,
-         telemetry: {
-           ts: timestamp,
-           values: telemetry
-         }
+           deviceName: deviceName,
+           deviceType: deviceType,
+       //  customerName: customerName,
+       //  groupName: groupName,
+           attributes: attributes,
+           telemetry: {
+               ts: timestamp,
+               values: telemetry
+           }
        };
        ```
      </TabItem>
@@ -224,80 +235,97 @@ The decoder in this guide maps:
        ```js maxLines=15 collapsible
        /** Decoder **/
 
-       function decodeToString(bytes) {
-         return String.fromCharCode.apply(String, bytes);
-       }
-
-       function flatten(obj, result, excludeList, prefix) {
-         prefix = prefix || "";
-         for (var key in obj) {
-           if (excludeList.indexOf(key) !== -1) continue;
-
-           var value = obj[key];
-           var fullKey = prefix ? prefix + "." + key : key;
-
-           if (typeof value === "object" && value !== null && !Array.isArray(value)) {
-             flatten(value, result, excludeList, fullKey);
-           } else {
-             result[fullKey] = value;
-           }
-         }
-       }
-
+       // Particle webhook body
        var data = JSON.parse(decodeToString(payload));
 
+       // Particle sets coreid to the Device ID. Events published through the Cloud API or CLI have coreid "api".
+       if (data.coreid == null || data.coreid === "" || data.coreid === "api") {
+           throw new Error("coreid is missing or is 'api'. Send events from a device, and keep coreid in the Particle webhook fields.");
+       }
+
+       // The event data is a string that must contain a JSON object.
+       if (data.data == null || String(data.data).trim().charAt(0) !== "{") {
+           throw new Error("Event data is not a JSON object. Publish JSON such as {\"temperature\":23.5}, or change the decoder to store data.data as it is.");
+       }
        var eventData = JSON.parse(data.data);
 
+       // --- Device name and type ---
        var deviceName = data.coreid;
        var deviceType = eventData.deviceType != null ? eventData.deviceType : "Particle";
-       var groupName = "Particle devices";
+       // var customerName = "Customer C";
+       // var groupName = "Particle devices";
 
+       // --- Timestamp parsing ---
        var timestamp = Date.now();
        if (data.published_at != null) {
-         timestamp = new Date(data.published_at).getTime();
+           timestamp = new Date(data.published_at).getTime();
        }
 
+       // --- Telemetry and attributes ---
        var attributes = {
-         integrationName: metadata["integrationName"],
-         particleDeviceId: data.coreid
+           particleDeviceId: data.coreid
        };
 
-       if (eventData.firmwareVersion != null) {
-         attributes.firmwareVersion = eventData.firmwareVersion;
-       }
-       if (eventData.hardwareModel != null) {
-         attributes.hardwareModel = eventData.hardwareModel;
+       // Keys from the event data that should be stored as attributes instead of telemetry
+       var attributeKeyList = ["firmwareVersion"];
+       for (var i = 0; i < attributeKeyList.length; i++) {
+           var attributeKey = attributeKeyList[i];
+           if (eventData[attributeKey] != null) {
+               attributes[attributeKey] = eventData[attributeKey];
+           }
        }
 
-       var excludeFromTelemetryList = [
-         "deviceType",
-         "deviceName",
-         "firmwareVersion",
-         "hardwareModel"
-       ];
+       // Keys to exclude from telemetry (device info and attributes)
+       var excludeFromTelemetryList = ["deviceName", "deviceType"].concat(attributeKeyList);
 
+       // All remaining event data fields are saved as telemetry
        var telemetry = {};
        flatten(eventData, telemetry, excludeFromTelemetryList);
 
        return {
-         deviceName: deviceName,
-         deviceType: deviceType,
-         groupName: groupName,
-         attributes: attributes,
-         telemetry: {
-           ts: timestamp,
-           values: telemetry
-         }
+           deviceName: deviceName,
+           deviceType: deviceType,
+       //  customerName: customerName,
+       //  groupName: groupName,
+           attributes: attributes,
+           telemetry: {
+               ts: timestamp,
+               values: telemetry
+           }
        };
+
+       /** Helper functions **/
+
+       function decodeToString(bytes) {
+           return String.fromCharCode.apply(String, bytes);
+       }
+
+       // Nested objects and arrays become dot-separated keys, for example temps.0
+       function flatten(obj, result, excludeList, prefix) {
+           prefix = prefix || "";
+           for (var key in obj) {
+               if (excludeList.indexOf(key) !== -1) continue;
+
+               var value = obj[key];
+               var fullKey = prefix ? prefix + "." + key : key;
+
+               if (typeof value === "object" && value !== null) {
+                   flatten(value, result, excludeList, fullKey);
+               } else {
+                   result[fullKey] = value;
+               }
+           }
+       }
        ```
      </TabItem>
    </Tabs>
 
    **To adapt:**
-   - **Other telemetry** — change the fields the firmware publishes. Every field not in `excludeFromTelemetryList` becomes telemetry; nested objects become dot-separated keys.
+   - **Other telemetry** — change the fields the firmware publishes. Every field not in `excludeFromTelemetryList` becomes telemetry; nested objects and arrays become dot-separated keys, for example `temps.0`.
    - **Device type** — publish `deviceType` from the firmware, for example `Photon 2` or `Tracker One`, or change the `Particle` default.
-   - **Attributes** — add fields such as a serial number to `attributes` and to `excludeFromTelemetryList`.
-   - **Plain-text event data** — skip the second parse and store the value directly, for example `telemetry: { rawData: data.data }`.
+   - **Attributes** — add the names of event data fields, such as a serial number, to `attributeKeyList`. They are stored as attributes instead of telemetry.
+   - **Group or customer** — uncomment `groupName` or `customerName`, both the variable and the line in the result.
+   - **Plain-text event data** — remove the JSON object check and the code that uses `eventData`, set `deviceType` to a constant, and store the value directly, for example `telemetry: { rawData: data.data }`.
    - **Several event types** — branch on `data.event`, for example `tb/telemetry` and `tb/status`.
 6. Click **Test decoder function** and check the result (see **[Test the Decoder](#test-the-decoder)**).
 7. Click **Add**.
@@ -312,16 +340,15 @@ The decoder in this guide maps:
 
 <h4 id="test-the-decoder">Test the Decoder</h4>
 
-Click **Test decoder function** below the editor. Set **Payload content type** to **JSON**, replace the payload with the sample webhook body from **[Publish Events from Firmware](#publish-events-from-firmware)**, and click **Test**. With the default **Metadata** (`integrationName` = `Test PARTICLE`), the **Output** panel shows:
+Click **Test decoder function** below the editor. The dialog opens with the sample webhook body from **[Publish Events from Firmware](#publish-events-from-firmware)**. Click **Test**. The **Output** panel shows:
 
 ```json
 {
   "deviceName": "3c003c000f51373331333230",
   "deviceType": "Particle device",
-  "groupName": "Particle devices",
   "attributes": {
-    "integrationName": "Test PARTICLE",
-    "particleDeviceId": "3c003c000f51373331333230"
+    "particleDeviceId": "3c003c000f51373331333230",
+    "firmwareVersion": 3
   },
   "telemetry": {
     "ts": 1786363473940,
@@ -427,14 +454,14 @@ To test without a running device, open the webhook's **View integration** page i
 ]} />
 
 <Aside type="caution">
-  Do not test with `particle publish` from the CLI. Events published through the Cloud API carry `coreid` = `api` instead of a Device ID, so ThingsBoard creates a device named `api`.
+  Do not test with `particle publish` from the CLI. Events published through the Cloud API carry `coreid` = `api` instead of a Device ID, so the default decoder rejects them with an error.
 </Aside>
 
 ### Verify the Result
 
 - **Integration events** — go to **Integrations &#8702; Integrations**, open the integration, and click the **Events** tab. The uplink appears with status **OK**.
 - **Converter events** — open `Particle Uplink Converter` in **Integrations &#8702; Data converters** and click the **Events** tab. **In** shows the webhook body, **Out** shows the decoded result, and **Metadata** shows the request headers and integration name.
-- **Device** — go to **Devices & assets &#8702; Devices**. The integration has created a device named after the Device ID, in the `Particle devices` group. Open it and check the values on the **Latest telemetry** tab and `particleDeviceId` on the **Attributes** tab.
+- **Device** — go to **Devices & assets &#8702; Devices**. The integration has created a device named after the Device ID. Open it and check the values on the **Latest telemetry** tab, and `particleDeviceId` and `firmwareVersion` on the **Attributes** tab.
 
 ## Secure the Endpoint with Header Filters
 
@@ -536,35 +563,114 @@ Add a downlink converter to the integration and turn on **Allow downlink** with 
 1. Open the integration in **Integrations &#8702; Integrations** and click **Toggle edit mode** (pencil icon).
 2. In the **Downlink data converter** field, click **Create new**. The **Downlink** converter type and **Particle** integration type are preselected.
 3. Enter a name, for example `Particle Downlink Converter`.
-4. **Main encoding configuration** opens with a generic encoder that does not set the Device ID. Replace it with the encoder below. The same code runs in TBEL and JavaScript.
+4. **Main encoding configuration** opens with the default Particle encoder below. Keep it: it turns an RPC request into a function call. Use the **TBEL / JS** toggle to switch to JavaScript.
 5. To record downlink events, click the debug icon next to the name, select **All messages**, and click **Apply**.
 6. Click **Add**.
 7. **Enable downlink:** turn on **Allow downlink** and paste the token from **[Create a Particle Access Token](#create-a-particle-access-token)** into **Token**.
 8. Click **Apply changes**.
 </Steps>
 
-Encoder used in this guide:
+Default encoder:
+
+<Tabs>
+<TabItem label="TBEL (Recommended)">
 
 ```js
 /** Encoder **/
 
+// The integration downlink node passes every message you connect to it in the rule chain.
+// This template is an example: it sends an RPC request as a Particle function call.
+// To send other messages, connect them to the node and change this script.
+
+if (msg.method == null || msg.method == "") {
+    raiseError("The message has no method. Send a message with method = the Particle function name, for example the RPC {\"method\":\"setOutput\",\"params\":\"on\"}.");
+}
+
 // The integration calls the Particle function named by "method"
 // and passes "params" as its string argument.
-// msg.params is serialized JSON, for example "\"on\"": JSON.parse returns on.
-var result = {
+var data = {
+    method: msg.method
+};
+
+if (msg.params != null) {
+    // An RPC sends msg.params as serialized JSON, for example "\"on\"": JSON.parse returns on.
+    // An object or array is passed as JSON text, because the function argument is a string.
+    var params = msg.params instanceof String ? msg.params : JSON.stringify(msg.params);
+    if (params.substring(0, 1) != "{" && params.substring(0, 1) != "[") {
+        params = JSON.parse(params);
+    }
+    if (params != null) {
+        data.params = params;
+    }
+}
+
+return {
     contentType: "JSON",
-    data: JSON.stringify({
-        method: msg.method,
-        params: JSON.parse(msg.params)
-    }),
+    data: JSON.stringify(data),
     metadata: {
-        // Particle Device ID of the target device.
-        // This guide uses it as the ThingsBoard device name.
+        // The uplink converter names each device by its Particle Device ID (coreid),
+        // so deviceName is the Particle Device ID.
         deviceId: metadata.deviceName
     }
 };
+```
 
-return result;
+</TabItem>
+<TabItem label="JavaScript">
+
+```js
+/** Encoder **/
+
+// The integration downlink node passes every message you connect to it in the rule chain.
+// This template is an example: it sends an RPC request as a Particle function call.
+// To send other messages, connect them to the node and change this script.
+
+if (msg.method == null || msg.method == "") {
+    throw new Error("The message has no method. Send a message with method = the Particle function name, for example the RPC {\"method\":\"setOutput\",\"params\":\"on\"}.");
+}
+
+// The integration calls the Particle function named by "method"
+// and passes "params" as its string argument.
+var data = {
+    method: msg.method
+};
+
+if (msg.params != null) {
+    // An RPC sends msg.params as serialized JSON, for example "\"on\"": JSON.parse returns on.
+    // An object or array is passed as JSON text, because the function argument is a string.
+    var params = typeof msg.params === "string" ? msg.params : JSON.stringify(msg.params);
+    if (params.charAt(0) != "{" && params.charAt(0) != "[") {
+        params = JSON.parse(params);
+    }
+    if (params != null) {
+        data.params = params;
+    }
+}
+
+return {
+    contentType: "JSON",
+    data: JSON.stringify(data),
+    metadata: {
+        // The uplink converter names each device by its Particle Device ID (coreid),
+        // so deviceName is the Particle Device ID.
+        deviceId: metadata.deviceName
+    }
+};
+```
+
+</TabItem>
+</Tabs>
+
+To check the encoder, click **Test encoder function**. The dialog opens with a sample RPC request that calls `setOutput` with `on`. Click **Test**. The **Output** panel shows:
+
+```json
+{
+  "contentType": "JSON",
+  "data": "{\"method\":\"setOutput\",\"params\":\"on\"}",
+  "metadata": {
+    "deviceId": "3c003c000f51373331333230"
+  }
+}
 ```
 
 The integration reads these fields from the encoder result:
@@ -573,11 +679,11 @@ The integration reads these fields from the encoder result:
 |-------|----------|-------------|
 | `metadata.deviceId` | Yes | Particle Device ID used in the API URL. Without it, the downlink fails with `Device id not found in metadata`. |
 | `method` or `function` in `data` | Yes | Name of the cloud function to call. |
-| `params`, `command`, or `arg` in `data` | No | Function argument, sent as `{"arg": "<value>"}`. Numbers and booleans are converted to strings. A JSON object becomes an empty argument: to send it, pass `msg.params` as is, without `JSON.parse`. |
+| `params`, `command`, or `arg` in `data` | No | Function argument, sent as `{"arg": "<value>"}`. Numbers and booleans are converted to strings. The default encoder passes an object or array as JSON text. In your own encoder, do the same: an object or array that is not converted to text becomes an empty argument. |
 
 ### Configure the Root Rule Chain
 
-Route RPC requests to the integration. Other message types have no `method` field, so the converter cannot turn them into function calls.
+Route RPC requests to the integration. Other message types have no `method` field, so the default encoder fails on them with an error.
 
 <Steps>
 1. Go to **Data processing &#8702; Rule chains** and open the **Root Rule Chain**.
@@ -630,14 +736,15 @@ Particle.function("setOutput", ...) on the device
 | Webhook does not fire | The event name does not start with the webhook's **Event name**. | Publish `tb/telemetry` with a `tb/` webhook. Matching is case-sensitive. |
 | Firmware publish fails | The event name starts with the reserved `particle` or `spark`. | Use a custom prefix such as `tb/`. |
 | Particle shows `hook-error` | Wrong endpoint URL, unreachable ThingsBoard, or a failed header filter (`403`). | Copy the **HTTP endpoint URL** again. Check that ThingsBoard is reachable over HTTPS and that the webhook sends the filtered headers. |
-| Device named `api` appears | The event came from the CLI or Cloud API, not from a device. | Test from the device or from the webhook's **Test** dialog with a Device ID. |
-| Device not created | **Allow create devices or assets** is off, or `coreid` is missing. | Turn the option on. Keep the default webhook fields. |
-| Converter error on `data` | The event data is plain text or invalid JSON. | Publish valid JSON, or map `data.data` directly (see **To adapt**). |
+| Converter error `coreid is missing or is 'api'. ...` | The event came from the CLI or Cloud API, not from a device, or the webhook does not send `coreid`. | Test from the device or from the webhook's **Test** dialog with a Device ID. Keep the default webhook fields. |
+| Device not created | **Allow create devices or assets** is off, or the decoder failed. | Turn the option on. Check **Error** in the converter events. |
+| Converter error `Event data is not a JSON object. ...` | The event data is plain text, a number, or an array. | Publish a JSON object, or map `data.data` directly (see **To adapt**). |
 | Telemetry saved as one string | The decoder stores `data` without parsing it. | Parse `data.data` as JSON and flatten the fields. |
 | Downlink `401` or `403` | The token is missing, expired, revoked, or lacks `devices.function:call`. | Create a new token and paste it into **Token**. |
 | Downlink `404` | The device is offline, the function is not registered, or the device name is not the Device ID. | Check that the device is online, that the RPC method matches the `Particle.function()` name, and that `metadata.deviceId` holds the Device ID. |
 | No downlink and no error | **Allow downlink** is off, no downlink converter is assigned, or the rule chain does not route RPC requests. | Check the integration settings and the **RPC Request to Device** relation. |
-| `Device id not found in metadata` | The encoder does not set `metadata.deviceId`. | Use the encoder from this guide. |
+| Converter error `The message has no method. ...` | A message other than an RPC request reached the **integration downlink** node. | Connect the node only with the **RPC Request to Device** relation. |
+| `Device id not found in metadata` | The encoder does not set `metadata.deviceId`. | Use the default encoder. |
 | Duplicate or out-of-order telemetry | Particle delivers webhooks on a best-effort basis. | Order data by `published_at`, and deduplicate where it matters. |
 
 To read debug events, open the integration or converter, click **Events**, and select an event: **In** is the received data, **Out** is the converter result, and **Error** holds the error text.
